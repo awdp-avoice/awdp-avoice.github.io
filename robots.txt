@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://awdpi.org/sitemap.xml
