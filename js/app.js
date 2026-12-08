@@ -188,9 +188,9 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
     try {
       const r = await fetch(d.endpoint, {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ first: v('first'), last: v('last'), email: v('email'), message: v('message'), website: v('website'), topic: d.topic || '', lang: d.lang }),
+        body: JSON.stringify({ first: v('first'), last: v('last'), email: v('email'), message: v('message'), website: v('website'), lang: d.lang }),
       });
-      if (r.ok) { f.reset(); delete d.topic; document.querySelectorAll('.way3.is-picked').forEach(c => c.classList.remove('is-picked')); say(d.msgOk, 'ok'); }
+      if (r.ok) { f.reset(); say(d.msgOk, 'ok'); }
       else say(r.status === 429 ? d.msgRate : d.msgErr, 'err');
     } catch (err) { say(d.msgErr, 'err'); }
     f.classList.remove('is-sending'); btn.disabled = false;
@@ -309,27 +309,34 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   });
 })();
 
-// About opening: the end of the sentence types itself, one word after another (society, work, culture, education).
-// The full list shows first; it holds while off screen. Screen readers get the full list once (a hidden copy).
+// About opening: the end of the sentence builds up one word at a time (society, then work, culture, education), so the
+// whole list stays readable and is never wiped word by word. The full list shows first, holds, then builds up again.
+// It waits while off screen. Screen readers get the full list once (a hidden copy).
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.querySelectorAll('[data-typer]').forEach(el => {
-    const words = el.dataset.typer.split('|'), w = el.querySelector('.typer__w');
+    const words = el.dataset.typer.split('|'), w = el.querySelector('.typer__w'), sep = el.dataset.typerSep || '、';
     if (STILL || reduce || words.length < 2 || !w) return;
+    const full = w.textContent;
+    // Each step is the text so far: "社会", "社会、经济", …, and the last step is the full list as written ("…教育等").
+    const steps = words.map((_, i) => i === words.length - 1 ? full : words.slice(0, i + 1).join(sep));
     let onScreen = true;
     if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; }).observe(el);
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const tick = async ms => { await sleep(ms); while (!onScreen || document.hidden) await sleep(400); };
     (async () => {
       await sleep(3200);
-      el.classList.add('is-typing');
-      for (let i = 0; ; i++) {
+      for (;;) {
+        el.classList.add('is-typing');
         let t = w.textContent;
-        while (t.length) { t = t.slice(0, -1); w.textContent = t; await tick(t.length > 12 ? 14 : 34); }
-        await tick(220);
-        const word = words[i % words.length];
-        for (let k = 1; k <= word.length; k++) { w.textContent = word.slice(0, k); await tick(80); }
-        await tick(2300);
+        while (t.length) { t = t.slice(0, -1); w.textContent = t; await tick(12); }
+        await tick(260);
+        for (const step of steps) {
+          for (let k = w.textContent.length + 1; k <= step.length; k++) { w.textContent = step.slice(0, k); await tick(70); }
+          await tick(520);
+        }
+        el.classList.remove('is-typing');
+        await tick(5200);
       }
     })();
   });
@@ -678,24 +685,6 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
     b.click();
     const bar = b.closest('[data-filters]');
     scrollTo({ top: bar.getBoundingClientRect().top + scrollY - headStuck() - 16, behavior: calm ? 'auto' : 'smooth' });
-  }));
-})();
-
-// Support us: choosing a way to work with us goes to the form and starts the message with that topic.
-(() => {
-  const form = document.querySelector('#write .reach__form'); if (!form) return;
-  const cards = [...document.querySelectorAll('[data-way-topic]')];
-  const msg = form.querySelector('#msg'), first = form.querySelector('#fn');
-  const calm = STILL || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  cards.forEach(c => c.addEventListener('click', e => {
-    e.preventDefault();
-    cards.forEach(x => x.classList.toggle('is-picked', x === c));
-    const t = c.querySelector('.way3__t'); if (t) form.dataset.topic = t.textContent.trim();
-    if (msg && (!msg.value.trim() || msg.value === msg.dataset.auto)) { msg.value = c.dataset.wayLine; msg.dataset.auto = c.dataset.wayLine; }
-    const sec = document.getElementById('write');
-    scrollTo({ top: sec.getBoundingClientRect().top + scrollY - headStuck() - 8, behavior: calm ? 'auto' : 'smooth' });
-    form.classList.remove('is-flash'); void form.offsetWidth; form.classList.add('is-flash');
-    setTimeout(() => { if (first) first.focus({ preventScroll: true }); }, calm ? 0 : 600);
   }));
 })();
 
