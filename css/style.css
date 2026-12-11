@@ -2153,7 +2153,7 @@ a.net__org:hover .net__go svg { transform: translateX(3px); }
 .sto-help { position: sticky; top: calc(var(--head-h) + 24px); order: 2; padding: 24px; background: var(--orange-t); border-top: 3px solid var(--orange); }
 .sto-help h2 { font-size: 19px; line-height: 1.3; }
 .sto-help p { margin-top: 8px; font-size: 15px; line-height: 1.6; color: var(--ink); }
-.sto-help .btn { margin-top: 16px; background: var(--surface); }
+.sto-help .btn { margin-top: 16px; }
 .sto-more { order: 1; }
 .sto-more h2 { padding-bottom: 12px; border-bottom: 1px solid var(--ink); font-size: 15px; letter-spacing: .02em; }
 .sto-more ul { display: flex; flex-direction: column; }
