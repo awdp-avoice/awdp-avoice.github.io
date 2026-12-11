@@ -585,33 +585,32 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   });
 })();
 
-// Get help, what we can help with: tabs ('I need ...'). Pointing at a tab opens it on a mouse; arrow keys move.
+// Get help, support we offer: four cards, one open at a time. A pointer that rests on a card for a moment opens it
+// (passing over does nothing); a tap or a click opens it at once. --dy moves a closed card's heading to the card's middle.
 (() => {
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
-  document.querySelectorAll('[data-need]').forEach(box => {
-    const tabs = [...box.querySelectorAll('[role="tab"]')], panels = [...box.querySelectorAll('[role="tabpanel"]')];
-    let cur = -1;
-    const go = (k, focus) => {
-      if (k !== cur) {
-        tabs.forEach((t, j) => { const on = j === k; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
-        panels.forEach((p, j) => p.classList.toggle('is-on', j === k));
-        box.style.setProperty('--k', k);
-        box.style.setProperty('--ink-c', getComputedStyle(tabs[k]).getPropertyValue('--c'));
-        cur = k;
-      }
-      if (focus) tabs[k].focus();
-    };
-    tabs.forEach((t, k) => {
-      t.addEventListener('click', () => go(k));
-      if (fine) t.addEventListener('pointerenter', () => go(k));
-      t.addEventListener('keydown', e => {
-        const m = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-        if (m) { e.preventDefault(); go((k + m + tabs.length) % tabs.length, true); }
-        else if (e.key === 'Home') { e.preventDefault(); go(0, true); }
-        else if (e.key === 'End') { e.preventDefault(); go(tabs.length - 1, true); }
-      });
+  document.querySelectorAll('[data-sup]').forEach(box => {
+    const cards = [...box.querySelectorAll('.sup__card')];
+    const open = k => cards.forEach((c, j) => {
+      const on = j === k;
+      c.classList.toggle('is-open', on);
+      c.querySelector('.sup__h').setAttribute('aria-expanded', String(on));
     });
-    go(0);
+    const centre = () => cards.forEach(c => {
+      const cs = getComputedStyle(c), inner = c.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      c.style.setProperty('--dy', `${Math.max(0, (inner - c.querySelector('.sup__h').offsetHeight) / 2)}px`);
+    });
+    let wait;
+    cards.forEach((c, k) => {
+      c.querySelector('.sup__h').addEventListener('click', () => { clearTimeout(wait); open(k); });
+      if (fine) {
+        c.addEventListener('pointerenter', () => { clearTimeout(wait); wait = setTimeout(() => open(k), 140); });
+        c.addEventListener('pointerleave', () => clearTimeout(wait));
+      }
+    });
+    centre();
+    if ('ResizeObserver' in window) new ResizeObserver(centre).observe(box);
+    open(0);
   });
 })();
 
