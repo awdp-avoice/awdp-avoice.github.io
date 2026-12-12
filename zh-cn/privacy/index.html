@@ -11,9 +11,8 @@
 <meta property="og:title" content="隐私 | AWDPI"><meta property="og:description" content="AWDPI 各机构如何处理个人信息，以及 awdpi.org 如何处理访客的信息。"><meta property="og:image" content="https://awdpi.org/share.jpg">
 <link rel="alternate" hreflang="en" href="../../privacy/">
 <link rel="icon" href="../../img/awdpi-favicon.png"><link rel="apple-touch-icon" href="../../img/awdpi-touch.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant&#43;Garamond:ital,wght@0,500;0,600;1,500&amp;family=Noto&#43;Sans&#43;SC:wght@500;700;900&amp;family=Noto&#43;Serif&#43;SC:wght@600&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../css/style.css?v=c46565d7bf">
+<link rel="stylesheet" href="../../css/fonts-zh.css?v=74340fe04d">
+<link rel="stylesheet" href="../../css/style.css?v=5e9ce564a2">
 </head>
 
 <body>
@@ -58,7 +57,7 @@
 <p>本网站不使用分析、广告或追踪工具，也不会在您的设备上放置 Cookie 或使用本地存储等类似技术。不过，为了把网页送到您的浏览器，访问时仍会处理以下信息：</p>
 <ul>
 <li><strong>网站托管。</strong> 本网站托管在美国 GitHub, Inc. 提供的 GitHub Pages 服务上。为了传送网页和保障服务安全，GitHub 会处理您访问的技术信息，例如您的 IP 地址和您请求的页面，并可能保存在其服务器日志中。</li>
-<li><strong>字体。</strong> 我们的页面从 Google 提供的 Google Fonts 加载字体。您的浏览器会连接 Google 的服务器，Google 会收到您的 IP 地址和浏览器信息。Google Fonts 不使用 Cookie。</li>
+<li><strong>字体。</strong> 所有字体都由 awdpi.org 自己提供。打开页面时，您的浏览器不会连接 Google Fonts 或其他字体服务。</li>
 <li><strong>最初发布在微信上的文章。</strong> 故事栏目中的部分早期文章会从腾讯运营的服务器加载图片或视频，这些服务器可能位于中国大陆。打开这类文章时，您的浏览器会连接这些服务器，服务器会收到您的 IP 地址。</li>
 </ul>
 <p>我们只为让网站正常、安全地运行而使用这些信息，法律依据是我们在这方面的正当利益（UK GDPR 第 6(1)(f) 条）。</p>
@@ -67,7 +66,7 @@
 <p><a href="../../zh-cn/support-us/">支持我们</a>页面上的表单，供合作伙伴、志愿者和其他人给我们留言。</p>
 <ul>
 <li><strong>发送了什么。</strong> 您的姓和名、邮箱地址、留言、您使用的页面语言版本，以及您在该页面选择的合作方式（如果选了）。</li>
-<li><strong>怎样送到我们这里。</strong> 您的浏览器会把表单发送到我们设在亚马逊云（AWS）瑞典斯德哥尔摩数据中心的服务。该服务会立即通过 Amazon Simple Email Service 把它作为邮件发到 <a href="mailto:contact@awdpi.org">contact@awdpi.org</a>，并把您的邮箱设为回复地址。该服务不保存您的留言，我们的日志只记录邮件是否发出，不记录您写了什么或您是谁。为了防止表单被滥用，服务会用经过不可逆处理（哈希）的 IP 地址统计同一连接发送的次数，这些记录设定在约一小时后删除。</li>
+<li><strong>怎样送到我们这里。</strong> 您的浏览器会把表单发送到我们设在亚马逊云（AWS）瑞典斯德哥尔摩数据中心的服务。该服务会立即通过 Amazon Simple Email Service 把它作为邮件发到 <a href="mailto:contact@awdpi.org">contact@awdpi.org</a>，并把您的邮箱设为回复地址。该服务不保存您的留言，我们的日志只记录邮件是否发出，不记录您写了什么或您是谁。为了防止表单被滥用，服务会用一个保密密钥对您的 IP 地址做加密处理（带密钥的哈希），以此统计同一连接发送的次数。这些记录设定在约一小时后删除；AWS 最迟会在几天内清除这类过期记录。</li>
 <li><strong>我们怎样处理。</strong> 我们会阅读您的留言并通过邮件回复。这封邮件和我们的回复会像其他发给 AWDPI 的邮件一样保存在我们的邮箱中，具体见 AWDPI 英国机构的<a href="../../uk/privacy/">隐私声明</a>（英文）。</li>
 <li><strong>如果您本人需要帮助</strong>，<a href="../../zh-cn/get-help/">寻求帮助</a>页面介绍了更快、更私密的联系方式。</li>
 </ul>
@@ -75,12 +74,14 @@
 <h2 id="the-avoice-ai-assistant">Avoice AI 助手</h2>
 <p>每个页面都有 Avoice AI 助手的聊天窗口。它是自动服务，不是真人，可以介绍 AWDPI 提供的支持、帮您查找所在国家的求助机构，但不提供法律、医疗或心理方面的专业意见，也不是紧急求助服务。</p>
 <ul>
-<li><strong>发送了什么。</strong> 您发送消息时，浏览器会把窗口里显示的对话（最多最近八轮）发送到我们设在亚马逊云（AWS）瑞典斯德哥尔摩数据中心的服务。该服务会加入 AWDPI 整理的求助机构资料，再把对话交给同一区域由 AWS 运行的 AI 模型（DeepSeek）生成回答。</li>
-<li><strong>保存了什么。</strong> 什么都不保存。对话只存在于当前打开的页面中，关闭、刷新或离开页面后就会消失。我们不保存您的消息和回答，不在日志中记录它们，并已设置 AI 模型服务不保留这些内容。我们的服务只保存计数（例如回答了多少条消息、花费多少），以及在几分钟内保存经过不可逆处理（哈希）的 IP 地址，用来防止服务被大量请求占满。</li>
+<li><strong>发送了什么。</strong> 您发送消息时，浏览器会把窗口里显示的对话（最多最近八轮）发送到我们设在亚马逊云（AWS）瑞典斯德哥尔摩数据中心的服务。该服务会加入 AWDPI 整理的求助机构资料，再把对话交给同一区域由 AWS 运行的 AI 模型（DeepSeek）生成回答。模型在 AWS 内部运行：您的消息不会发送给 DeepSeek 公司，也不会传到中国。</li>
+<li><strong>保存了什么。</strong> 什么都不保存。对话只存在于当前打开的页面中，关闭、刷新或离开页面后就会消失。我们不保存您的消息和回答，不在日志中记录它们，并已设置 AI 模型服务不保留这些内容。我们的服务只保存计数（例如回答了多少条消息、花费多少）；为了防止服务被大量请求占满，还会用一个保密密钥对您的 IP 地址做加密处理（带密钥的哈希）。处理后的地址只使用三分钟，之后自动删除；AWS 最迟会在几天内清除这类过期记录。</li>
 <li><strong>网络搜索。</strong> 部分回答末尾会附上链接，来自我们每月对公开求助服务进行的网络搜索。搜索只使用城市和服务类型等固定词语，绝不包含您写的任何内容，也不会在您提问时进行。</li>
+<li><strong>您的同意。</strong> 发送第一条消息之前，聊天窗口会请您确认同意。您消息中涉及健康、性生活、性取向等特殊类别个人数据的内容，依据您的明示同意处理（UK GDPR 第 9(2)(a) 条），您点「同意并开始」即表示同意。我们不保存您的选择，所以每次打开页面都会重新询问。您可以随时关闭对话来撤回同意：此后不会再处理任何信息，之前的内容也从未保存。</li>
 <li><strong>请不要写出能识别您身份的信息</strong>，例如姓名、住址或证件号码。如果您选择描述自己的经历，消息中可能包含敏感信息，例如健康状况或遭受暴力的情况。我们只用这些信息回复您，不会保存。</li>
 </ul>
-<p>AWS 根据数据处理协议作为我们的处理者。我们运行这个助手的法律依据是向人们提供支持信息的正当利益（UK GDPR 第 6(1)(f) 条）。</p>
+<p>AWS 根据数据处理协议作为我们的处理者。我们运行这个助手的法律依据是向人们提供支持信息的正当利益（UK GDPR 第 6(1)(f) 条）；处理特殊类别个人数据的依据是您的明示同意（第 9(2)(a) 条）。</p>
+<p>助手的源代码是公开的，您可以自行核实它如何处理您的消息：<a href="https://github.com/awdp-avoice/avoice-chat-relay-public" target="_blank" rel="noopener">GitHub 上的 avoice-chat-relay-public</a>。</p>
 <h2 id="beacon">BEACON 导师计划</h2>
 <p>BEACON（灯塔计划）是 AWDPI 的导师项目，作为一个独立的网页应用运行，网址是 awdpi.org/BEACON，成员需要登录使用。BEACON 里也有一份同样内容的隐私说明。AWDPI 英国机构是 BEACON 中所处理的个人数据的控制者。本节说明 BEACON 处理哪些信息；您的权利和投诉方式见 AWDPI 英国机构的<a href="../../uk/privacy/">隐私声明</a>（英文）。</p>
 <h3 id="我们处理哪些信息">我们处理哪些信息</h3>
@@ -133,7 +134,7 @@
 <p>BEACON 会在您浏览器的本地存储中保存登录状态和您选择的语言，这是应用正常运行所必需的。BEACON 不使用 Cookie、分析或广告工具。</p>
 <h2 id="向英国以外传输">向英国以外传输</h2>
 <p>AI 助手、联系表单和 BEACON 运行在瑞典，属于欧洲经济区。英国法规批准向欧洲经济区传输个人数据。BEACON 的部分协调员和管理员在英国以外，他们只能通过应用、按各自职责所需接触 BEACON 的数据，并适用 AWDPI 英国机构<a href="../../uk/privacy/">隐私声明</a>（英文）中说明的保障措施。</p>
-<p>GitHub、Google 和亚马逊云（AWS）位于美国，三家都已通过《数据隐私框架》（Data Privacy Framework）认证。英国法规批准向通过该认证的美国公司传输个人数据（即英美&quot;数据桥&quot;）。</p>
+<p>GitHub 和亚马逊云（AWS）位于美国，两家都已通过《数据隐私框架》（Data Privacy Framework）认证。英国法规批准向通过该认证的美国公司传输个人数据（即英美&quot;数据桥&quot;）。</p>
 <p>英国没有任何法规批准向中国传输个人数据，我们与腾讯之间也没有协议。如果您不希望浏览器连接腾讯的服务器，请不要打开最初发布在微信上的早期文章。</p>
 <h2 id="外部链接和社交媒体">外部链接和社交媒体</h2>
 <p>本网站会链接到其他服务，例如微信、WhatsApp、Instagram、LinkedIn 和 Facebook。使用这些服务时，适用它们各自的隐私政策。如果您通过这些服务给某家 AWDPI 机构发消息，该机构会按照自己的隐私声明处理您的消息。</p>
@@ -145,7 +146,7 @@
 <p>网站或法律发生变化时，我们会更新本页。页面底部的日期为最后更新日期。</p>
 
 </article>
-<p class="lg__updated">最后更新: <time datetime="2026-12-07">2026-12-07</time></p>
+<p class="lg__updated">最后更新: <time datetime="2026-12-11">2026-12-11</time></p>
 
 </div></div>
 
@@ -187,7 +188,13 @@
       <div class="chat__log" role="log" aria-live="polite" aria-relevant="additions" data-chat-log>
         <p class="chat__notice">这是 AI，回答可能出错。对话不会被保存：关闭、刷新或离开这个页面后就会清空。请不要写姓名、住址、证件号码等身份信息。 <a href="../../zh-cn/privacy/#the-avoice-ai-assistant">我们如何处理你的消息</a></p>
         <div class="chat__msg chat__msg--bot"><span class="sr-only">Avoice 说：</span><p>你好，我是 Avoice 的 AI 助手。我可以陪你聊聊，介绍 Avoice 的翻译、心理、法律等支持，也可以帮你查找所在国家的求助机构。你想聊些什么？</p></div>
-        <div class="chat__starts" data-chat-starts><button type="button" data-chat-start>我需要支持</button><button type="button" data-chat-start>我只是想找人说说话</button><button type="button" data-chat-start>我所在的国家有哪些求助热线？</button><button type="button" data-chat-start>Avoice 能提供哪些帮助？</button></div>
+        <div class="chat__consent" data-chat-consent>
+          <p class="chat__consent-h">开始之前</p>
+          <p>聊天时你可能会提到健康状况、遭受暴力等敏感情况。点「同意并开始」，就表示你同意 AWDPI 为了回复你而处理这些信息。消息由 AI 模型在亚马逊云（AWS）上实时处理，不会被保存。你可以随时关闭对话，关闭后不会再处理任何信息。</p>
+          <div class="chat__consent-go"><button type="button" class="btn btn--main" data-chat-agree>同意并开始</button><a href="../../zh-cn/privacy/#the-avoice-ai-assistant">我们如何处理你的消息</a></div>
+          <p class="chat__consent-alt">不想用 AI？可以<a href="../../zh-cn/get-help/#wechat">微信联系我们</a>或查看<a href="../../zh-cn/get-help/#finder">各国求助热线</a>。</p>
+        </div>
+        <div class="chat__starts" data-chat-starts hidden><button type="button" data-chat-start>我需要支持</button><button type="button" data-chat-start>我只是想找人说说话</button><button type="button" data-chat-start>我所在的国家有哪些求助热线？</button><button type="button" data-chat-start>Avoice 能提供哪些帮助？</button></div>
       </div>
       <p class="chat__typing" data-chat-typing hidden><span class="chat__dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Avoice 正在回复…</span></p>
     </div>
@@ -201,6 +208,6 @@
   </section>
 </div>
 
-<script src="../../js/app.js?v=52ad1f22eb" defer></script>
+<script src="../../js/app.js?v=87509a9553" defer></script>
 </body>
 </html>

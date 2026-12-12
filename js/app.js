@@ -707,8 +707,13 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   const MAX = 1000, KEEP = 16, TIMEOUT = 40000;
   // The relay appends cached web-search links after this marker; keep them on screen but out of the history.
   const SEARCH_MARK = '\n\n---\n以下是网络搜索';
-  const intro = [...log.children];
+  // Nothing can be sent until the visitor agrees (data-chat-consent). The answer lives only in this page's memory.
+  const consent = q('[data-chat-consent]'), agreeB = q('[data-chat-agree]');
+  const intro = [...log.children], introAgreed = intro.filter(n => n !== consent);
   let history = [], busy = false, ctrl = null, gen = 0; // gen changes when the chat is cleared
+  let agreed = !consent;
+  const lock = () => { box.classList.toggle('is-agreed', agreed); input.disabled = !agreed; if (starts) starts.hidden = !agreed; };
+  const agree = () => { agreed = true; if (consent) consent.remove(); lock(); sync(); input.focus({ preventScroll: true }); };
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const scrollDown = () => { log.scrollTop = log.scrollHeight; };
@@ -841,7 +846,7 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
 
   const send = text => {
     text = (text || '').trim();
-    if (!text || busy) return;
+    if (!text || busy || !agreed) return;
     if (text.length > MAX) { note(d.errLong); return; }
     if (starts) starts.hidden = true;
     clearB.hidden = false;
@@ -854,8 +859,8 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   const reset = () => {
     gen++;
     if (ctrl) ctrl.abort();
-    history = []; log.replaceChildren(...intro);
-    if (starts) starts.hidden = false;
+    history = []; log.replaceChildren(...(agreed ? introAgreed : intro));
+    lock();
     clearB.hidden = true; input.value = ''; sync(); setBusy(false);
   };
 
@@ -866,8 +871,9 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   });
   box.querySelectorAll('[data-chat-start]').forEach(b => b.addEventListener('click', () => send(b.textContent)));
   clearB.addEventListener('click', () => { reset(); input.focus(); });
-  // A page restored from the back/forward cache must not show an earlier conversation.
-  addEventListener('pageshow', e => { if (e.persisted) reset(); });
+  if (agreeB) agreeB.addEventListener('click', agree);
+  // A page restored from the back/forward cache must not show an earlier conversation, and asks for consent again.
+  addEventListener('pageshow', e => { if (e.persisted) { agreed = !consent; reset(); } });
 
   // --chat-kb lifts the panel above an on-screen keyboard (phones), so the message box stays visible.
   const place = () => {
@@ -878,7 +884,7 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   const isOpen = () => !panel.hidden;
   const show = () => {
     place(); panel.hidden = false; launch.setAttribute('aria-expanded', 'true'); document.documentElement.classList.add('chat-open');
-    sync(); scrollDown(); setTimeout(() => input.focus({ preventScroll: true }), 30);
+    sync(); scrollDown(); setTimeout(() => (agreed ? input : agreeB).focus({ preventScroll: true }), 30);
   };
 
   // Full window. Expanding moves the address to the chat page (pushState: same page, so the conversation stays and
@@ -903,10 +909,10 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   if (expandA) expandA.addEventListener('click', e => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab or window opens the chat page
     e.preventDefault();
-    setFull(true); input.focus({ preventScroll: true });
+    setFull(true); (agreed ? input : agreeB).focus({ preventScroll: true });
     if (!pushed && location.href !== expandA.href) { window.history.pushState({ avoiceChat: 1 }, '', expandA.href); pushed = true; }
   });
-  if (shrinkB) shrinkB.addEventListener('click', () => { shrink(); input.focus({ preventScroll: true }); });
+  if (shrinkB) shrinkB.addEventListener('click', () => { shrink(); (agreed ? input : agreeB).focus({ preventScroll: true }); });
   addEventListener('popstate', e => {
     const full = !!(e.state && e.state.avoiceChat);
     if (full && !isFull()) { pushed = true; if (!isOpen()) show(); setFull(true); }
@@ -920,6 +926,8 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
     if (back) launch.focus({ preventScroll: true });
   };
   launch.addEventListener('click', () => (isOpen() ? hide() : show()));
+  // "Rather not use AI?" links lead to the page itself: close the panel so it does not cover where they lead.
+  if (consent) consent.querySelectorAll('.chat__consent-alt a').forEach(a => a.addEventListener('click', () => hide(false)));
   if (closeB) closeB.addEventListener('click', () => hide());
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && isOpen()) hide(); });
   addEventListener('resize', () => { if (isOpen()) place(); }, { passive: true });
@@ -932,7 +940,7 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   const tick = document.querySelector('.ticker');
   const mini = () => launch.classList.toggle('is-mini', scrollY > 480 || (!!tick && tick.getBoundingClientRect().top < innerHeight));
   addEventListener('scroll', mini, { passive: true }); mini();
-  sync();
+  lock(); sync();
   box.hidden = false;
   if (onPage) { show(); setFull(true); }
 })();
