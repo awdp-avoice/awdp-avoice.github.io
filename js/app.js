@@ -926,6 +926,12 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
     if (back) launch.focus({ preventScroll: true });
   };
   launch.addEventListener('click', () => (isOpen() ? hide() : show()));
+  // The chat page's language switch loads the other language's page, which ends this conversation: ask first.
+  const langNav = q('[data-chat-lang]');
+  if (langNav) langNav.addEventListener('click', e => {
+    const a = e.target.closest('a'); if (!a || a.hasAttribute('aria-current')) { if (a) e.preventDefault(); return; }
+    if (history.length && !window.confirm(langNav.dataset.confirm)) e.preventDefault();
+  });
   // "Rather not use AI?" links lead to the page itself: close the panel so it does not cover where they lead.
   if (consent) consent.querySelectorAll('.chat__consent-alt a').forEach(a => a.addEventListener('click', () => hide(false)));
   if (closeB) closeB.addEventListener('click', () => hide());

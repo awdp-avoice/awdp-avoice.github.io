@@ -1779,6 +1779,9 @@ a.need:hover .need__go svg { transform: translateX(4px); }
 .chat__ht span { display: block; font-size: 12.5px; color: #6b5442; }
 .chat__exit { display: inline-flex; align-items: center; padding: 9px 12px; border-radius: 999px; background: var(--red-d); color: #fff; font: 700 12.5px/1 var(--f-t); text-decoration: none; white-space: nowrap; transition: background .2s; }
 .chat__exit:hover { background: #8f150f; }
+/* The language switch on the chat page (the site header is covered there). */
+.chat__lang { flex: none; background: rgba(255, 255, 255, .7); }
+.chat__lang a { padding: 8px 10px; font-size: 12.5px; }
 .chat__btn { display: grid; place-items: center; flex: none; width: 36px; height: 36px; margin-left: -2px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .75); color: var(--ink); cursor: pointer; transition: background .2s; }
 .chat__btn:hover { background: #fff; }
 .chat__safe { padding: 9px 16px; background: var(--red-t); color: var(--red-d); font-size: 13px; font-weight: 600; line-height: 1.4; }
@@ -1865,6 +1868,7 @@ html.chat-full { overflow: hidden; }
   html.chat-open .chat__launch, html.chat-open .qx { display: none; } /* the panel fills the screen and has its own Quick exit */
   .chat__head { gap: 10px; padding-left: 12px; }
   .chat__head [data-chat-expand] { display: none; } /* on a phone the panel already fills the screen */
+  .chat[data-chat-page] .chat__head > .chat__av { display: none; } /* room for the language switch */
   .chat__compose textarea { font-size: 16px; }
   .chat__msg, .chat.is-full .chat__msg { max-width: 92%; }
 }
