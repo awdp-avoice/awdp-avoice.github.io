@@ -34,6 +34,37 @@
   const day = (v) => (v ? String(v).slice(0, 10) : "");
   const fmtTime = (v) => (v ? new Date(v).toLocaleString("zh-CN", { timeZone: "Europe/London", dateStyle: "short", timeStyle: "short" }) : "");
   const who = (p) => (p ? p.name || p.email : "—");
+  // Interview times in the reader's own time zone, with the zone shown.
+  const fmtLocal = (v) => {
+    if (!v) return "";
+    const d = new Date(v);
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    return `${d.toLocaleDateString("zh-CN")} ${d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })}${zone ? `（${zone}）` : ""}`;
+  };
+  const toLocalInput = (v) => { if (!v) return ""; const d = new Date(v); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+  const fileToB64 = (file) => new Promise((ok, no) => {
+    const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, "")); r.onerror = () => no(new Error("读不了这个文件。")); r.readAsDataURL(file);
+  });
+  // Opens a file the API returned as base64: PDFs in a new tab, anything else as a download.
+  function openFile(r) {
+    const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: r.contentType }));
+    if (/pdf/i.test(r.contentType)) window.open(url, "_blank", "noopener");
+    else { const l = el("a", { href: url, download: r.name }); document.body.append(l); l.click(); l.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  function fileButton(label, path) {
+    const b = el("button", { class: "btn", onclick: async () => {
+      b.disabled = true; const old = b.textContent; b.textContent = "正在打开……";
+      try { openFile(await api(path)); } catch (e) { alert(e.message); } finally { b.disabled = false; b.textContent = old; }
+    } }, label);
+    return b;
+  }
+  const msgLine = () => {
+    const m = el("p", { class: "msg", role: "status" });
+    m.say = (t, bad) => { m.textContent = t; m.className = `msg ${bad ? "bad" : "ok"}`; };
+    return m;
+  };
 
   // ------------------------------------------------------------ sign-in
   const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -98,7 +129,9 @@
     forbidden: "你没有权限做这件事。", not_found: "找不到这条记录，或者你没有权限看。", invalid: "有内容没填或填得不对，请看标红的地方。",
     person_not_found: "找不到这个账号。请填英国租户里的工作邮箱；其他租户的同事要先被邀请为访客。", sharepoint_unavailable: "SharePoint 暂时连不上，请稍后再试。",
     not_confirmable: "现在这个阶段还不能确认录用。", contract_sent: "合同已经发出，不能再改确认。", code_taken: "岗位编号冲突，请再保存一次。",
-    file_too_large: "文件太大，请到人事受限站点的简历库里打开。", internal: "出错了，请稍后再试。",
+    file_too_large: "文件太大（最多 4 MB）。", file_type: "只能传 PDF 或 Word（.docx）文件。", internal: "出错了，请稍后再试。",
+    not_markable: "现在这个阶段不能阅卷。", no_test: "还没有笔试记录。笔试记录在申请进入「安排笔试中」后由系统自动建立。",
+    not_extendable: "现在这个阶段不能延期。", not_open: "现在这个阶段不能交卷。", not_interviewing: "现在这个阶段不能改面试。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
 
@@ -154,6 +187,9 @@
     const ready = open.filter((a) => a.HRConfirmed && a.DeptConfirmed && a.ContractStatus === "未发");
     const fresh = open.filter((a) => a.RecruitStatus === "等待筛选");
     const live = jobs.filter((j) => j.status === "招募中");
+    const needMaterials = live.filter((j) => j.settings?.hasTest && j.settings?.testMaterialStatus !== "已上传");
+    const toMark = open.filter((a) => a.RecruitStatus === "已提交笔试");
+    const toInterview = open.filter((a) => a.RecruitStatus === "安排面试中");
 
     const stat = (n, label, href, tone) => el("a", { class: `stat ${tone || ""}`, href }, el("b", {}, String(n)), el("span", {}, label));
     const block = (title, list, empty) => el("section", { class: "card" }, el("h2", {}, title, el("span", { class: "count" }, String(list.length))),
@@ -169,6 +205,11 @@
         stat(fresh.length, "等待筛选", "#/apps?status=等待筛选"),
         stat(confirm.length, "待确认录用", "#/apps?due=confirm"),
         stat(live.length, "招募中的岗位", "#/jobs")),
+      needMaterials.length ? el("section", { class: "card accent" }, el("h2", {}, "待上传笔试题", el("span", { class: "count" }, String(needMaterials.length))),
+        el("p", { class: "muted small" }, "题目和参考答案传齐之前，进入笔试的申请人收不到题目。"),
+        el("ul", { class: "plain" }, needMaterials.map((j) => el("li", {}, el("a", { href: `#/jobs/${encodeURIComponent(j.code)}` }, `${j.code} ${j.name}`))))) : null,
+      toMark.length ? block("待阅卷", toMark, "") : null,
+      toInterview.length ? block("面试安排中", toInterview, "") : null,
       block("已超期", overdue, "没有超期的申请。"),
       block("今天到期", dueToday, "今天没有到期的。"),
       block("待确认录用", confirm, "没有等待确认的。"),
@@ -306,25 +347,12 @@
     }
 
     // --- CV
-    const files = d.files.length ? el("div", { class: "files" }, d.files.map((f) => {
-      const b = el("button", { class: "btn", onclick: async () => {
-        b.disabled = true; const old = b.textContent; b.textContent = "正在打开……";
-        try {
-          const r = await api(`/v1/applications/${a.id}/files/${f.id}`);
-          const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
-          const url = URL.createObjectURL(new Blob([bytes], { type: r.contentType }));
-          if (/pdf/i.test(r.contentType)) window.open(url, "_blank", "noopener");
-          else { const l = el("a", { href: url, download: r.name }); document.body.append(l); l.click(); l.remove(); }
-          setTimeout(() => URL.revokeObjectURL(url), 60000);
-        } catch (e) { alert(e.message); } finally { b.disabled = false; b.textContent = old; }
-      } }, `${f.type || "文件"}：${f.name}`);
-      return b;
-    })) : el("p", { class: "muted" }, "没有找到简历文件。");
-
-    const tests = d.tests.length ? d.tests.map((t) => kv([["笔试岗位", t.TestRole], ["提交日期", day(t.SubmittedOn)], ["结果", t.TestResult], ["阅卷人", who(t.Marker)],
-      ["阅卷截止", day(t.MarkDue)], ["答案", pre(t.Answer)], ["技能点", pre(t.MarkSkills)], ["备注", pre(t.MarkNote)]])) : el("p", { class: "muted" }, "还没有笔试记录。");
-    const ivs = d.interviews.length ? d.interviews.map((t) => kv([["轮次", t.Round], ["时间", fmtTime(t.InterviewAt)], ["链接", t.InterviewLink], ["约面试的人", who(t.Scheduler)],
-      ["结果", t.InterviewResult], ["备注", pre(t.InterviewNote)], ["技能点", pre(t.InterviewSkills)]])) : el("p", { class: "muted" }, "还没有面试记录。");
+    const cvFiles = d.files.filter((f) => f.type !== "笔试附件");
+    const answerFiles = d.files.filter((f) => f.type === "笔试附件");
+    const files = cvFiles.length ? el("div", { class: "files" }, cvFiles.map((f) => fileButton(`${f.type || "文件"}：${f.name}`, `/v1/applications/${a.id}/files/${f.id}`)))
+      : el("p", { class: "muted" }, "没有找到简历文件。");
+    const tests = testCard(a, d, s, answerFiles);
+    const ivs = interviewCard(a, d, s);
 
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/apps" }, "申请"), " / ", a.Title || ""),
@@ -341,8 +369,7 @@
             a.NoAI ? el("p", { class: "muted" }, "申请人选择不使用 AI。") : pre(a.AIExtract) || el("p", { class: "muted" }, "没有。"),
             a.AIExtract ? el("p", { class: "muted small" }, `申请人${a.ApplicantConfirmed ? "已核对" : "未核对"}${a.ApplicantEdited ? "，并改过" : ""}。以简历原件为准。`) : null),
           el("section", { class: "card" }, el("h2", {}, "简历"), files),
-          el("section", { class: "card" }, el("h2", {}, "笔试"), tests),
-          el("section", { class: "card" }, el("h2", {}, "面试"), ivs)),
+          tests, ivs),
         el("aside", {},
           el("section", { class: "card" }, el("h2", {}, "申请人"), kv([
             ["邮箱", a.Email], ["微信", a.WeChat], ["电话", a.Phone], ["常驻地", a.Location], ["年满 18 岁", a.Adult != null ? yes(a.Adult) : ""],
@@ -355,6 +382,149 @@
           a.NoticeLog ? el("section", { class: "card" }, el("h2", {}, "通知记录"), pre(a.NoticeLog)) : null,
           a.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), pre(a.OpLog)) : null)),
     );
+  }
+
+  // ------------------------------------------------------------ written test of one application
+  function testCard(a, d, s, answerFiles) {
+    const reload = () => setTimeout(() => route(), 600);
+    const t = d.tests.filter((x) => x.TestRole === a.CurrentRole).pop() || d.tests[d.tests.length - 1];
+    const parts = [];
+    if (!t) {
+      parts.push(el("p", { class: "muted" }, s?.hasTest
+        ? "申请进入「安排笔试中」后，系统自动建笔试记录，并在题目上传后把题目发给申请人。"
+        : "这个岗位没有笔试。"));
+    } else {
+      parts.push(kv([["笔试岗位", t.TestRole], ["发题日期", day(a.TestSent) || (a.RecruitStatus === "安排笔试中" ? "等待发送（题目上传后自动发）" : "")],
+        ["交卷截止", day(a.TestDue)], ["交卷时间", fmtTime(t.SubmittedOn)], ["交卷说明", t.SubmitNote], ["答案", pre(t.Answer)],
+        ["结果", t.TestResult], ["阅卷人", who(t.Marker)], ["阅卷截止", day(t.MarkDue)], ["技能点", pre(t.MarkSkills)], ["阅卷备注", pre(t.MarkNote)]]));
+      if (answerFiles.length) parts.push(el("div", { class: "files" }, answerFiles.map((f) => fileButton(`答卷：${f.name}`, `/v1/applications/${a.id}/files/${f.id}`))));
+      if (d.can.mark) {
+        const m = msgLine();
+        const result = el("select", {}, el("option", { value: "" }, "请选择"), ["通过", "未通过"].map((x) => el("option", { value: x, selected: x === t.TestResult }, x)));
+        const skills = el("textarea", { rows: 3 }, t.MarkSkills || "");
+        const note = el("textarea", { rows: 3 }, t.MarkNote || "");
+        const b = el("button", { class: "btn primary", onclick: async () => {
+          b.disabled = true;
+          try { const r = await api(`/v1/applications/${a.id}/test`, { method: "POST", body: { result: result.value, skills: skills.value, note: note.value } }); m.say(`已保存，申请状态：${r.status}。`); reload(); }
+          catch (e) { m.say(e.message, true); b.disabled = false; }
+        } }, "保存阅卷结果");
+        parts.push(el("h3", {}, "阅卷"), el("div", { class: "form" },
+          el("label", {}, "结果", result, el("small", {}, s?.hasInterview ? "通过后自动进入「安排面试中」；未通过改为「未过笔试」，由人力跟进人发拒信。" : "通过后可以确认录用；未通过改为「未过笔试」。")),
+          el("label", { class: "wide" }, "归纳技能点", skills), el("label", { class: "wide" }, "阅卷备注", note)),
+          el("div", { class: "actions" }, b, m));
+      }
+      if (d.can.extend) {
+        const m = msgLine();
+        const days = el("select", {}, [2, 3, 5, 7].map((n) => el("option", { value: n }, `${n} 天`)));
+        const b = el("button", { class: "btn", onclick: async () => {
+          b.disabled = true;
+          try { const r = await api(`/v1/applications/${a.id}/test/extend`, { method: "POST", body: { days: Number(days.value) } }); m.say(`截止延到 ${r.due}，系统会把题目和新截止日期再发给申请人。`); reload(); }
+          catch (e) { m.say(e.message, true); b.disabled = false; }
+        } }, "延后截止");
+        parts.push(el("h3", {}, "延期"), el("div", { class: "actions" }, days, b, m));
+      }
+      if (d.can.answer) {
+        const m = msgLine();
+        const file = el("input", { type: "file", accept: ".pdf,.docx" });
+        const txt = el("textarea", { rows: 4, placeholder: "也可以把邮件里的答案粘贴在这里" });
+        const b = el("button", { class: "btn", onclick: async () => {
+          b.disabled = true;
+          try {
+            const f = file.files[0];
+            await api(`/v1/applications/${a.id}/test/answer`, { method: "POST", body: { text: txt.value, ...(f ? { file: { name: f.name, data: await fileToB64(f) } } : {}) } });
+            m.say("已上传，状态改为「已提交笔试」，系统会通知部门负责人阅卷。"); reload();
+          } catch (e) { m.say(e.message, true); b.disabled = false; }
+        } }, "上传答卷");
+        parts.push(el("h3", {}, "代申请人上传答卷"), el("p", { class: "muted small" }, "申请人用邮件交卷时，在这里上传答卷文件或粘贴答案。"),
+          el("div", { class: "form" }, el("label", {}, "答卷文件（PDF 或 Word）", file), el("label", { class: "wide" }, "答案文字", txt)), el("div", { class: "actions" }, b, m));
+      }
+    }
+    return el("section", { class: "card" }, el("h2", {}, "笔试"), parts);
+  }
+
+  // ------------------------------------------------------------ interviews of one application
+  function interviewCard(a, d, s) {
+    const reload = () => setTimeout(() => route(), 600);
+    const rounds = d.interviews.filter((x) => x.JobCode === a.CurrentRole);
+    const others = d.interviews.filter((x) => x.JobCode !== a.CurrentRole);
+    const parts = [];
+    if (!rounds.length) parts.push(el("p", { class: "muted" }, s?.hasInterview
+      ? "申请进入「安排面试中」后，系统自动建第 1 轮面试记录，并提醒约面试的人。" : "这个岗位没有面试。"));
+    rounds.forEach((r) => {
+      const box = el("div", { class: "round" }, el("h3", {}, `第 ${r.Round || 1} 轮`, el("span", { class: "muted small" }, `　约面试的人：${who(r.Scheduler)}`)));
+      if (d.can.interview) {
+        const m = msgLine();
+        const at = el("input", { type: "datetime-local", value: toLocalInput(r.InterviewAt) });
+        const link = el("input", { type: "url", value: r.InterviewLink || "", placeholder: "https://teams.microsoft.com/…" });
+        const result = el("select", {}, ["待面试", "通过", "未通过"].map((x) => el("option", { value: x, selected: x === (r.InterviewResult || "待面试") }, x)));
+        const note = el("textarea", { rows: 3 }, r.InterviewNote || "");
+        const skills = el("textarea", { rows: 3 }, r.InterviewSkills || "");
+        const b = el("button", { class: "btn primary", onclick: async () => {
+          b.disabled = true;
+          try {
+            const body = { at: at.value ? new Date(at.value).toISOString() : "", link: link.value.trim(), result: result.value, note: note.value, skills: skills.value };
+            const x = await api(`/v1/applications/${a.id}/interviews/${r.id}`, { method: "PATCH", body });
+            m.say(x.changed ? `已保存${x.status && x.status !== a.RecruitStatus ? `，申请状态：${x.status}` : ""}。时间和链接填好后，系统会通知申请人。` : "没有改动。");
+            if (x.changed) reload();
+          } catch (e) { m.say(e.message, true); } finally { b.disabled = false; }
+        } }, "保存");
+        box.append(el("div", { class: "form" },
+          el("label", {}, "面试时间", at, el("small", {}, `按你电脑的时区填写${r.InterviewAt ? `；现在是 ${fmtLocal(r.InterviewAt)}` : ""}。`)),
+          el("label", {}, "面试链接", link),
+          el("label", {}, "面试结果", result, el("small", {}, "最后一轮的结果决定申请状态：通过＝已过面试，未通过＝未过面试。")),
+          el("label", { class: "wide" }, "面试官备注", note), el("label", { class: "wide" }, "归纳技能点", skills)),
+          el("p", { class: "muted small" }, r.Interviewer ? `面试官：${who(r.Interviewer)}` : ""),
+          el("div", { class: "actions" }, b, m));
+      } else {
+        box.append(kv([["时间", fmtLocal(r.InterviewAt)], ["链接", r.InterviewLink], ["面试官", who(r.Interviewer)], ["结果", r.InterviewResult],
+          ["备注", pre(r.InterviewNote)], ["技能点", pre(r.InterviewSkills)]]));
+      }
+      parts.push(box);
+    });
+    if (d.can.addRound && rounds.length) {
+      const m = msgLine();
+      const b = el("button", { class: "btn", onclick: async () => {
+        b.disabled = true;
+        try { const x = await api(`/v1/applications/${a.id}/interviews`, { method: "POST" }); m.say(`已加第 ${x.round} 轮。`); reload(); }
+        catch (e) { m.say(e.message, true); b.disabled = false; }
+      } }, "加一轮面试");
+      parts.push(el("div", { class: "actions" }, b, m));
+    }
+    if (others.length) parts.push(el("details", {}, el("summary", {}, `其他岗位的面试记录（${others.length}）`),
+      others.map((r) => kv([["岗位", r.JobCode], ["轮次", r.Round], ["时间", fmtLocal(r.InterviewAt)], ["结果", r.InterviewResult], ["备注", pre(r.InterviewNote)]]))));
+    return el("section", { class: "card" }, el("h2", {}, "面试"), parts);
+  }
+
+  // ------------------------------------------------------------ written-test materials of one job
+  function materialsCard(j) {
+    const card = el("section", { class: "card" }, el("h2", {}, "笔试材料"), el("p", { class: "muted" }, "正在读取……"));
+    (async () => {
+      try {
+        const { files } = await api(`/v1/jobs/${encodeURIComponent(j.code)}/materials`);
+        const rows = ["笔试题目", "参考答案"].map((type) => {
+          const f = files.find((x) => x.type === type);
+          const m = msgLine();
+          const input = el("input", { type: "file", accept: ".pdf,.docx" });
+          const b = el("button", { class: "btn", onclick: async () => {
+            const file = input.files[0];
+            if (!file) { m.say("请先选文件。", true); return; }
+            b.disabled = true;
+            try {
+              const r = await api(`/v1/jobs/${encodeURIComponent(j.code)}/materials`, { method: "POST", body: { type, file: { name: file.name, data: await fileToB64(file) } } });
+              m.say(r.ready ? "已上传。题目和答案都齐了，正在等题目的申请人会自动收到题目。" : "已上传。"); setTimeout(() => route(), 900);
+            } catch (e) { m.say(e.message, true); b.disabled = false; }
+          } }, f ? "替换" : "上传");
+          return el("div", { class: "material" },
+            el("h3", {}, type, type === "参考答案" ? el("small", { class: "muted" }, "　只有人力资源部和你能看到，不会发给申请人") : el("small", { class: "muted" }, "　会作为附件发给申请人")),
+            f ? el("p", {}, fileButton(f.name, `/v1/jobs/${encodeURIComponent(j.code)}/materials/${f.id}`), el("span", { class: "muted small" }, `　更新于 ${fmtTime(f.modified)}`))
+              : el("p", { class: "muted" }, "还没有上传。"),
+            el("div", { class: "actions" }, input, b, m));
+        });
+        card.replaceChildren(el("h2", {}, "笔试材料", " ", tag(j.settings?.testMaterialStatus === "已上传" ? "已上传" : "待上传")),
+          el("p", { class: "muted small" }, "PDF 或 Word（.docx），每个文件最多 4 MB。题目和参考答案分两个文件传。"), ...rows);
+      } catch (e) { card.replaceChildren(el("h2", {}, "笔试材料"), el("p", { class: "msg bad" }, e.message)); }
+    })();
+    return card;
   }
 
   // ------------------------------------------------------------ jobs
@@ -488,7 +658,7 @@
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/jobs" }, "岗位"), " / ", code || "发布岗位"),
       el("div", { class: "head" }, el("h1", {}, code ? `${j.code} ${j.name}` : "发布岗位")),
-      statusBar, pub, internal,
+      statusBar, code && j.settings?.hasTest ? materialsCard(j) : null, pub, internal,
       el("div", { class: "actions sticky" }, btns, msg),
     );
   }
@@ -504,6 +674,7 @@
       el("section", { class: "card" }, el("h2", {}, "招募设置"), kv([["人力跟进人", who(s.hrLead)], ["部门笔试/面试负责人", who(s.assessor)], ["简历筛选方式", s.screenMethod],
         ["有笔试", yes(s.hasTest)], ["笔试材料", s.hasTest ? s.testMaterialStatus : ""], ["有面试", yes(s.hasInterview)], ["面试方式", s.interviewMethod],
         ["合适人选画像", pre(s.persona)]])),
+      s.hasTest ? materialsCard(j) : null,
       el("p", { class: "muted small" }, "岗位内容由人力资源部维护，要改请联系人力跟进人。"),
     );
   }
