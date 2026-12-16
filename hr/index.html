@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://login.microsoftonline.com https://*.execute-api.eu-north-1.amazonaws.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>人事工作台 | AWDPI</title>
+<link rel="icon" href="/img/awdpi-favicon.png">
+<link rel="stylesheet" href="/hr/hr.css?v=1">
+</head>
+<body>
+<!--
+  AWDPI 人事工作台。只有界面，没有数据：登录英国租户的微软账号后，才从后端 tools/hr-desk（AWS 斯德哥尔摩）读取。
+  四个 data- 值在英国租户建好应用、部署后端后填写，见 tools/hr-desk/README.md。
+-->
+<div id="app"
+  data-tenant="419a2a24-c7f6-4d9e-9a6d-0b071d358442"
+  data-client="332de00f-6b86-4be5-96ac-d76ae2cbeff4"
+  data-api-client="9cb89517-6b44-4217-b18c-c228515c8256"
+  data-api="https://hmi4xgj724.execute-api.eu-north-1.amazonaws.com">
+  <header class="bar">
+    <a class="brand" href="#/"><img src="/img/awdpi-mark.png" alt="" width="28" height="28"><span>人事工作台</span></a>
+    <nav id="nav" hidden>
+      <a href="#/" data-nav="home">首页</a>
+      <a href="#/jobs" data-nav="jobs">岗位</a>
+      <a href="#/apps" data-nav="apps">申请</a>
+    </nav>
+    <div class="who" id="who"></div>
+  </header>
+  <main id="view"><p class="muted">正在登录……</p></main>
+</div>
+<noscript><p class="wrap">人事工作台需要开启 JavaScript。</p></noscript>
+<script src="/hr/hr.js?v=1" defer></script>
+</body>
+</html>
