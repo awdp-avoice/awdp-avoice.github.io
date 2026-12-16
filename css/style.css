@@ -992,7 +992,7 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
 @keyframes fan-in { from { transform: translate(-50%, -44%) rotate(0deg); opacity: 0; } }
 .ph--stories { background: radial-gradient(55% 70% at 100% 40%, var(--yellow-t) 0%, rgba(255, 245, 232, 0) 70%), var(--bg); }
 .wall-box { position: relative; align-self: stretch; min-height: 420px; }
-.wall { position: absolute; left: 0; right: 0; top: 50%; height: min(100%, 760px); translate: 0 -50%; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 87%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 87%, transparent 100%); }
+.wall { position: absolute; left: -16px; right: -16px; padding-inline: 16px; top: 50%; height: min(100%, 760px); translate: 0 -50%; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 87%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 13%, #000 87%, transparent 100%); }
 .wall__col { min-width: 0; }
 .wall__track { display: flex; flex-direction: column; gap: 14px; animation: wall-up 64s linear infinite; }
 .wall__col:nth-child(2) .wall__track { animation-direction: reverse; animation-duration: 74s; }
@@ -1037,6 +1037,8 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
 .ph--support { background: radial-gradient(70% 55% at 50% 0%, var(--orange-t) 0%, rgba(255, 235, 229, 0) 70%), var(--bg); }
 /* Support us: a short opening (no full-screen hero), so the ways to take part follow right away */
 .ph--support { min-height: 0; }
+/* .ph clips its decorations; here it clips only sideways, so the banners' shadows fade out below instead of ending in a line */
+.ph--support { overflow: clip visible; }
 .ph-support { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: clamp(56px, 9vh, 104px); padding-bottom: clamp(4px, 1vh, 16px); }
 .ph-support h1 { font-size: clamp(38px, 4vw, 60px); }
 .ph-support .ph-lead { margin-top: clamp(16px, 2.4vh, 24px); max-width: 38em; }
@@ -1196,7 +1198,7 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
 .ph-about__art--photo img { mix-blend-mode: normal; }
 
 /* Focus areas: one sentence that finishes itself with each program, an arched picture that changes with it */
-.ph--focus { min-height: 0; }
+.ph--focus { min-height: 0; overflow: clip visible; } /* sideways only, so the picture's shadow is not cut off at the bottom */
 .ph--focus { background: radial-gradient(55% 65% at 100% 20%, var(--orange-t) 0%, rgba(255, 235, 229, 0) 70%), radial-gradient(40% 50% at 0% 100%, var(--yellow-t) 0%, rgba(255, 242, 227, 0) 70%), var(--bg); }
 .ph-fx { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: clamp(32px, 5vw, 88px); align-items: center; padding-top: clamp(24px, 4vh, 48px); padding-bottom: clamp(24px, 4vh, 48px); }
 .ph-fx__text { display: flex; flex-direction: column; align-items: flex-start; }
@@ -1610,7 +1612,7 @@ a.need:hover .need__go svg { transform: translateX(4px); }
   .js .sup__h b { max-width: none; }
   .js .sup__body { transition: grid-template-rows .5s var(--ease), opacity .4s var(--ease) .1s, visibility 0s; }
   .js .sup__card:not(.is-open) .sup__body { grid-template-rows: 0fr; transform: none; transition: grid-template-rows .45s var(--ease), opacity .2s ease, visibility 0s .45s; }
-  .js .sup__in { overflow: hidden; }
+  .js .sup__in { overflow: hidden; padding-inline: 20px; margin-inline: -20px; } /* room for the buttons' shadows */
 }
 
 /* ---------- Home: two doors under the opening (women who need help · people who want to support us) ---------- */
