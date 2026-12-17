@@ -129,7 +129,7 @@
     forbidden: "你没有权限做这件事。", not_found: "找不到这条记录，或者你没有权限看。", invalid: "有内容没填或填得不对，请看标红的地方。",
     person_not_found: "找不到这个账号。请填英国租户里的工作邮箱；其他租户的同事要先被邀请为访客。", sharepoint_unavailable: "SharePoint 暂时连不上，请稍后再试。",
     not_confirmable: "现在这个阶段还不能确认录用。", contract_sent: "合同已经发出，不能再改确认。", code_taken: "岗位编号冲突，请再保存一次。",
-    file_too_large: "文件太大（最多 4 MB）。", file_type: "只能传 PDF 或 Word（.docx）文件。", internal: "出错了，请稍后再试。",
+    file_too_large: "文件太大（笔试题目和参考答案最多 2.5 MB，答卷最多 4 MB）。", file_type: "只能传 PDF 或 Word（.docx）文件。", internal: "出错了，请稍后再试。",
     not_markable: "现在这个阶段不能阅卷。", no_test: "还没有笔试记录。笔试记录在申请进入「安排笔试中」后由系统自动建立。",
     not_extendable: "现在这个阶段不能延期。", not_open: "现在这个阶段不能交卷。", not_interviewing: "现在这个阶段不能改面试。",
     formal_not_allowed: "只有带薪人员和不领薪高层可以开正式账号（微软公益许可只给这两类人），其他人请选访客。",
@@ -571,7 +571,7 @@
             el("div", { class: "actions" }, input, b, m));
         });
         card.replaceChildren(el("h2", {}, "笔试材料", " ", tag(j.settings?.testMaterialStatus === "已上传" ? "已上传" : "待上传")),
-          el("p", { class: "muted small" }, "PDF 或 Word（.docx），每个文件最多 4 MB。题目和参考答案分两个文件传。"), ...rows);
+          el("p", { class: "muted small" }, "PDF 或 Word（.docx），每个文件最多 2.5 MB（题目会作为邮件附件发给申请人）。题目和参考答案分两个文件传。"), ...rows);
       } catch (e) { card.replaceChildren(el("h2", {}, "笔试材料"), el("p", { class: "msg bad" }, e.message)); }
     })();
     return card;
