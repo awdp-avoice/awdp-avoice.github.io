@@ -137,3 +137,9 @@ textarea { resize: vertical; }
 .actions input[type="file"] { max-width: 260px; }
 ul.plain { margin: 0; padding-left: 18px; line-height: 1.9; }
 details summary { cursor: pointer; color: var(--muted); margin-top: 12px; }
+
+/* accounts and people (batches 5 and 6) */
+ul.steps { list-style: none; padding-left: 0; }
+.round p { margin: 4px 0; }
+.round .actions { margin-top: 8px; }
+.round .actions input { max-width: 320px; }

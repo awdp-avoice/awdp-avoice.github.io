@@ -132,6 +132,12 @@
     file_too_large: "文件太大（最多 4 MB）。", file_type: "只能传 PDF 或 Word（.docx）文件。", internal: "出错了，请稍后再试。",
     not_markable: "现在这个阶段不能阅卷。", no_test: "还没有笔试记录。笔试记录在申请进入「安排笔试中」后由系统自动建立。",
     not_extendable: "现在这个阶段不能延期。", not_open: "现在这个阶段不能交卷。", not_interviewing: "现在这个阶段不能改面试。",
+    formal_not_allowed: "只有带薪人员和不领薪高层可以开正式账号（微软公益许可只给这两类人），其他人请选访客。",
+    no_tenant: "这个实体还没有自己的微软租户，请选访客。", tenant_not_ready: "这个实体的租户还没同意「AWDPI 人事开号」应用，暂时不能开正式账号。",
+    account_check_failed: "暂时查不了用户名，请稍后再试。", alias_taken: "这个用户名已经有人用了，请换一个。",
+    no_free_license: "这个实体没有空余的许可了，请联系 IT 或选访客。", accounts_unavailable: "开号服务暂时连不上，请稍后再试。",
+    already_done: "账号已经开通。", not_confirmed: "要先完成人力确认录用（实体、账号方式等）。", not_ready: "现在这个阶段还不能开号。",
+    already_left: "这个人已经离任。", change_open: "这个人还有一条没办完的人员变动，办完再发起新的。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
 
@@ -329,19 +335,47 @@
         const prob = el("select", {}, opts.choices.probation.map((x) => el("option", { value: x, selected: x === (a.HireProbation || job?.probation) }, x)));
         const term = el("input", { type: "date", value: day(a.HireTermEnd), min: today() });
         const acct = el("select", {}, el("option", { value: "" }, "请选择"), opts.choices.accountMode.map((x) => el("option", { value: x, selected: x === a.AccountMode }, x)));
-        const b1 = el("button", { class: "btn primary", onclick: () => post({ entity: entity.value, probation: prob.value, termEnd: term.value, accountMode: acct.value }, b1) }, a.HRConfirmed ? "更新人力确认" : "人力确认录用");
+        const ptype = el("select", {}, el("option", { value: "" }, "请选择"), opts.choices.personType.map((x) => el("option", { value: x, selected: x === a.PersonType }, x)));
+        const alias = el("input", { value: a.AccountName || suggestAlias(a), maxlength: 40, autocomplete: "off", spellcheck: "false" });
+        const hint = el("small", {}, "");
+        const aliasBox = el("label", {}, "账号用户名", alias, hint);
+        const refresh = async () => {
+          const formal = acct.value === "开正式账号";
+          aliasBox.hidden = !formal;
+          if (!formal) { hint.textContent = ""; return; }
+          if (!["英国", "美国", "比利时"].includes(entity.value)) { hint.textContent = entity.value ? "这个实体还没有自己的租户，只能选访客。" : "先选隶属实体。"; hint.className = "err"; return; }
+          hint.textContent = "正在检查……"; hint.className = "";
+          try {
+            const r = await api(`/v1/accounts/check?entity=${encodeURIComponent(entity.value)}&alias=${encodeURIComponent(alias.value.trim().toLowerCase())}`);
+            const q = r.quota[entity.value];
+            const parts = [];
+            if (!q?.ok) parts.push("这个租户还没同意开号应用");
+            else parts.push(`空余许可 ${q.free} 个`);
+            if (r.check?.upn) parts.push(r.check.available ? `${r.check.upn} 可以用` : `${r.check.upn} 已被占用`);
+            else if (alias.value.trim()) parts.push("用户名只能用小写字母、数字，中间可用点或短横线");
+            hint.textContent = parts.join("；");
+            hint.className = !q?.ok || q.free < 1 || (r.check && !r.check.available) || !r.check ? "err" : "";
+          } catch (e) { hint.textContent = e.message; hint.className = "err"; }
+        };
+        acct.addEventListener("change", refresh); entity.addEventListener("change", refresh); alias.addEventListener("change", refresh);
+        setTimeout(refresh, 0);
+        const b1 = el("button", { class: "btn primary", onclick: () => post({ entity: entity.value, probation: prob.value, termEnd: term.value, accountMode: acct.value,
+          personType: ptype.value, accountName: alias.value.trim().toLowerCase() }, b1) }, a.HRConfirmed ? "更新人力确认" : "人力确认录用");
         const b2 = a.HRConfirmed ? el("button", { class: "btn", onclick: () => post({ undo: true }, b2) }, "撤回人力确认") : null;
         body = [el("div", { class: "form" },
           el("label", {}, "隶属实体", entity, el("small", {}, "合同和工作账号都按这个实体办。")),
           el("label", {}, "考核期", prob),
           el("label", {}, "任期结束日期", term),
-          el("label", {}, "工作账号", acct, el("small", {}, "开正式账号：在该实体的租户自动开号；访客：发访客邀请。"))),
+          el("label", {}, "人员类型", ptype, el("small", {}, "带薪和不领薪高层才能开正式账号。")),
+          el("label", {}, "工作账号", acct, el("small", {}, "开正式账号：在该实体的租户自动开号；访客：用本人邮箱邀请进英国中央系统。")),
+          aliasBox),
           el("div", { class: "actions" }, b1, b2, cmsg)];
       } else if (!ME.isHR && d.can.confirm) {
         const b = el("button", { class: a.DeptConfirmed ? "btn" : "btn primary", onclick: () => post({ undo: !!a.DeptConfirmed }, b) }, a.DeptConfirmed ? "撤回部门确认" : "部门确认录用");
         body = [el("div", { class: "actions" }, b, cmsg)];
       } else {
-        body = [kv([["隶属实体", a.HireEntity], ["考核期", a.HireProbation], ["任期结束", day(a.HireTermEnd)], ["工作账号", a.AccountMode], ["合同", a.ContractStatus]])];
+        body = [kv([["隶属实体", a.HireEntity], ["人员类型", a.PersonType], ["考核期", a.HireProbation], ["任期结束", day(a.HireTermEnd)], ["工作账号", a.AccountMode],
+          ["账号用户名", a.AccountName], ["合同", a.ContractStatus]])];
       }
       confirmBox = el("section", { class: "card accent" }, el("h2", {}, "确认录用"), state, body);
     }
@@ -360,7 +394,7 @@
       el("p", { class: "sub" }, `${a.Title || ""}　当前岗位 ${a.CurrentRole || "—"}${job ? " " + job.name : ""}（${a.CurrentChoice || ""}）　提交于 ${fmtTime(a.SubmittedAt)}`),
       el("div", { class: "grid2" },
         el("div", {},
-          handle, confirmBox,
+          handle, confirmBox, accountCard(a, d),
           el("section", { class: "card" }, el("h2", {}, "申请内容"), kv([
             ["意向岗位", [a.Pref1, a.Pref2, a.Pref3].filter(Boolean).join("、")], ["接受调剂", yes(a.AcceptAdjust)], ["招募批次", a.Batch], ["岗位类型", a.RoleType],
             ["每周可工作", a.WeeklyHours != null ? `${a.WeeklyHours} 小时` : ""], ["计划工作", a.CommitMonths != null ? `${a.CommitMonths} 个月` : ""],
@@ -550,6 +584,8 @@
     name: "岗位名称", departmentId: "部门", roleType: "岗位类型", description: "职位描述", requirements: "任职要求", probation: "考核期", deadline: "截止日期",
     screenMethod: "简历筛选方式", interviewMethod: "面试方式", targetCount: "目标人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
     assessorEmail: "部门笔试/面试负责人", entity: "隶属实体", termEnd: "任期结束日期", accountMode: "工作账号", status: "状态",
+    personType: "人员类型", accountName: "账号用户名", type: "变动类型", effectiveDate: "生效日期", reason: "原因", toDeptId: "新部门",
+    toRole: "新岗位", newTermEnd: "新任期结束日期", opinion: "意见",
   };
 
   async function jobForm(code) {
@@ -679,14 +715,173 @@
     );
   }
 
+  // ------------------------------------------------------------ accounts (batch 5)
+  // A default user name: Latin letters of the name (first.last), else the start of the email address. HR checks it.
+  function suggestAlias(a) {
+    const n = String(a.ApplicantName || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const latin = n.match(/[a-z]+/g);
+    const raw = latin && latin.length ? latin.join(".") : String(a.Email || "").split("@")[0].toLowerCase();
+    return raw.replace(/[^a-z0-9.-]/g, "").replace(/^[^a-z]+/, "").replace(/[.-]{2,}/g, ".").replace(/[.-]+$/, "").slice(0, 40);
+  }
+  const parseJson = (v) => { try { return JSON.parse(v || "{}") || {}; } catch { return {}; } };
+
+  function accountCard(a, d) {
+    if (!ME.isHR || !a.HRConfirmed) return null;
+    const st = parseJson(a.AccountSteps); const acct = st.acct || {};
+    const formal = a.AccountMode === "开正式账号";
+    const done = a.RecruitStatus === "已开通账号";
+    const tick = (ok, label) => el("li", {}, ok ? el("span", { class: "tick" }, "✓") : el("span", { class: "muted" }, "○ "), label);
+    const steps = el("ul", { class: "plain steps" },
+      tick(!!st.person, "人员档案"), tick(!!st.register, "中央岗位登记表"),
+      formal ? [tick(!!acct.user, `建账号${acct.user?.upn ? "：" + acct.user.upn : ""}`), tick(acct.mail === true, "初始密码发到本人邮箱"),
+        tick(!!acct.license, "分配许可"), a.HireEntity !== "英国" ? tick(!!acct.ukGuest, "邀请进英国中央系统") : null]
+        : tick(!!acct.ukGuest, "访客邀请"),
+      tick(!!acct.team, "加入部门 Team（部门表填了才加）"));
+    const parts = [steps];
+    if (a.AccountError) parts.push(el("p", { class: "msg bad" }, a.AccountError));
+    if (!done && d.can.onboard) {
+      const m = el("p", { class: "msg", role: "status" });
+      const alias = formal && !acct.user ? el("input", { value: a.AccountName || "", maxlength: 40, spellcheck: "false" }) : null;
+      const label = st.person ? "重试开号" : a.RecruitStatus === "已签署协议" ? "开号" : "标记已签署协议并开号";
+      const b = el("button", { class: "btn primary", onclick: async () => {
+        b.disabled = true; m.textContent = "正在办理，最多半分钟……"; m.className = "msg";
+        try {
+          const r = await api(`/v1/applications/${a.id}/onboard`, { method: "POST", body: alias ? { accountName: alias.value.trim().toLowerCase() } : {} });
+          m.textContent = r.ok ? `已开通：${r.account}` : `没开成：${r.error}`; m.className = `msg ${r.ok ? "ok" : "bad"}`;
+          setTimeout(() => route(), 1500);
+        } catch (e) { m.textContent = e.message; m.className = "msg bad"; b.disabled = false; }
+      } }, label);
+      if (alias) parts.push(el("div", { class: "form" }, el("label", {}, "账号用户名", alias, el("small", {}, "用户名被占用时在这里改，再点重试。"))));
+      parts.push(el("div", { class: "actions" }, b, m));
+      if (!st.person) parts.push(el("p", { class: "muted small" }, "合同上线（第四批）前：申请人签完协议后，由人力点这里。也可以在 SharePoint 把状态改成「已签署协议」，系统 15 分钟内自动办理。"));
+    }
+    return el("section", { class: "card" }, el("h2", {}, "入职和账号", done ? tag("已开通账号") : null), parts);
+  }
+
+  // ------------------------------------------------------------ people and changes (batch 6)
+  const PROGRESS_TONE = { 已提交: "new", 待原负责人审批: "go", 待新负责人审批: "go", 待人力负责人审批: "go", 待办理账号: "warn", 已完成: "ok", 驳回: "stop" };
+  const ptag = (s) => el("span", { class: `tag t-${PROGRESS_TONE[s] || "wait"}` }, s || "—");
+  const PERSON_TONE = { 在职: "ok", 休假: "warn", 离任: "stop", 已开通: "ok", 待开通: "warn", 已停用: "stop" };
+  const stag = (s) => (s ? el("span", { class: `tag t-${PERSON_TONE[s] || "wait"}` }, s) : el("span", { class: "muted" }, "—"));
+
+  function changeSummary(c) {
+    const what = c.ChangeType === "调岗" ? `调到 ${c.ToDept} ${c.ToRole}` : c.ChangeType === "兼任" ? `兼任 ${c.ToDept} ${c.ToRole}`
+      : c.ChangeType === "续约" ? `续约到 ${day(c.NewTermEnd)}` : c.ChangeType === "新任负责人" ? `任 ${c.FromDept} 负责人${c.ToRole ? "（" + c.ToRole + "）" : ""}` : c.ChangeType;
+    return `${what}，${day(c.EffectiveDate)} 生效`;
+  }
+
+  function decideBox(c) {
+    const note = el("input", { placeholder: "意见说明（可不填）", maxlength: 1000 });
+    const m = el("span", { class: "msg", role: "status" });
+    const go = (opinion, btn) => async () => {
+      btn.disabled = true;
+      try { const r = await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { opinion, note: note.value } }); m.textContent = `已提交，进度：${r.progress}`; m.className = "msg ok"; setTimeout(() => route(), 900); }
+      catch (e) { m.textContent = e.message; m.className = "msg bad"; btn.disabled = false; }
+    };
+    const y = el("button", { class: "btn primary small" }, "同意"); y.addEventListener("click", go("同意", y));
+    const n = el("button", { class: "btn small" }, "不同意"); n.addEventListener("click", go("不同意", n));
+    return el("div", { class: "actions" }, note, y, n, m);
+  }
+
+  function changeItem(c, withPerson) {
+    return el("div", { class: "round" },
+      el("p", {}, withPerson ? [el("a", { href: `#/people/${c.personId}` }, c.personName || "（未知）"), "　"] : null, el("b", {}, c.ChangeType), "　", ptag(c.Progress)),
+      el("p", { class: "muted small" }, changeSummary(c), c.Reason ? `。原因：${c.Reason}` : ""),
+      c.mine ? decideBox(c) : null,
+      c.OpLog ? el("details", {}, el("summary", {}, "办理记录"), pre(c.OpLog)) : null);
+  }
+
+  async function people(params) {
+    loading();
+    const [{ people: list }, { changes }] = await Promise.all([api("/v1/people"), api("/v1/changes")]);
+    const all = params.get("all") === "1"; const q = (params.get("q") || "").trim();
+    const shown = list.filter((p) => (all || p.PersonStatus !== "离任") && (!q || p.name.includes(q) || String(p.WorkAccount || "").includes(q) || String(p.Department || "").includes(q)));
+    const mine = changes.filter((c) => c.mine);
+    const open = changes.filter((c) => !c.mine && !["已完成", "驳回"].includes(c.Progress));
+    const t = today(); const soon = new Date(Date.now() + 30 * 864e5).toLocaleDateString("sv-SE");
+    const nav = (k, v) => { const p = new URLSearchParams(params); v ? p.set(k, v) : p.delete(k); location.hash = `#/people${p.toString() ? "?" + p : ""}`; };
+    show(
+      el("div", { class: "head" }, el("h1", {}, ME.isHR ? "人员" : `我部门的人员（${ME.headOf.join("、")}）`)),
+      mine.length ? el("section", { class: "card accent" }, el("h2", {}, "待我审批", el("span", { class: "count" }, String(mine.length))), mine.map((c) => changeItem(c, true))) : null,
+      open.length ? el("section", { class: "card" }, el("h2", {}, "办理中的人员变动", el("span", { class: "count" }, String(open.length))), open.map((c) => changeItem(c, true))) : null,
+      el("div", { class: "filters card" },
+        el("label", {}, "搜索", el("input", { type: "search", value: q, placeholder: "姓名、账号或部门", onchange: (e) => nav("q", e.target.value.trim()) })),
+        ME.isHR ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: all, onchange: (e) => nav("all", e.target.checked ? "1" : "") }), "包括已离任") : null),
+      shown.length ? el("div", { class: "table-wrap" }, el("table", {},
+        el("thead", {}, el("tr", {}, ["姓名", "部门", "岗位", "人员类型", "签约实体", "任期结束", "工作账号", "账号", "状态"].map((h) => el("th", {}, h)))),
+        el("tbody", {}, shown.map((p) => {
+          const te = day(p.TermEnd);
+          return el("tr", { class: "link", onclick: () => { location.hash = `#/people/${p.id}`; } },
+            el("td", {}, el("a", { href: `#/people/${p.id}` }, p.name || "（未填）")), el("td", {}, p.Department || "—"), el("td", {}, p.Role || "—"),
+            el("td", {}, p.PersonType || "—"), el("td", {}, p.Entity || "—"),
+            el("td", {}, te ? el("span", { class: te < t ? "due over" : te <= soon ? "due today" : "" }, te) : "—"),
+            el("td", { class: "mono" }, p.WorkAccount || "—"), el("td", {}, stag(p.AccountStatus)), el("td", {}, stag(p.PersonStatus)));
+        })))) : el("p", { class: "card muted" }, "没有符合条件的人员。"));
+  }
+
+  async function personDetail(id) {
+    loading();
+    const [d, opts] = await Promise.all([api(`/v1/people/${encodeURIComponent(id)}`), getOptions()]);
+    const p = d.person;
+    let form = null;
+    if (d.can.change && p.PersonStatus !== "离任") {
+      const m = el("p", { class: "msg", role: "status" });
+      const type = el("select", {}, el("option", { value: "" }, "请选择"), opts.choices.changeType.map((x) => el("option", { value: x }, x)));
+      const eff = el("input", { type: "date", value: t0() });
+      const dept = el("select", {}, el("option", { value: "" }, "请选择"), (opts.departments || []).map((x) => el("option", { value: x.id }, x.name)));
+      const role = el("input", { maxlength: 120 });
+      const term = el("input", { type: "date", min: t0() });
+      const reason = el("textarea", { rows: 3, maxlength: 2000 });
+      const fDept = el("label", {}, "新部门", dept); const fRole = el("label", {}, "新岗位", role); const fTerm = el("label", {}, "新任期结束日期", term);
+      const sync = () => {
+        const v = type.value;
+        fDept.hidden = !["调岗", "兼任"].includes(v); fRole.hidden = !["调岗", "兼任", "新任负责人"].includes(v); fTerm.hidden = v !== "续约";
+        fRole.firstChild.textContent = v === "新任负责人" ? "负责人岗位名称（可不填）" : "新岗位";
+      };
+      type.addEventListener("change", sync); sync();
+      const b = el("button", { class: "btn primary", onclick: async () => {
+        b.disabled = true;
+        try {
+          const r = await api(`/v1/people/${p.id}/changes`, { method: "POST", body: { type: type.value, effectiveDate: eff.value, toDeptId: dept.value, toRole: role.value, newTermEnd: term.value, reason: reason.value } });
+          m.textContent = `已发起，进度：${r.progress}`; m.className = "msg ok"; setTimeout(() => route(), 900);
+        } catch (e) { m.textContent = e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""); m.className = "msg bad"; b.disabled = false; }
+      } }, "发起");
+      form = el("section", { class: "card" }, el("h2", {}, "发起人员变动"),
+        el("div", { class: "form" }, el("label", {}, "变动类型", type), el("label", {}, "生效日期", eff, el("small", {}, "离任和清退：这一天系统自动停号或删除访客。")),
+          fDept, fRole, fTerm, el("label", { class: "wide" }, "原因", reason)),
+        el("p", { class: "muted small" }, "审批顺序：原部门负责人 → 新部门负责人（调岗、兼任到别的部门时）→ 人力负责人。"),
+        el("div", { class: "actions" }, b, m));
+    }
+    show(
+      el("p", { class: "crumb" }, el("a", { href: "#/people" }, "人员"), " / ", p.name),
+      el("div", { class: "head" }, el("h1", {}, p.name || "（未填）"), stag(p.PersonStatus)),
+      el("p", { class: "sub" }, `${p.Department || "—"}　${p.Role || ""}`),
+      el("div", { class: "grid2" },
+        el("div", {},
+          d.changes.length ? el("section", { class: "card" }, el("h2", {}, "人员变动"), d.changes.map((c) => changeItem({ ...c, mine: false }, false))) : null,
+          form),
+        el("aside", {},
+          el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["岗位", p.Role], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
+            ["签约实体", p.Entity], ["入职日期", day(p.StartDate)], ["考核期", p.ProbationTerm], ["任期结束", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]])),
+          el("section", { class: "card" }, el("h2", {}, "账号"), kv([["工作账号", p.WorkAccount], ["账号方式", p.AccountMode], ["账号所在租户", p.AccountTenant],
+            ["账号状态", p.AccountStatus], ["停用日期", day(p.DisabledOn)], ["许可已收回", p.AccountStatus === "已停用" ? yes(p.LicenseRemoved) : ""],
+            ["问题", p.AccountError ? el("span", { class: "msg bad" }, p.AccountError) : ""]])),
+          ME.isHR ? el("section", { class: "card" }, el("h2", {}, "联系方式"), kv([["私人邮箱", p.PersonalEmail], ["电话", p.Phone], ["微信", p.WeChat], ["常驻地", p.Location],
+            ["来源申请", p.SourceApp]])) : null,
+          p.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), pre(p.OpLog)) : null)));
+  }
+  const t0 = today;
+
   // ------------------------------------------------------------ router
   async function route() {
     const [path, qs] = (location.hash.slice(1) || "/").split("?");
     const params = new URLSearchParams(qs || "");
     const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
-    document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === (parts[0] || "home")));
+    document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === (parts[0] || (ME.isHR || ME.isAssessor ? "home" : "people"))));
     try {
-      if (!parts.length) await home();
+      if (!parts.length) await (ME.isHR || ME.isAssessor ? home() : people(params));
+      else if (parts[0] === "people" && parts[1]) await personDetail(parts[1]);
+      else if (parts[0] === "people") await people(params);
       else if (parts[0] === "jobs" && parts[1] === "new") await jobForm(null);
       else if (parts[0] === "jobs" && parts[1]) await jobForm(parts[1]);
       else if (parts[0] === "jobs") await jobs();
@@ -704,16 +899,18 @@
       ME = await api("/v1/me");
       const t = store.get();
       document.getElementById("who").replaceChildren(
-        el("span", {}, ME.name || t?.name || ""), el("small", {}, ME.isHR ? "人力资源部" : ME.isAssessor ? "部门负责人" : ""),
+        el("span", {}, ME.name || t?.name || ""), el("small", {}, ME.isHR ? "人力资源部" : ME.isHead ? "部门负责人" : ME.isAssessor ? "笔试/面试负责人" : ""),
         el("button", { class: "btn small", onclick: logout }, "退出"));
-      if (!ME.isHR && !ME.isAssessor) {
+      if (!ME.isHR && !ME.isAssessor && !ME.isHead) {
         show(el("div", { class: "card" }, el("h2", {}, "你还没有可以处理的内容"),
-          el("p", {}, `已用 ${ME.email} 登录。人事工作台给人力资源部和各岗位的部门笔试/面试负责人使用。`),
+          el("p", {}, `已用 ${ME.email} 登录。人事工作台给人力资源部、部门负责人和各岗位的笔试/面试负责人使用。`),
           el("p", {}, "如果你应该能看到某个岗位，请联系人力资源部把你设为这个岗位的负责人。"),
           el("p", {}, el("button", { class: "btn", onclick: () => { store.clear(); login(); } }, "换一个账号登录"))));
         return;
       }
       document.getElementById("nav").hidden = false;
+      document.querySelectorAll('[data-nav="jobs"],[data-nav="apps"]').forEach((n) => { n.hidden = !ME.isHR && !ME.isAssessor; });
+      document.querySelector('[data-nav="people"]').hidden = !ME.isHR && !ME.isHead;
       window.addEventListener("hashchange", route);
       await route();
     } catch (e) {
