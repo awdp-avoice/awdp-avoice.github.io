@@ -138,6 +138,10 @@
     no_free_license: "这个实体没有空余的许可了，请联系 IT 或选访客。", accounts_unavailable: "开号服务暂时连不上，请稍后再试。",
     already_done: "账号已经开通。", not_confirmed: "要先完成人力确认录用（实体、账号方式等）。", not_ready: "现在这个阶段还不能开号。",
     already_left: "这个人已经离任。", change_open: "这个人还有一条没办完的人员变动，办完再发起新的。",
+    dept_not_confirmed: "部门还没确认录用。", not_click_sign: "带薪和实习人员不走官网签署：请把签好的合同传到协议库，再标记已签署协议。",
+    start_missing: "要先在「确认录用」里填开始日期（点「更新人力确认」）。", no_email: "申请里没有有效的邮箱。", already_signed: "协议已经签好了。",
+    agreements_unavailable: "协议服务暂时连不上，请稍后再试。", mail_failed: "邮件没发出去，请稍后再试。", not_next_choice: "当前志愿不是第二或第三志愿。",
+    not_adjusted: "当前志愿不是调剂。", not_rejectable: "现在这个阶段不能发未获录用邮件。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
 
@@ -294,18 +298,20 @@
       if (ME.isHR) {
         const { jobs } = await api("/v1/jobs");
         adjust = el("select", { hidden: a.CurrentChoice !== "调剂" }, jobs.map((j) => el("option", { value: j.code, selected: j.code === a.CurrentRole }, `${j.code} ${j.name}`)));
-        choice = el("select", { onchange: () => { adjust.hidden = choice.value !== "调剂"; } },
+        choice = el("select", { onchange: () => { adjust.hidden = choice.value !== "调剂"; notifyBox.hidden = choice.value === a.CurrentChoice || choice.value === "第一志愿"; } },
           opts.choices.currentChoice.map((c) => el("option", { value: c, selected: c === a.CurrentChoice, disabled: (c === "第二志愿" && !a.Pref2) || (c === "第三志愿" && !a.Pref3) },
             c === "第一志愿" ? `第一志愿 ${a.Pref1 || ""}` : c === "第二志愿" ? `第二志愿 ${a.Pref2 || "（没填）"}` : c === "第三志愿" ? `第三志愿 ${a.Pref3 || "（没填）"}` : "调剂到其他岗位")));
       }
+      const notify = el("input", { type: "checkbox", checked: true });
+      const notifyBox = el("label", { class: "check wide", hidden: true }, notify, " 同时给申请人发邮件（转到第二、第三志愿发第 6 封；调剂发第 7 封调剂邀请）");
       const save = el("button", { class: "btn primary", onclick: async () => {
         save.disabled = true;
         try {
           const body = { screenNote: note.value };
           if (status.value !== a.RecruitStatus) body.status = status.value;
-          if (choice) { body.currentChoice = choice.value; if (choice.value === "调剂") body.adjustTo = adjust.value; }
+          if (choice) { body.currentChoice = choice.value; if (choice.value === "调剂") body.adjustTo = adjust.value; body.notify = !notifyBox.hidden && notify.checked; }
           const r = await api(`/v1/applications/${a.id}`, { method: "PATCH", body });
-          say(r.changed ? "已保存。" : "没有改动。");
+          say(r.changed ? (r.mailed ? `已保存，已发第 ${r.mailed} 封邮件。` : r.mailed === 0 ? "已保存，但邮件没发出去，可以在「给申请人发邮件」里重发。" : "已保存。") : "没有改动。");
           if (r.changed) setTimeout(() => route(), 600);
         } catch (e) { say(e.message, true); } finally { save.disabled = false; }
       } }, "保存");
@@ -313,6 +319,7 @@
         el("div", { class: "form" },
           el("label", {}, "招募状态", status, ME.isHR ? el("small", {}, "改状态后，相应的通知邮件由人事流程自动发出。") : el("small", {}, "你可以在这个阶段做的改动。")),
           choice ? el("label", {}, "当前志愿", choice, adjust) : null,
+          choice ? notifyBox : null,
           el("label", { class: "wide" }, "简历筛选备注", note)),
         el("div", { class: "actions" }, save, msg));
     }
@@ -328,7 +335,7 @@
         catch (e) { csay(e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""), true); btn.disabled = false; }
       };
       const state = el("p", {}, `人力：${a.HRConfirmed ? "已确认" : "未确认"}　部门：${a.DeptConfirmed ? "已确认" : "未确认"}`,
-        a.HRConfirmed && a.DeptConfirmed ? el("strong", {}, "　两边都已确认，合同由系统生成后自动发给申请人（第四批接入）。") : null);
+        a.HRConfirmed && a.DeptConfirmed && a.ContractStatus !== "已签" ? el("strong", {}, "　两边都已确认，可以在下面发录用通知。") : null);
       let body;
       if (ME.isHR && d.can.confirm) {
         const entity = el("select", {}, el("option", { value: "" }, "请选择"), opts.choices.entity.map((x) => el("option", { value: x, selected: x === a.HireEntity }, `AWDPI ${x}`)));
@@ -337,6 +344,12 @@
         const acct = el("select", {}, el("option", { value: "" }, "请选择"), opts.choices.accountMode.map((x) => el("option", { value: x, selected: x === a.AccountMode }, x)));
         const ptype = el("select", {}, el("option", { value: "" }, "请选择"), opts.choices.personType.map((x) => el("option", { value: x, selected: x === a.PersonType }, x)));
         const alias = el("input", { value: a.AccountName || suggestAlias(a), maxlength: 40, autocomplete: "off", spellcheck: "false" });
+        const start = el("input", { type: "date", value: day(a.StartDate), min: today() });
+        const psychDefault = a.Psych != null && a.HRConfirmed ? !!a.Psych : /心理支持/.test(job?.department?.name || "");
+        const psych = el("input", { type: "checkbox", checked: psychDefault });
+        const qual = el("input", { value: a.Qualification || "", maxlength: 250, placeholder: "没有就留空（协议里写「无」）" });
+        const qualBox = el("label", { hidden: !psychDefault }, "专业资质", qual, el("small", {}, "资质名称、注册或执照编号、发证地；写进《心理支持志愿者服务协议》。"));
+        psych.addEventListener("change", () => { qualBox.hidden = !psych.checked; });
         const hint = el("small", {}, "");
         const aliasBox = el("label", {}, "账号用户名", alias, hint);
         const refresh = async () => {
@@ -360,22 +373,25 @@
         acct.addEventListener("change", refresh); entity.addEventListener("change", refresh); alias.addEventListener("change", refresh);
         setTimeout(refresh, 0);
         const b1 = el("button", { class: "btn primary", onclick: () => post({ entity: entity.value, probation: prob.value, termEnd: term.value, accountMode: acct.value,
-          personType: ptype.value, accountName: alias.value.trim().toLowerCase() }, b1) }, a.HRConfirmed ? "更新人力确认" : "人力确认录用");
+          personType: ptype.value, accountName: alias.value.trim().toLowerCase(), startDate: start.value, psych: psych.checked, qualification: qual.value }, b1) }, a.HRConfirmed ? "更新人力确认" : "人力确认录用");
         const b2 = a.HRConfirmed ? el("button", { class: "btn", onclick: () => post({ undo: true }, b2) }, "撤回人力确认") : null;
         body = [el("div", { class: "form" },
           el("label", {}, "隶属实体", entity, el("small", {}, "合同和工作账号都按这个实体办。")),
-          el("label", {}, "考核期", prob),
+          el("label", {}, "开始日期", start, el("small", {}, "写进协议和录用邮件。")),
+          el("label", {}, "考核期", prob, el("small", {}, "协议里叫「适应期」。")),
           el("label", {}, "任期结束日期", term),
           el("label", {}, "人员类型", ptype, el("small", {}, "带薪和不领薪高层才能开正式账号。")),
           el("label", {}, "工作账号", acct, el("small", {}, "开正式账号：在该实体的租户自动开号；访客：用本人邮箱邀请进英国中央系统。")),
-          aliasBox),
+          aliasBox,
+          el("label", { class: "check wide" }, psych, " 心理支持岗：另签《心理支持志愿者服务协议》（部门是心理支持处时默认勾上）"),
+          qualBox),
           el("div", { class: "actions" }, b1, b2, cmsg)];
       } else if (!ME.isHR && d.can.confirm) {
         const b = el("button", { class: a.DeptConfirmed ? "btn" : "btn primary", onclick: () => post({ undo: !!a.DeptConfirmed }, b) }, a.DeptConfirmed ? "撤回部门确认" : "部门确认录用");
         body = [el("div", { class: "actions" }, b, cmsg)];
       } else {
-        body = [kv([["隶属实体", a.HireEntity], ["人员类型", a.PersonType], ["考核期", a.HireProbation], ["任期结束", day(a.HireTermEnd)], ["工作账号", a.AccountMode],
-          ["账号用户名", a.AccountName], ["合同", a.ContractStatus]])];
+        body = [kv([["隶属实体", a.HireEntity], ["人员类型", a.PersonType], ["开始日期", day(a.StartDate)], ["考核期", a.HireProbation], ["任期结束", day(a.HireTermEnd)],
+          ["心理支持岗", a.HRConfirmed ? yes(a.Psych) : ""], ["工作账号", a.AccountMode], ["账号用户名", a.AccountName], ["协议", a.ContractStatus]])];
       }
       confirmBox = el("section", { class: "card accent" }, el("h2", {}, "确认录用"), state, body);
     }
@@ -394,7 +410,7 @@
       el("p", { class: "sub" }, `${a.Title || ""}　当前岗位 ${a.CurrentRole || "—"}${job ? " " + job.name : ""}（${a.CurrentChoice || ""}）　提交于 ${fmtTime(a.SubmittedAt)}`),
       el("div", { class: "grid2" },
         el("div", {},
-          handle, confirmBox, accountCard(a, d),
+          handle, confirmBox, offerCard(a, d), accountCard(a, d), mailCard(a, d),
           el("section", { class: "card" }, el("h2", {}, "申请内容"), kv([
             ["意向岗位", [a.Pref1, a.Pref2, a.Pref3].filter(Boolean).join("、")], ["接受调剂", yes(a.AcceptAdjust)], ["招募批次", a.Batch], ["岗位类型", a.RoleType],
             ["每周可工作", a.WeeklyHours != null ? `${a.WeeklyHours} 小时` : ""], ["计划工作", a.CommitMonths != null ? `${a.CommitMonths} 个月` : ""],
@@ -583,7 +599,7 @@
   const FIELD_ZH = {
     name: "岗位名称", departmentId: "部门", roleType: "岗位类型", description: "职位描述", requirements: "任职要求", probation: "考核期", deadline: "截止日期",
     screenMethod: "简历筛选方式", interviewMethod: "面试方式", targetCount: "目标人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
-    assessorEmail: "部门笔试/面试负责人", entity: "隶属实体", termEnd: "任期结束日期", accountMode: "工作账号", status: "状态",
+    assessorEmail: "部门笔试/面试负责人", entity: "隶属实体", termEnd: "任期结束日期", startDate: "开始日期", template: "邮件", accountMode: "工作账号", status: "状态",
     personType: "人员类型", accountName: "账号用户名", type: "变动类型", effectiveDate: "生效日期", reason: "原因", toDeptId: "新部门",
     toRole: "新岗位", newTermEnd: "新任期结束日期", opinion: "意见",
   };
@@ -715,6 +731,107 @@
     );
   }
 
+  // ------------------------------------------------------------ offer, signing link and applicant emails (batch 4)
+  // Email previews come back as HTML from our own templates (values escaped by the backend). They are never inserted
+  // into this page: they go by postMessage to /hr/preview.html, whose own policy allows the templates' inline styles and
+  // awdpi.org images but no script except its own (by hash). The frame needs allow-same-origin for that script to run;
+  // no other script can run there, and the email HTML is parsed with DOMParser, which never runs scripts.
+  const preview = (html) => {
+    const f = el("iframe", { class: "mail-preview", sandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox", title: "邮件预览", src: "/hr/preview.html" });
+    f.addEventListener("load", () => f.contentWindow.postMessage(html, "*"));
+    return f;
+  };
+  // replaceChildren() does not flatten arrays or skip null, so the cards below fill their result area through this.
+  const fill = (node, ...kids) => node.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
+
+  function offerCard(a, d) {
+    if (!ME.isHR || !a.HRConfirmed) return null;
+    const signed = a.ContractStatus === "已签";
+    if (!d.can.offer && !signed) return null;
+    const m = el("p", { class: "msg", role: "status" });
+    const say = (t, bad) => { m.textContent = t; m.className = `msg ${bad ? "bad" : "ok"}`; };
+    const out = el("div", {});
+    const parts = [];
+    if (!d.can.clickSign) {
+      parts.push(el("p", { class: "muted" }, "带薪和实习人员不走官网签署：劳动合同或实习协议由律师单独起草。签好后传到协议库，再在「入职和账号」里点「标记已签署协议并开号」。"));
+      return el("section", { class: "card" }, el("h2", {}, "录用通知和协议"), parts);
+    }
+    if (signed) {
+      parts.push(kv([["签署日期", day(a.ContractSignedAt)], ["协议 PDF 邮件", a.AgreementsMailed ? `已发（${fmtTime(a.AgreementsMailed)}）` : "正在生成，几分钟内发出"]]));
+      const list = el("div", { class: "files" }, el("span", { class: "muted" }, "正在读取协议文件……"));
+      parts.push(list);
+      const isPdf = (f) => /\.pdf$/i.test(f.name);
+      api(`/v1/applications/${a.id}/agreements`).then((r) => {
+        const files = [...r.files.filter(isPdf), ...r.files.filter((f) => !isPdf(f))];
+        list.replaceChildren(...(files.length
+          ? files.map((f) => fileButton(`${f.type || "协议"}${isPdf(f) ? "（PDF）" : "（签署记录 HTML）"}`, `/v1/applications/${a.id}/agreements/${f.id}`))
+          : [el("span", { class: "muted" }, "协议库里还没有这份申请的协议文件。")]));
+      }).catch((e) => list.replaceChildren(el("span", { class: "msg bad" }, e.message)));
+      return el("section", { class: "card" }, el("h2", {}, "录用通知和协议 ", tag("已签署协议")), parts);
+    }
+    const sent = a.ContractStatus === "已发"; const expired = a.ContractStatus === "已过期";
+    if (sent || expired) {
+      parts.push(kv([["发出时间", fmtTime(a.SignSentAt)], ["签署截止", fmtTime(a.SignDue)], ["打开过签署页", a.SignOpenedAt ? fmtTime(a.SignOpenedAt) : "还没有"],
+        ["提醒邮件", a.SignRemindedAt ? fmtTime(a.SignRemindedAt) : "第 7 天自动发"]]));
+      if (expired) parts.push(el("p", { class: "msg bad" }, "签署链接已过期。本人仍想加入的话，点「重发签署链接」。"));
+    }
+    const go = async (send, btn) => {
+      btn.disabled = true; say(send ? "正在发出……" : "正在准备预览……");
+      try {
+        const r = await api(`/v1/applications/${a.id}/offer`, { method: "POST", body: send ? {} : { preview: true } });
+        if (send) { say(`已发出，签署链接到 ${fmtTime(r.due)} 有效。`); setTimeout(() => route(), 1200); return; }
+        say("");
+        const warn = [];
+        if (r.problems.length) warn.push(`协议模板不全：${r.problems.join("；")}`);
+        if (r.drafts.length) warn.push(r.test ? `测试岗位，用草稿文本：${r.drafts.join("、")}` : `这些协议还没有「生效」的版本：${r.drafts.join("、")}`);
+        if (r.missing.length) warn.push(`${r.test ? "测试中会显示【待填】" : "还缺"}：${r.missing.join("、")}（签约实体的资料在 awdpi-hr-agreements 的 entities.json，个人的在确认录用里填）`);
+        const sendBtn = el("button", { class: "btn primary", disabled: !r.ok, onclick: () => go(true, sendBtn) }, r.resend ? "确认重发签署链接" : "确认发出录用通知");
+        fill(out,
+          el("h3", {}, "要签的协议"),
+          el("ul", { class: "plain" }, r.agreements.map((x) => el("li", {}, `《${x.key}》${x.version ? " " + x.version : ""}（${x.langs.join("、") || "没有文本"}）`, x.draft ? el("span", { class: "tag t-warn" }, "草稿") : null))),
+          warn.length ? el("ul", { class: r.ok ? "plain warn" : "plain bad" }, warn.map((w) => el("li", {}, w))) : null,
+          r.email ? [el("h3", {}, `邮件预览：${r.email.subject}`), preview(r.email.html)] : null,
+          el("div", { class: "actions" }, sendBtn, r.ok ? el("small", { class: "muted" }, `发到 ${a.Email}，签署链接 14 天有效。`) : el("small", { class: "err" }, "上面的问题解决后才能发出。")));
+      } catch (e) { say(e.message, true); } finally { btn.disabled = false; }
+    };
+    const b = el("button", { class: "btn primary", onclick: () => go(false, b) }, sent || expired ? "重发签署链接（先预览）" : "预览录用通知");
+    parts.push(el("div", { class: "actions" }, b, m), out);
+    return el("section", { class: "card accent" }, el("h2", {}, "录用通知和协议 ", sent ? tag("已发送录用通知") : null), parts);
+  }
+
+  function mailCard(a, d) {
+    const kinds = [d.can.mail6 && [6, "转入下一志愿（第 6 封）"], d.can.mail7 && [7, "调剂邀请（第 7 封）"], d.can.mail8 && [8, "未获录用（第 8 封）"]].filter(Boolean);
+    if (!ME.isHR || !kinds.length) return null;
+    const m = el("p", { class: "msg", role: "status" });
+    const say = (t, bad) => { m.textContent = t; m.className = `msg ${bad ? "bad" : "ok"}`; };
+    const out = el("div", {});
+    const open = async (template, label, btn) => {
+      btn.disabled = true; say("正在准备预览……");
+      const reason = template === 8 ? el("textarea", { rows: 2, maxlength: 500, placeholder: "可以不填。填了会原样写进邮件，请写给申请人看的话。" }) : null;
+      const box = el("div", {});
+      const refresh = async () => {
+        const r = await api(`/v1/applications/${a.id}/mail`, { method: "POST", body: { template, preview: true, reason: reason?.value || "" } });
+        fill(box, el("h3", {}, `预览：${r.subject}`), preview(r.html));
+      };
+      try {
+        await refresh(); say("");
+        const send = el("button", { class: "btn primary", onclick: async () => {
+          send.disabled = true;
+          try { await api(`/v1/applications/${a.id}/mail`, { method: "POST", body: { template, reason: reason?.value || "" } }); say(`已发出：${label}。`); setTimeout(() => route(), 1200); }
+          catch (e) { say(e.message, true); send.disabled = false; }
+        } }, template === 8 ? "发出，并把状态改为「已发拒信」" : "发出");
+        fill(out,
+          reason ? el("div", { class: "form" }, el("label", { class: "wide" }, "一句理由（可选）", reason, el("small", {}, "改完点「刷新预览」看效果。"))) : null,
+          reason ? el("div", { class: "actions" }, el("button", { class: "btn small", onclick: () => refresh().catch((e) => say(e.message, true)) }, "刷新预览")) : null,
+          box, el("div", { class: "actions" }, send, el("small", { class: "muted" }, `发到 ${a.Email}`)));
+      } catch (e) { say(e.message, true); } finally { btn.disabled = false; }
+    };
+    const btns = kinds.map(([n, label]) => { const b = el("button", { class: "btn", onclick: () => open(n, label, b) }, label); return b; });
+    return el("section", { class: "card" }, el("h2", {}, "给申请人发邮件"),
+      el("p", { class: "muted small" }, "先预览，确认后再发。邮件从 recruit@hr.awdpi.org 发出，发件箱留有副本，通知记录里也会记一笔。"),
+      el("div", { class: "actions" }, btns, m), out);
+  }
+
   // ------------------------------------------------------------ accounts (batch 5)
   // A default user name: Latin letters of the name (first.last), else the start of the email address. HR checks it.
   function suggestAlias(a) {
@@ -753,7 +870,8 @@
       } }, label);
       if (alias) parts.push(el("div", { class: "form" }, el("label", {}, "账号用户名", alias, el("small", {}, "用户名被占用时在这里改，再点重试。"))));
       parts.push(el("div", { class: "actions" }, b, m));
-      if (!st.person) parts.push(el("p", { class: "muted small" }, "合同上线（第四批）前：申请人签完协议后，由人力点这里。也可以在 SharePoint 把状态改成「已签署协议」，系统 15 分钟内自动办理。"));
+      if (!st.person) parts.push(el("p", { class: "muted small" }, a.RecruitStatus === "已签署协议" ? "申请人已签署，系统 15 分钟内会自动开号；等不及可以点这里。"
+        : "官网签署后系统会自动开号。只有不走官网签署的（带薪、实习、纸质签署）才点这里：先把签好的文件传到协议库。"));
     }
     return el("section", { class: "card" }, el("h2", {}, "入职和账号", done ? tag("已开通账号") : null), parts);
   }

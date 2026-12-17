@@ -143,3 +143,9 @@ ul.steps { list-style: none; padding-left: 0; }
 .round p { margin: 4px 0; }
 .round .actions { margin-top: 8px; }
 .round .actions input { max-width: 320px; }
+
+/* batch 4: email previews and offer warnings */
+.mail-preview { display: block; width: 100%; height: 560px; border: 1px solid var(--line); border-radius: 12px; background: #fbf7f1; margin: 6px 0 4px; }
+ul.plain.warn li { color: var(--warn); }
+ul.plain.bad li { color: var(--bad); font-weight: 700; }
+.card h3 { font-size: 15px; margin: 16px 0 6px; }

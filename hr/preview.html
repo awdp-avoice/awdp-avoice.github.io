@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- Email preview frame for the HR desk (hr.js preview()). The desk's own policy blocks inline styles and outside images,
+     which our email templates need, so previews load here instead: inline styles and awdpi.org images allowed, and no
+     script but the one below (allowed by its hash). The script takes the HTML the desk sends by postMessage, only from the parent window, and
+     parses it with DOMParser, which never runs scripts. If you change the script, update the hash:
+     python3 -c "import hashlib,base64,sys;print(base64.b64encode(hashlib.sha256(sys.stdin.read().encode()).digest()).decode())" -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bDRZ+hFlDnyojtz3uX2oRzwOBYChdhoSm00y+q2Xh1s='; style-src 'unsafe-inline'; img-src https://awdpi.org data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>邮件预览</title>
+<script>window.addEventListener("message", (e) => {
+  if (e.source !== window.parent || typeof e.data !== "string") return;
+  const d = new DOMParser().parseFromString(e.data, "text/html");
+  d.querySelectorAll("script, iframe, object, embed, form, base, meta[http-equiv]").forEach((n) => n.remove());
+  document.head.replaceChildren(...[...d.head.children].filter((n) => n.tagName === "STYLE" || n.tagName === "TITLE").map((n) => document.adoptNode(n)));
+  document.body.replaceWith(document.adoptNode(d.body));
+  document.querySelectorAll("a[href]").forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
+});</script>
+</head>
+<body></body>
+</html>
