@@ -142,6 +142,11 @@
     start_missing: "要先在「确认录用」里填开始日期（点「更新人力确认」）。", no_email: "申请里没有有效的邮箱。", already_signed: "协议已经签好了。",
     agreements_unavailable: "协议服务暂时连不上，请稍后再试。", mail_failed: "邮件没发出去，请稍后再试。", sign_pending: "已发出官网签署链接，等申请人签署后系统会自动开号。", not_next_choice: "当前志愿不是第二或第三志愿。",
     not_adjusted: "当前志愿不是调剂。", not_rejectable: "现在这个阶段不能发未获录用邮件。",
+    calendar_no_tenant: "约面试的人的邮箱不属于组织的租户，要用 uk.、hr.、us.、hq. 等工作邮箱。", calendar_not_set_up: "约面试的人所在的租户还没开通面试日历（美国、比利时待设置），请先由英国租户的同事约。",
+    calendar_not_in_group: "约面试的人不在本租户的「面试官」组里，请联系 IT 加进去。", calendar_no_mailbox: "约面试的人的账号没有邮箱，不能建会议。",
+    calendar_unavailable: "日历暂时连不上，请稍后再试。", booking_off: "这个岗位还没开放勾时间。", too_few: "勾的时间不够：至少 3 个（群面第二位至少 1 个）。",
+    slot_range: "只能勾 24 小时以后、4 周以内的时间。", slot_overlap: "勾的时间有重叠。", already_booked: "申请人已经选好时间了，要改请先点「取消会议并重新勾时间」。",
+    round_done: "这一轮已经有结果了。", no_scheduler: "这一轮还没有约面试的人。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
 
@@ -492,6 +497,154 @@
     return el("section", { class: "card" }, el("h2", {}, "笔试"), parts);
   }
 
+  // ------------------------------------------------------------ interview booking (12-17)
+  // The person who picks the times ticks them on a week calendar; for a group interview the department's assessor then
+  // ticks those that suit them too. The applicant chooses one on awdpi.org/interview/ and the backend creates the Teams
+  // meeting in the organiser's own tenant.
+  const BOOK_HINT = {
+    "": "还没勾时间。", "待第二位勾": "", "待申请人选": "", "已约": "",
+    "没有重合时间": "上次勾的时间部门负责人都不合适，请商量后重新勾。", "已过期": "申请人 7 天内没有选时间，预约链接已失效。",
+    "申请人取消": "申请人取消了面试。还要面试就重新勾时间；对方放弃的话，把招募状态改成「申请人放弃」。",
+    "面试官取消": "会议在 Outlook 里被取消了，勾的时间都已过去或被占用，请重新勾。",
+  };
+  const zoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "本地时间";
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const hm = (d) => d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const dayLabel = (d) => d.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric", weekday: "short" });
+  const isoMin = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+  function bookingPanel(a, r) {
+    const reload = () => setTimeout(() => route(), 600);
+    const stage = r.BookStage || "";
+    const wrap = el("div", { class: "booking" });
+    const m = msgLine();
+    const offered = (() => { try { return JSON.parse(r.SlotsOffered || "[]"); } catch { return []; } })();
+    const list = (xs) => el("ul", { class: "plain" }, xs.map((x) => el("li", {}, fmtLocal(x))));
+    const resetBtn = (label, confirmText) => {
+      const b = el("button", { class: "btn", onclick: async () => {
+        if (confirmText && !confirm(confirmText)) return;
+        b.disabled = true;
+        try { await api(`/v1/applications/${a.id}/interviews/${r.id}/reset`, { method: "POST", body: {} }); m.say("已清空，可以重新勾时间。"); reload(); }
+        catch (e) { m.say(e.message, true); b.disabled = false; }
+      } }, label);
+      return b;
+    };
+    const openBtn = (label) => el("button", { class: "btn primary", onclick: (ev) => { ev.target.disabled = true; openCalendar(a, r, wrap, m).finally(() => { ev.target.disabled = false; }); } }, label);
+
+    if (stage === "已约") {
+      wrap.append(el("p", {}, el("b", {}, "已约好："), fmtLocal(r.InterviewAt), "。Teams 会议已建在 ", r.EventTenant || "", "租户，组织者 ", r.Organizer || "",
+        "，邀请已发给申请人", r.SecondInterviewer ? `和 ${r.SecondInterviewer}` : "", "。"),
+      el("p", { class: "muted small" }, `申请人可以在面试前 24 小时以外自己改一次或取消${r.Reschedules ? "（已改过 1 次）" : ""}。在 Outlook 里改时间或取消，系统 15 分钟内会同步并通知申请人。`),
+      el("div", { class: "actions" }, resetBtn("取消会议并重新勾时间", "会取消已经建好的 Teams 会议，并通知申请人和面试官。确定吗？"), m));
+    } else if (stage === "待申请人选") {
+      wrap.append(el("p", {}, el("b", {}, "已发给申请人选："), `${day(r.BookDue)} 前有效，每场 ${r.Minutes || 30} 分钟。`), list(offered),
+        el("div", { class: "actions" }, resetBtn("撤回，重新勾时间", "申请人手上的预约链接会失效。确定吗？"), m));
+    } else if (stage === "待第二位勾") {
+      wrap.append(el("p", {}, el("b", {}, "群面："), `${r.Organizer || "人力跟进人"} 已勾好时间，等 ${r.SecondInterviewer || "部门负责人"} 从中勾出自己也可以的。`),
+        el("div", { class: "actions" }, openBtn("打开日历勾时间"), resetBtn("撤回，重新勾时间"), m));
+    } else {
+      wrap.append(el("p", {}, BOOK_HINT[stage] ?? ""),
+        el("p", { class: "muted small" }, "在日历上勾出你可以的时间（至少 3 个），系统发邮件请申请人选一个；选好后自动在你的 Outlook 建 Teams 会议并邀请申请人。"),
+        el("div", { class: "actions" }, openBtn("勾时间"), m));
+    }
+    return el("div", { class: "round-booking" }, el("h3", {}, "约时间"), wrap);
+  }
+
+  async function openCalendar(a, r, wrap, m) {
+    const minutesSel = el("select", {}, [30, 45, 60].map((n) => el("option", { value: n, selected: n === (r.Minutes || 30) }, `${n} 分钟`)));
+    const box = el("div", { class: "wk-box" });
+    const picked = new Set();
+    let weekStart = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
+    const first = new Date(weekStart);
+    let info = null;
+    const count = el("span", { class: "muted" });
+    const send = el("button", { class: "btn primary" }, "发给申请人");
+    const none = el("button", { class: "btn" }, "这些时间我都不行");
+    const prev = el("button", { class: "btn" }, "← 上一周");
+    const next = el("button", { class: "btn" }, "下一周 →");
+    const title = el("b", {});
+    const grid = el("div", { class: "wk" });
+
+    async function load() {
+      grid.replaceChildren(el("p", { class: "muted" }, "正在读日历……"));
+      try {
+        info = await api(`/v1/applications/${a.id}/interviews/${r.id}/calendar?from=${encodeURIComponent(isoMin(weekStart))}&days=7`);
+      } catch (e) { grid.replaceChildren(el("p", { class: "msg bad" }, e.message)); return; }
+      if (info.role === "second") {
+        minutesSel.disabled = true;
+        if (!picked.size) for (const x of info.firstSlots) picked.add(x);
+      }
+      draw();
+    }
+
+    function draw() {
+      const minutes = info.role === "second" ? (info.minutes || 30) : Number(minutesSel.value);
+      const end = new Date(weekStart); end.setDate(end.getDate() + 6);
+      title.textContent = `${ymd(weekStart)} 到 ${ymd(end)}（${zoneName()}）`;
+      prev.disabled = weekStart <= first;
+      next.disabled = (weekStart - first) / 86400000 >= 21;
+      const notes = [];
+      if (!info.mayPick) notes.push(el("p", { class: "msg bad" }, `现在应由 ${info.picker ? who(info.picker) : "约面试的人"} 勾时间。`));
+      if (!info.ready) notes.push(el("p", { class: "msg bad" }, ERR[info.error] || info.error));
+      if (info.busyError && info.ready) notes.push(el("p", { class: "muted small" }, `读不到 ${who(info.picker)} 的 Outlook 忙闲（${ERR[info.busyError] || info.busyError}），请自己避开已有安排。`));
+      if (info.role === "second") notes.push(el("p", { class: "muted small" }, `这是群面：只能在 ${who(info.organizer)} 勾的时间（橙色框）里选，把你不行的点掉。`));
+      const busy = info.busy.map((b) => [Date.parse(b.start), Date.parse(b.end)]);
+      const minStart = Date.now() + 24 * 3600 * 1000;
+      const firstSet = new Set(info.firstSlots);
+      const cols = [el("div", { class: "wk-h" })];
+      for (let h = 7; h < 23; h++) for (const mm of [0, 30]) cols.push(el("div", { class: "wk-t" }, mm ? "" : `${String(h).padStart(2, "0")}:00`));
+      const head = el("div", { class: "wk-col" }, cols);
+      const days = [head];
+      for (let i = 0; i < 7; i++) {
+        const d0 = new Date(weekStart); d0.setDate(d0.getDate() + i);
+        const cells = [el("div", { class: "wk-h" }, dayLabel(d0))];
+        for (let h = 7; h < 23; h++) for (const mm of [0, 30]) {
+          const t = new Date(d0); t.setHours(h, mm, 0, 0);
+          const iso = isoMin(t); const st = t.getTime(); const en = st + 30 * 60000;
+          const isBusy = busy.some(([b0, b1]) => b0 < en && b1 > st);
+          const allowed = info.mayPick && st >= minStart && (info.role !== "second" || firstSet.has(iso));
+          const on = picked.has(iso);
+          const c = el("button", { type: "button", class: `wk-c${isBusy ? " busy" : ""}${on ? " on" : ""}${info.role === "second" && firstSet.has(iso) ? " cand" : ""}`,
+            disabled: !allowed, title: `${dayLabel(t)} ${hm(t)}${isBusy ? "（已有安排）" : ""}`, onclick: () => {
+              if (picked.has(iso)) picked.delete(iso);
+              else {
+                const clash = [...picked].find((x) => Math.abs(Date.parse(x) - st) < minutes * 60000);
+                if (clash) { m.say(`和已勾的 ${fmtLocal(clash)} 重叠（每场 ${minutes} 分钟）。`, true); return; }
+                picked.add(iso);
+              }
+              m.say("");
+              draw();
+            } }, on ? hm(t) : "");
+          cells.push(c);
+        }
+        days.push(el("div", { class: "wk-col" }, cells));
+      }
+      grid.replaceChildren(...notes, el("div", { class: "wk-grid" }, days));
+      const need = info.role === "second" ? 1 : 3;
+      count.textContent = `已勾 ${picked.size} 个${picked.size < need ? `，至少 ${need} 个` : ""}。灰色是你 Outlook 里已有的安排；24 小时以内的时间不能勾。`;
+      send.disabled = !info.mayPick || !info.ready || picked.size < need;
+      none.hidden = info.role !== "second";
+    }
+
+    minutesSel.onchange = () => { picked.clear(); if (info) draw(); };
+    prev.onclick = () => { weekStart.setDate(weekStart.getDate() - 7); load(); };
+    next.onclick = () => { weekStart.setDate(weekStart.getDate() + 7); load(); };
+    const submit = async (body) => {
+      send.disabled = true; none.disabled = true;
+      try {
+        const x = await api(`/v1/applications/${a.id}/interviews/${r.id}/slots`, { method: "POST", body });
+        m.say(x.stage === "待第二位勾" ? "已保存，系统已发邮件请部门负责人勾时间。" : x.stage === "没有重合时间" ? "已告诉人力跟进人重新勾时间。" : "已发给申请人选时间。");
+        setTimeout(() => route(), 900);
+      } catch (e) { m.say(e.message, true); send.disabled = false; none.disabled = false; }
+    };
+    send.onclick = () => submit({ minutes: Number(minutesSel.value), slots: [...picked].sort() });
+    none.onclick = () => { if (confirm("告诉人力跟进人这些时间你都不行、请重新勾？")) submit({ none: true }); };
+    box.append(el("div", { class: "wk-bar" }, prev, title, next, el("label", { class: "inline" }, "每场", minutesSel)), grid,
+      el("div", { class: "actions" }, send, none, count));
+    wrap.replaceChildren(box, m);
+    await load();
+  }
+
   // ------------------------------------------------------------ interviews of one application
   function interviewCard(a, d, s) {
     const reload = () => setTimeout(() => route(), 600);
@@ -502,10 +655,13 @@
       ? "申请进入「安排面试中」后，系统自动建第 1 轮面试记录，并提醒约面试的人。" : "这个岗位没有面试。"));
     rounds.forEach((r) => {
       const box = el("div", { class: "round" }, el("h3", {}, `第 ${r.Round || 1} 轮`, el("span", { class: "muted small" }, `　约面试的人：${who(r.Scheduler)}`)));
+      // With booking, the time and Teams link are filled in by the system when the applicant chooses.
+      const booking = d.can.booking && (r.InterviewResult || "待面试") === "待面试";
+      if (booking) box.append(bookingPanel(a, r));
       if (d.can.interview) {
         const m = msgLine();
-        const at = el("input", { type: "datetime-local", value: toLocalInput(r.InterviewAt) });
-        const link = el("input", { type: "url", value: r.InterviewLink || "", placeholder: "https://teams.microsoft.com/…" });
+        const at = el("input", { type: "datetime-local", value: toLocalInput(r.InterviewAt), disabled: booking });
+        const link = el("input", { type: "url", value: r.InterviewLink || "", placeholder: booking ? "申请人选好时间后自动填写" : "https://teams.microsoft.com/…", disabled: booking });
         const result = el("select", {}, ["待面试", "通过", "未通过"].map((x) => el("option", { value: x, selected: x === (r.InterviewResult || "待面试") }, x)));
         const note = el("textarea", { rows: 3 }, r.InterviewNote || "");
         const skills = el("textarea", { rows: 3 }, r.InterviewSkills || "");

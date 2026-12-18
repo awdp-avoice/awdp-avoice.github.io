@@ -149,3 +149,21 @@ ul.steps { list-style: none; padding-left: 0; }
 ul.plain.warn li { color: var(--warn); }
 ul.plain.bad li { color: var(--bad); font-weight: 700; }
 .card h3 { font-size: 15px; margin: 16px 0 6px; }
+
+/* interview booking (12-17) */
+.round-booking { background: var(--sunk); border-radius: var(--r-sm); padding: 4px 14px 12px; margin: 8px 0 14px; }
+.round-booking h3 { margin-top: 10px; }
+.wk-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px; }
+.wk-bar label.inline { display: flex; align-items: center; gap: 6px; font-weight: 700; margin-left: auto; }
+.wk-bar label.inline select { width: auto; }
+.wk-grid { display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); gap: 3px; overflow-x: auto; }
+.wk-col { display: grid; grid-auto-rows: 22px; gap: 2px; min-width: 64px; }
+.wk-col:first-child { min-width: 0; }
+.wk-h { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; line-height: 22px; white-space: nowrap; }
+.wk-t { font-size: 11px; color: var(--muted); text-align: right; padding-right: 4px; line-height: 22px; }
+.wk-c { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 0; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; color: #fff; }
+.wk-c:hover:not(:disabled) { border-color: var(--c); }
+.wk-c:disabled { background: transparent; border-color: transparent; cursor: default; }
+.wk-c.busy { background: repeating-linear-gradient(45deg, #e4dbd0, #e4dbd0 4px, #efe7dd 4px, #efe7dd 8px); border-color: #e4dbd0; }
+.wk-c.cand { border: 2px solid var(--c); }
+.wk-c.on { background: var(--c-d); border-color: var(--c-d); }

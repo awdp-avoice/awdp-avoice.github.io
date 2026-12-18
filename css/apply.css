@@ -117,3 +117,17 @@
 .sg-langs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14.5px; color: var(--muted); }
 .sg-lang { padding: 7px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--surface); font: 600 14px/1 var(--f-t); color: var(--ink); cursor: pointer; }
 .sg-lang[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+
+/* interview booking page (layouts/join/interview.html) */
+.iv-lang { text-align: right; margin: 0 0 8px; font-size: 14px; }
+.iv-lang a { color: var(--orange-d); }
+.iv-when { font: 700 20px/1.4 var(--f-d); margin: 0 0 14px; }
+.iv-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.iv-days { display: grid; gap: 18px; margin: 12px 0; }
+.iv-day { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.iv-day legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
+.iv-slot { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--line, #e4d6c6); border-radius: 12px; background: #fff; cursor: pointer; }
+.iv-slot:has(input:checked) { border-color: var(--orange-d); box-shadow: 0 0 0 2px var(--orange-d) inset; }
+.iv-slot small { color: var(--muted); white-space: nowrap; }
+.ap .iv-slot input[type="radio"] { width: 18px; height: 18px; margin: 0; flex: none; padding: 0; border: 0; accent-color: var(--orange-d); }
+.iv-slot b { white-space: nowrap; }
