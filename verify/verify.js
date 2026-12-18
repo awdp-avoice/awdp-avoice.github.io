@@ -17,7 +17,7 @@
       if (!j.found) { out.replaceChildren(el("div", { class: "res bad" }, el("h2", {}, "没有找到这份证明 · Not found"), el("p", {}, "请检查核验码是否输入正确。如仍有疑问，请联系 contact@awdpi.org。Please check the code, or contact contact@awdpi.org."))); return; }
       out.replaceChildren(el("div", { class: `res ${j.valid ? "ok" : "bad"}` },
         el("h2", {}, j.valid ? "有效 · Valid" : "已作废 · Withdrawn"),
-        kv([["证明编号 No.", j.number], ["类型 Type", j.type], ["姓名 Name", j.name], ["部门 Department", [j.department, j.departmentEn].filter(Boolean).join(" · ")], ["岗位 Role", j.role],
+        kv([["证明编号 No.", j.number], ["类型 Type", j.type], ["姓名 Name", [j.name, j.nameEn].filter(Boolean).join(" · ")], ["部门 Department", [j.department, j.departmentEn].filter(Boolean).join(" · ")], ["岗位 Role", j.role],
           ["开始 From", j.start], ["结束 To", j.end || (j.type === "在任证明" ? "开具时在任 In role at issue" : "")], ["开具日期 Issued", j.issued]]),
         el("p", { class: "muted small" }, "以上为证明开具时的记录。This is the record as at the date of issue.")));
     } catch { out.replaceChildren(el("p", { class: "msg bad" }, "暂时无法核验，请稍后再试。The check is unavailable; please try again later.")); }

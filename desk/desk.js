@@ -192,11 +192,16 @@
     agreements_unavailable: "协议服务暂时连不上，请稍后再试。", change_open: "你还有一条没办完的人员变动，办完再申请新的。",
     teams_unavailable: "Teams 暂时连不上，请稍后再试。", report_unavailable: "租户概况服务暂时连不上。", org_blocked: "这个单位下面还有在任人员、招募中的岗位、没办完的人员变动或下级单位，要先处理。",
     not_open: "这条记录已经处理过了。", accounts_unavailable: "账号服务暂时连不上，请稍后再试。",
+    record_exists: "你已经有人员档案了，刷新一下页面。", possible_duplicate: "人员档案里已经有同名的人。为免重复建档，请联系人力资源部，把你的账号关联到已有档案。",
+    record_unconfirmed: "你的档案还在等人力资源部确认，确认后才能办理。",
   };
   const FIELD = {
     name_taken: "同一个上级下已经有这个名字。", parentId: "上级不合适（不能放到自己下面，处不能直接挂在治理机构下）。", decision: "这类改动要填决议依据（会议、日期）。",
     no_change: "没有改动任何内容。", intoId: "合并目标不合适。", effectiveDate: "生效日期不能早于今天。", already: "已经是这个状态。", parent_inactive: "上级单位已停用，要先恢复上级。",
     no_owner: "这个资源还没有登记负责人，请联系 IT。", until: "到期日不对（要晚于今天，且不超过这个资源允许的最长期限）。", acknowledged: "请勾选确认离任须知。",
+    legalNameZh: "中文法定姓名不能有数字或符号。", givenNameEn: "英文名没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。",
+    familyNameEn: "英文姓没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。", deptId: "请选部门。", role: "请填岗位。", startDate: "开始日期不能晚于今天。",
+    confirmed: "请勾选确认法定姓名。", reason: "请写明原因。",
   };
   class ApiError extends Error {
     constructor(status, code, fields) {
@@ -361,20 +366,144 @@
   // ------------------------------------------------------------ 我的
   const section = (title, desc, ...body) => el("section", { class: "set-row" },
     el("div", { class: "set-label" }, el("h2", null, title), desc ? el("p", null, desc) : null), el("div", { class: "card" }, ...body));
+  // ------------------------------------------------------------ 法定姓名、NetID (12-18)
+  // Legal names are filled once by the person; after that only HR changes them. Before anything is sent the names are
+  // shown large with a tick box, because they cannot be taken back.
+  const LATIN = /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F' .-]*$/;
+  const nameErrors = (d, needEn) => {
+    const bad = [];
+    if (d.legalNameZh !== undefined && (/\d/.test(d.legalNameZh) || /[|<>{}\\;@]/.test(d.legalNameZh))) bad.push("legalNameZh");
+    for (const k of ["givenNameEn", "familyNameEn"]) if (d[k] !== undefined && ((needEn && !d[k]) || (d[k] && !LATIN.test(d[k])))) bad.push(k);
+    return [...new Set(bad)];
+  };
+  const enName = (given, family) => `${given || ""} ${family || ""}`.trim();
+  function markForms(forms, fields) { for (const f of forms) markBad(f, fields); }
+  // The check step: names as they will be kept and printed, a tick box, back and submit. send() makes the request.
+  function nameCheck({ zh, given, family }, send, back, okText) {
+    const tick = el("input", { type: "checkbox" });
+    const m = msgLine();
+    const go = el("button", { class: "btn primary", type: "button", onclick: () => {
+      if (!tick.checked) return m.say(FIELD.confirmed, true);
+      return act(go, m, send, { ok: okText });
+    } }, "确认提交");
+    return el("div", { class: "name-check" },
+      el("p", { class: "note" }, "提交后你不能再自己修改法定姓名。填错了只能向人力资源部申请更正，并提供证件。证明和协议上的姓名用这里填的。"),
+      el("dl", { class: "kv names" }, [["中文法定姓名", zh || "（不填）"], ["英文名", given], ["英文姓", family], ["英文全名", enName(given, family)]]
+        .filter(([, v]) => v).flatMap(([k, v]) => [el("dt", null, k), el("dd", null, v)])),
+      check(tick, "我确认以上法定姓名和我的证件一致，提交后不能自己修改"),
+      el("div", { class: "actions" }, go, el("button", { class: "btn", type: "button", onclick: back }, "返回修改"), m));
+  }
+
+  // No record yet: someone with an AWDPI work account files their own (HR confirms it).
+  function pageMeCreate(r) {
+    const s = r.suggest || {};
+    const fa = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+      wide("中文法定姓名", el("input", { name: "legalNameZh", maxlength: 40 }), "和身份证件一致。没有中文名可以不填。"),
+      field("英文名（Given name）", el("input", { name: "givenNameEn", maxlength: 60, value: s.given || "", autocomplete: "given-name" }), "和护照一致，例如 Zihan"),
+      field("英文姓（Family name）", el("input", { name: "familyNameEn", maxlength: 60, value: s.family || "", autocomplete: "family-name" }), "例如 Liang"));
+    const fb = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+      field("部门", sel("deptId", [["", "请选择"], ...r.units.map((u) => [u.id, u.label])])),
+      field("岗位", el("input", { name: "role", maxlength: 60 }), "例如：IT 负责人、项目志愿者"),
+      field("开始日期", el("input", { name: "startDate", type: "date", max: today() }), "记不清可以不填，人力资源部会补"));
+    const fc = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+      field("常用名", el("input", { name: "preferredName", maxlength: 60 }), "首页和邮件里称呼你的名字，可留空"),
+      field("所在地（城市、国家）", el("input", { name: "location", maxlength: 120 })),
+      field("电话", el("input", { name: "phone", maxlength: 60, autocomplete: "tel" })),
+      field("微信", el("input", { name: "wechat", maxlength: 60 })));
+    const forms = [fa, fb, fc];
+    const m = msgLine();
+    const page = [
+      head("建立我的档案"),
+      el("p", { class: "sub" }, "人员档案里还没有你。填好下面的信息，人力资源部确认后生效。"),
+      section("账号", "由你登录的账号决定，不能修改。", kv([["登录邮箱", r.email], ["账号所在租户", r.tenant], ["NetID", "提交后由系统生成"]])),
+      section("法定姓名", "用在证明和协议上。提交后不能自己修改，请照证件填写。", fa),
+      section("在组织里", "部门和岗位由人力资源部确认后生效。签约实体、人员类型和任期由人力资源部填写。", fb),
+      section("联系方式", "以后可以在「我的」里随时修改。", fc),
+    ];
+    let next;
+    const back = () => { show(...page, el("div", { class: "actions end" }, next, m)); };
+    next = el("button", { class: "btn primary", type: "button", onclick: () => {
+      const d = Object.assign({}, ...forms.map(formData));
+      const bad = nameErrors(d, true);
+      if (!d.deptId) bad.push("deptId");
+      if (!d.role) bad.push("role");
+      markForms(forms, bad);
+      if (bad.length) return m.say([ERR.invalid, ...bad.map((f) => FIELD[f]).filter(Boolean)].join(" "), true);
+      m.say("");
+      show(head("核对法定姓名"), el("p", { class: "sub" }, "最后一步。"), card(h2("你的法定姓名"),
+        nameCheck({ zh: d.legalNameZh, given: d.givenNameEn, family: d.familyNameEn },
+          () => api("/v1/desk/me/profile", { method: "POST", body: { ...d, confirmed: true } }).catch((e) => { markForms(forms, e.fields); throw e; }),
+          back, (x) => `档案已建立，你的 NetID 是 ${x.netId}。人力资源部确认后生效。`)));
+    } }, "下一步：核对姓名");
+    back();
+  }
+
+  // Legal names and NetID for someone with a record: fill what is still empty (once), or ask HR to correct them.
+  function identitySection(p) {
+    const box = el("div");
+    const missing = { legalNameZh: !p.legalNameZh, givenNameEn: !p.givenNameEn, familyNameEn: !p.familyNameEn };
+    const facts = kv([["中文法定姓名", p.legalNameZh || "（未填）"], ["英文名", p.givenNameEn || "（未填）"], ["英文姓", p.familyNameEn || "（未填）"],
+      ["NetID", p.netId ? el("b", null, p.netId) : "填好英文名和英文姓后自动生成"], ["登录邮箱", p.workAccount]], "cols2");
+    const fix = p.nameFix;
+    let body;
+    if (missing.givenNameEn || missing.familyNameEn || (missing.legalNameZh && !p.givenNameEn)) {
+      const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+        missing.legalNameZh ? wide("中文法定姓名", el("input", { name: "legalNameZh", maxlength: 40 }), "和身份证件一致。没有中文名可以不填。") : null,
+        missing.givenNameEn ? field("英文名（Given name）", el("input", { name: "givenNameEn", maxlength: 60, autocomplete: "given-name" }), "和护照一致") : null,
+        missing.familyNameEn ? field("英文姓（Family name）", el("input", { name: "familyNameEn", maxlength: 60, autocomplete: "family-name" })) : null);
+      const m = msgLine();
+      const draw = () => box.replaceChildren(facts, el("h3", null, "补填法定姓名"), f, el("div", { class: "actions" }, nb, m));
+      const nb = el("button", { class: "btn primary", type: "button", onclick: () => {
+        const d = formData(f);
+        const bad = nameErrors(d, missing.givenNameEn || missing.familyNameEn ? !!(d.givenNameEn || d.familyNameEn) : false);
+        if (missing.givenNameEn && missing.familyNameEn && !!d.givenNameEn !== !!d.familyNameEn && !bad.length) bad.push(d.givenNameEn ? "familyNameEn" : "givenNameEn");
+        markBad(f, bad);
+        if (bad.length) return m.say([ERR.invalid, ...bad.map((k) => FIELD[k]).filter(Boolean)].join(" "), true);
+        if (!Object.values(d).some(Boolean)) return m.say("请至少填一项。", true);
+        box.replaceChildren(nameCheck({ zh: d.legalNameZh || p.legalNameZh, given: d.givenNameEn || p.givenNameEn, family: d.familyNameEn || p.familyNameEn },
+          () => api("/v1/desk/me/names", { method: "POST", body: { ...d, confirmed: true } }), draw,
+          (x) => (x.netId && !p.netId ? `已保存，你的 NetID 是 ${x.netId}。` : "已保存。")));
+      } }, "下一步：核对");
+      draw();
+      return section("法定姓名和 NetID", "法定姓名用在证明和协议上，填好后不能自己修改。NetID 是你在 AWDPI 的编号，不会变。", box);
+    }
+    if (fix && fix.status === "待处理") {
+      const m = msgLine();
+      const wb = el("button", { class: "btn small", type: "button", onclick: () => act(wb, m, () => api("/v1/desk/me/name-fix", { method: "POST", body: { cancel: true } }), { ok: "已撤回。" }) }, "撤回申请");
+      body = el("div", { class: "note" }, `你在 ${fmtDay(fix.at)} 申请把法定姓名更正为「${[fix.zh || p.legalNameZh, enName(fix.given || p.givenNameEn, fix.family || p.familyNameEn)].filter(Boolean).join(" / ")}」，等人力资源部处理。`,
+        el("div", { class: "actions" }, wb, m));
+    } else {
+      const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+        wide("中文法定姓名", el("input", { name: "legalNameZh", maxlength: 40, value: p.legalNameZh })),
+        field("英文名（Given name）", el("input", { name: "givenNameEn", maxlength: 60, value: p.givenNameEn })),
+        field("英文姓（Family name）", el("input", { name: "familyNameEn", maxlength: 60, value: p.familyNameEn })),
+        wide("原因", el("textarea", { name: "reason", rows: 2, maxlength: 500 }), "例如：和护照拼写不一致。人力资源部可能会请你提供证件。"));
+      const m = msgLine();
+      const b = el("button", { class: "btn", type: "button", onclick: () => act(b, m, () => api("/v1/desk/me/name-fix", { method: "POST", body: formData(f), form: f }), { ok: "已提交，人力资源部处理后这里会更新。" }) }, "提交更正申请");
+      body = [fix && fix.status === "未通过" ? el("p", { class: "note bad" }, `人力资源部没有同意你上次的更正申请：${fix.note || ""}`) : null,
+        el("details", null, el("summary", null, "姓名有误，申请更正"), f, el("div", { class: "actions" }, b, m))];
+    }
+    box.replaceChildren(facts, body);
+    return section("法定姓名和 NetID", "法定姓名用在证明和协议上，只有人力资源部能修改。NetID 是你在 AWDPI 的编号，不会变。", box);
+  }
+
   async function pageMe() {
     const r = await api("/v1/desk/me");
     const p = r.person;
+    if (!p && r.canCreate) return pageMeCreate(r);
     if (!p) {
-      return show(head("我的"), card(h2("人员档案里还没有你的记录"),
-        el("p", null, "你现在用 ", el("b", null, HOME?.email || ""), " 登录。"),
-        el("ul", { class: "plain" },
-          el("li", null, "如果你平时用别的账号（另一个租户的工作邮箱，或报名时填的个人邮箱）登录，换那个账号试试。"),
-          el("li", null, "如果你刚加入，人力资源部可能还没建好你的档案，建好后这里会自动显示。")),
+      return show(head("我的"), card(h2(r.rejected ? "你建立的档案没有通过确认" : "人员档案里还没有你的记录"),
+        el("p", null, "你现在用 ", el("b", null, HOME?.email || r.email || ""), " 登录。"),
+        r.rejected ? el("p", null, "人力资源部没有确认你在工作台建立的档案。请联系人力资源部了解原因。")
+          : el("ul", { class: "plain" },
+            el("li", null, "如果你有组织的工作账号（uk.、hq.、us.、eu. 等邮箱），换那个账号登录，就可以自己建立档案。"),
+            el("li", null, "用个人邮箱登录的志愿者，档案由人力资源部建立，建好后这里会自动显示。")),
         el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: () => { store.clear(); login(); } }, "换个账号登录"),
           el("a", { class: "btn", href: "#/it" }, "联系 IT"))));
     }
-    const info = section("我的信息", "姓名、部门、岗位和任期由人力资源部维护。有出入请联系人力资源部。",
-      kv([["姓名", p.name], ["状态", tag(p.status)], ["部门", p.department], ["兼任", p.concurrent.join("、")], ["岗位", p.role], ["岗位类型", p.roleType],
+    const pending = p.unconfirmed ? el("p", { class: "note" }, "你的档案等人力资源部确认。确认之前不能开证明，也还不会加进部门的 Team。") : null;
+    const info = section("我的信息", "部门、岗位和任期由人力资源部维护。有出入请联系人力资源部。",
+      kv([["状态", p.unconfirmed ? tag("待人力确认") : tag(p.status)], ["部门", p.department], ["兼任", p.concurrent.join("、")], ["岗位", p.role], ["岗位类型", p.roleType],
         ["人员类型", p.personType], ["签约实体", p.entity], ["开始日期", p.startDate], ["适应期", p.probation], ["任期结束", p.termEnd],
         ["账号", p.workAccount || (p.accountMode === "访客" ? "英国中央系统访客" : "")]], "cols2"));
 
@@ -404,7 +533,7 @@
     certType.setAttribute("aria-label", "证明类型");
     const certBtn = el("button", { class: "btn primary", type: "button", onclick: () => act(certBtn, cm2, async () => { const x = await api("/v1/desk/me/certificates", { method: "POST", body: { type: certType.value } }); openFile(x); return x; }, { ok: "已开具，PDF 已在新标签页打开。" }) }, "开具");
     const certs = section("证明", "中英双语，带编号和核验码，任何人可以在 awdpi.org/verify/ 核验真伪。内容来自人员档案，信息有误请先联系人力资源部更正。",
-      el("div", { class: "actions" }, certType, certBtn, cm2),
+      p.unconfirmed ? empty("档案确认后可以开证明。") : el("div", { class: "actions" }, certType, certBtn, cm2),
       r.certificates.length ? tbl([["编号", "id"], ["类型"], ["开具时间", "date"], ["状态", "st"], ["", "act"]], r.certificates.map((c) => ({
         cells: [el("span", { class: "num" }, c.number), c.type, fmtTime(c.issuedOn), tag(c.status), c.status === "有效" ? fileBtn("打开", `/v1/desk/certificates/${c.id}`, "small") : null],
       }))) : empty("还没有开过证明。"));
@@ -436,9 +565,9 @@
       r.changes.length ? el("ul", { class: "rows" }, r.changes.map((c) => el("li", null, el("div", { class: "l1" }, el("span", null, c.type), tag(c.progress)),
         el("div", { class: "l2" }, [c.effectiveDate ? `${c.effectiveDate} 生效` : null, c.newTermEnd ? `新任期到 ${c.newTermEnd}` : null, c.created ? `${fmtDay(c.created)} 提交` : null].filter(Boolean).join(" · ")))))
         : empty("没有人员变动记录。"),
-      p.status !== "离任" ? el("details", null, el("summary", null, "申请续约或离任"), sf, el("div", { class: "actions" }, sb, sm)) : null);
+      p.status !== "离任" && !p.unconfirmed ? el("details", null, el("summary", null, "申请续约或离任"), sf, el("div", { class: "actions" }, sb, sm)) : null);
 
-    show(head("我的"), info, contact, email, certs, agr, changes);
+    show(head("我的"), pending, identitySection(p), info, contact, email, certs, agr, changes);
   }
 
   // ------------------------------------------------------------ 找人
@@ -655,7 +784,7 @@
           card(h2("往来", t.thread.length), t.thread.length ? el("div", { class: "thread" }, t.thread.map((x) => el("div", { class: `msg-item${x.it ? " it" : ""}` },
             el("small", null, `${x.name}${x.it ? "（IT）" : ""} · ${fmtTime(x.at)}`), el("p", { class: "pre-line" }, x.text)))) : empty("还没有回复。"),
           el("div", { class: "reply" }, el("label", { class: "field" }, "回复", reply), el("div", { class: "actions" }, status ? el("label", { class: "inline" }, "改状态", status) : null, send, close, m)))),
-        card(h2("详情"), kv([["编号", `#${t.id}`], ["类型", t.category], ["提问人", t.requester], ["邮箱", t.requesterEmail], ["租户", t.tenant], ["提交时间", fmtTime(t.created)], ["处理人", t.handler], ["状态", tag(t.status)]]))));
+        card(h2("详情"), kv([["编号", `#${t.id}`], ["类型", t.category], ["提问人", t.requester], ["NetID", t.requesterNetId], ["邮箱", t.requesterEmail], ["租户", t.tenant], ["提交时间", fmtTime(t.created)], ["处理人", t.handler], ["状态", tag(t.status)]]))));
   }
 
   // ------------------------------------------------------------ 申请审批

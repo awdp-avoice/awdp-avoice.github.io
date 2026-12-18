@@ -186,6 +186,7 @@
     slot_range: "只能勾 24 小时以后、4 周以内的时间。", slot_overlap: "勾的时间有重叠。", already_booked: "申请人已经选好时间了，要改请先点「取消会议并重新勾时间」。",
     round_done: "这一轮已经有结果了。", no_scheduler: "这一轮还没有约面试的人。",
     certificate_unavailable: "证明服务暂时连不上，请稍后再试。", certificate_void: "这份证明已作废。",
+    not_pending: "这份档案已经确认或处理过了。", no_request: "没有待处理的姓名更正申请。", record_unconfirmed: "这份档案还没确认，确认后才能开证明。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
 
@@ -856,6 +857,7 @@
     assessorEmail: "部门笔试/面试负责人", entity: "隶属实体", termEnd: "任期结束日期", startDate: "开始日期", template: "邮件", accountMode: "工作账号", status: "状态",
     personType: "人员类型", accountName: "账号用户名", type: "变动类型", effectiveDate: "生效日期", reason: "原因", toDeptId: "新部门",
     toRole: "新岗位", newTermEnd: "新任期结束日期", opinion: "意见",
+    legalNameZh: "中文法定姓名", givenNameEn: "英文名", familyNameEn: "英文姓", deptId: "部门", role: "岗位", note: "说明", no_change: "没有改动",
   };
 
   async function jobForm(code) {
@@ -1168,30 +1170,116 @@
   async function people(params) {
     loading();
     const [{ people: list }, { changes }] = await Promise.all([api("/v1/people"), api("/v1/changes")]);
-    const all = params.get("all") === "1"; const q = (params.get("q") || "").trim();
-    const shown = list.filter((p) => (all || p.PersonStatus !== "离任") && (!q || p.name.includes(q) || String(p.WorkAccount || "").includes(q) || String(p.Department || "").includes(q)));
+    const all = params.get("all") === "1"; const q = (params.get("q") || "").trim(); const ql = q.toLowerCase();
+    const hay = (p) => [p.name, p.WorkAccount, p.Department, p.netId, p.legal?.zh, `${p.legal?.given || ""} ${p.legal?.family || ""}`];
+    const shown = list.filter((p) => (all || p.PersonStatus !== "离任") && (!q || hay(p).some((x) => String(x || "").toLowerCase().includes(ql))));
+    const filed = ME.isHR ? list.filter((p) => p.unconfirmed && p.PersonStatus !== "离任") : [];
+    const fixes = ME.isHR ? list.filter((p) => p.nameFix) : [];
+    const nm = el("span", { class: "msg", role: "status" });
+    const netBtn = el("button", { class: "btn small", type: "button", onclick: async () => {
+      netBtn.disabled = true;
+      try {
+        const r = await api("/v1/people/netids", { method: "POST", body: {} });
+        nm.textContent = `发了 ${r.made} 个 NetID。${r.missing ? `${r.missing} 人还没有英文姓名，填好后再补发。` : ""}${r.failed ? `${r.failed} 个没发成，请再点一次。` : ""}`;
+        nm.className = "msg ok"; setTimeout(() => route({ quiet: true }), 1500);
+      } catch (e) { nm.textContent = e.message; nm.className = "msg bad"; netBtn.disabled = false; }
+    } }, "补发 NetID");
     const mine = changes.filter((c) => c.mine);
     const open = changes.filter((c) => !c.mine && !["已完成", "驳回"].includes(c.Progress));
     const t = today(); const soon = new Date(Date.now() + 30 * 864e5).toLocaleDateString("sv-SE");
     const nav = (k, v) => { const p = new URLSearchParams(params); v ? p.set(k, v) : p.delete(k); location.hash = `#/people${p.toString() ? "?" + p : ""}`; };
-    setCount("people", mine.length);
+    setCount("people", mine.length + filed.length + fixes.length);
+    const recRow = (p, what) => el("li", {}, el("div", { class: "l1" }, el("a", { href: `#/people/${p.id}` }, p.name || "（未填）"), p.netId ? el("span", { class: "sub2" }, p.netId) : null),
+      el("div", { class: "l2" }, what));
     show(
       head(ME.isHR ? "人员" : "我部门的人员", el("span", { class: "count" }, String(shown.length))),
       !ME.isHR && ME.headOf?.length ? el("p", { class: "sub" }, ME.headOf.join("、")) : null,
+      filed.length || fixes.length ? el("section", { class: "card accent" }, h2c("档案待处理", filed.length + fixes.length),
+        el("ul", { class: "rows" },
+          filed.map((p) => recRow(p, `本人在工作台建档，待确认 · ${[p.Department, p.Role, p.WorkAccount].filter(Boolean).join(" · ")}`)),
+          fixes.map((p) => recRow(p, `申请更正法定姓名 · ${fmtTime(p.nameFix.at)}`)))) : null,
       mine.length ? el("section", { class: "card accent" }, h2c("待我审批", mine.length), mine.map((c) => changeItem(c, true))) : null,
       open.length ? el("section", { class: "card" }, h2c("办理中的人员变动", open.length), open.map((c) => changeItem(c, true))) : null,
       el("section", { class: "card" },
         el("div", { class: "filters" },
-          el("label", {}, "搜索", el("input", { type: "search", value: q, placeholder: "姓名、账号或部门", onchange: (e) => nav("q", e.target.value.trim()) })),
-          ME.isHR ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: all, onchange: (e) => nav("all", e.target.checked ? "1" : "") }), el("span", {}, "包括已离任")) : null),
+          el("label", {}, "搜索", el("input", { type: "search", value: q, placeholder: "姓名、NetID、账号或部门", onchange: (e) => nav("q", e.target.value.trim()) })),
+          ME.isHR ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: all, onchange: (e) => nav("all", e.target.checked ? "1" : "") }), el("span", {}, "包括已离任")) : null,
+          ME.isHR ? el("div", { class: "actions" }, netBtn, nm) : null),
         shown.length ? tbl([["姓名", "id"], ["部门"], ["岗位"], ["人员类型", null, true], ["签约实体", null, true], ["任期结束", "date", true], ["账号", null, true], ["状态", "st"]],
           shown.map((p) => {
             const te = day(p.TermEnd);
-            return { href: `#/people/${p.id}`, cells: [[el("a", { href: `#/people/${p.id}` }, p.name || "（未填）"), p.WorkAccount ? el("span", { class: "sub2" }, p.WorkAccount) : null],
+            const sub = [p.netId, p.WorkAccount].filter(Boolean).join(" · ");
+            return { href: `#/people/${p.id}`, cells: [[el("a", { href: `#/people/${p.id}` }, p.name || "（未填）"), sub ? el("span", { class: "sub2" }, sub) : null],
               p.Department || "—", p.Role || "—", p.PersonType || "—", p.Entity || "—",
-              te ? el("span", { class: te < t ? "due over" : te <= soon ? "due today" : "" }, te) : "—", stag(p.AccountStatus), stag(p.PersonStatus)] };
+              te ? el("span", { class: te < t ? "due over" : te <= soon ? "due today" : "" }, te) : "—", stag(p.AccountStatus), p.unconfirmed ? el("span", { class: "tag t-warn" }, "待确认") : stag(p.PersonStatus)] };
           }))
           : empty("没有符合条件的人员。", q || all ? [" ", el("a", { href: "#/people" }, "清除筛选")] : null)));
+  }
+
+  // ------------------------------------------------------------ 本人建档、法定姓名、NetID (12-18)
+  const choose = (list, value, first = "请选择") => el("select", {}, first ? el("option", { value: "" }, first) : null,
+    list.map((x) => { const [v, t] = Array.isArray(x) ? x : [x, x]; return el("option", { value: v, selected: String(v) === String(value || "") }, t); }));
+  const errText = (e) => e.message + (e.fields?.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : "");
+  const postThen = (btn, m, path, body, ok) => async () => {
+    btn.disabled = true;
+    try { const r = await api(path, { method: "POST", body: body() }); m.textContent = typeof ok === "function" ? ok(r) : ok; m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
+    catch (e) { m.textContent = errText(e); m.className = "msg bad"; btn.disabled = false; }
+  };
+  const legalLine = (x) => [x.zh, `${x.given || ""} ${x.family || ""}`.trim()].filter(Boolean).join(" / ") || "（空）";
+
+  // A record the person filed themselves: HR sets entity, type, department and role as confirmed, dates; or declines it.
+  function confirmCard(p, opts) {
+    const ch = opts.choices;
+    const entity = choose(ch.entity, p.Entity); const type = choose(ch.personType, p.PersonType); const rtype = choose(ch.roleType, p.RoleType || "成员", null);
+    const dept = choose((opts.departments || []).map((x) => [x.id, x.name]), p.deptId); const role = el("input", { maxlength: 60, value: p.Role || "" });
+    const start = el("input", { type: "date", value: day(p.StartDate) || today() }); const prob = choose(ch.probation, p.ProbationTerm, "不设考核期");
+    const term = el("input", { type: "date", value: day(p.TermEnd) }); const note = el("input", { maxlength: 500, placeholder: "不予确认时写明原因" });
+    const m = el("p", { class: "msg", role: "status" });
+    const ok = el("button", { class: "btn primary", type: "button" }, "确认档案");
+    ok.addEventListener("click", postThen(ok, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "confirm", entity: entity.value, personType: type.value, roleType: rtype.value,
+      deptId: dept.value, role: role.value, startDate: start.value, probation: prob.value, termEnd: term.value }), "已确认。账号会在几分钟内加进部门 Team。"));
+    const no = el("button", { class: "btn danger", type: "button" }, "不予确认");
+    no.addEventListener("click", (e) => { if (!note.value.trim()) { m.textContent = "不予确认要写明原因。"; m.className = "msg bad"; return; } if (confirm("不予确认后，本人会看到「没有通过确认」，不能再自己建档。继续？")) postThen(no, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "reject", note: note.value }), "已标记为不予确认。")(e); });
+    return el("section", { class: "card accent" }, el("h2", {}, "本人建档，待确认"),
+      el("p", { class: "muted small" }, `${p.name} 用 ${p.WorkAccount || "工作账号"} 在工作台自己建了档案。部门和岗位是本人填的，请核对；签约实体、人员类型和任期由人力填写。确认后进入名册，加入部门 Team，可以开证明。`),
+      el("div", { class: "form" }, el("label", {}, "签约实体", entity), el("label", {}, "人员类型", type), el("label", {}, "部门", dept), el("label", {}, "岗位", role),
+        el("label", {}, "岗位类型", rtype), el("label", {}, "开始日期", start), el("label", {}, "考核期", prob), el("label", {}, "任期结束（可不填）", term),
+        el("label", { class: "wide" }, "不予确认的原因", note)),
+      el("div", { class: "actions" }, ok, no, m));
+  }
+
+  function nameFixCard(p) {
+    const fx = p.nameFix; const cur = p.legal || {};
+    const to = { zh: fx.zh || cur.zh, given: fx.given || cur.given, family: fx.family || cur.family };
+    const note = el("input", { maxlength: 300, placeholder: "不同意时写明原因，本人会看到" });
+    const m = el("p", { class: "msg", role: "status" });
+    const y = el("button", { class: "btn primary small", type: "button" }, "同意并更正");
+    y.addEventListener("click", postThen(y, m, `/v1/people/${p.id}/name-fix`, () => ({ decision: "approve" }), "已更正。NetID 不变。"));
+    const n = el("button", { class: "btn small", type: "button" }, "不同意");
+    n.addEventListener("click", postThen(n, m, `/v1/people/${p.id}/name-fix`, () => ({ decision: "decline", note: note.value }), "已回复本人。"));
+    return el("section", { class: "card accent" }, el("h2", {}, "姓名更正申请"),
+      kv([["现在", legalLine(cur)], ["申请改为", legalLine(to)], ["原因", fx.reason], ["提交时间", fmtTime(fx.at)]]),
+      el("p", { class: "muted small" }, "请核对证件后再同意。同意后证明和协议都用新的姓名，NetID 不变。"),
+      el("div", { class: "actions" }, note, y, n, m));
+  }
+
+  function identityCard(p) {
+    const l = p.legal || {};
+    const facts = kv([["中文法定姓名", l.zh], ["英文名", l.given], ["英文姓", l.family], ["NetID", p.netId ? el("b", {}, p.netId) : "填好英文名和英文姓后生成"],
+      ["建档方式", p.RecordSource || "人力建档"]], "cols2");
+    if (!ME.isHR) return el("section", { class: "card" }, el("h2", {}, "法定姓名和 NetID"), facts);
+    const zh = el("input", { maxlength: 40, value: l.zh || "" }); const given = el("input", { maxlength: 60, value: l.given || "" });
+    const family = el("input", { maxlength: 60, value: l.family || "" }); const reason = el("input", { maxlength: 300, placeholder: "例如：本人提供了护照，拼写有误" });
+    const m = el("p", { class: "msg", role: "status" });
+    const b = el("button", { class: "btn primary small", type: "button" }, "保存");
+    b.addEventListener("click", postThen(b, m, `/v1/people/${p.id}/names`, () => ({ legalNameZh: zh.value, givenNameEn: given.value, familyNameEn: family.value, reason: reason.value }),
+      (r) => (r.netId && !p.netId ? `已保存，NetID ${r.netId}。` : "已保存。NetID 不变。")));
+    return el("section", { class: "card" }, el("h2", {}, "法定姓名和 NetID"), facts,
+      el("details", {}, el("summary", {}, "修改法定姓名"),
+        el("div", { class: "form" }, el("label", { class: "wide" }, "中文法定姓名", zh), el("label", {}, "英文名（Given name）", given), el("label", {}, "英文姓（Family name）", family),
+          el("label", { class: "wide" }, "修改原因（记入操作记录）", reason)),
+        el("div", { class: "actions" }, b, m)),
+      el("p", { class: "muted small" }, "本人只能填一次空着的姓名；改错的要在这里改，或由本人在工作台申请更正。证明用法定姓名，NetID 一旦生成不再改变。"));
   }
 
   async function personDetail(id) {
@@ -1199,7 +1287,7 @@
     const [d, opts] = await Promise.all([api(`/v1/people/${encodeURIComponent(id)}`), getOptions()]);
     const p = d.person;
     let form = null;
-    if (d.can.change && p.PersonStatus !== "离任") {
+    if (d.can.change && p.PersonStatus !== "离任" && !p.unconfirmed) {
       const m = el("p", { class: "msg", role: "status" });
       const conc = p.concurrent || [];
       // A concurrent department's head may only end that concurrency; 结束兼任 only when there is one.
@@ -1236,10 +1324,13 @@
     }
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/people" }, "人员"), " / ", p.name),
-      head(p.name || "（未填）", stag(p.PersonStatus)),
-      el("p", { class: "sub" }, [p.Department, p.Role, p.WorkAccount].filter(Boolean).join(" · ") || "—"),
+      head(p.name || "（未填）", p.unconfirmed ? el("span", { class: "tag t-warn" }, "待确认") : stag(p.PersonStatus)),
+      el("p", { class: "sub" }, [p.netId, p.Department, p.Role, p.WorkAccount].filter(Boolean).join(" · ") || "—"),
       el("div", { class: "grid2" },
         stack(
+          ME.isHR && p.unconfirmed ? confirmCard(p, opts) : null,
+          ME.isHR && p.nameFix ? nameFixCard(p) : null,
+          identityCard(p),
           el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["兼任部门", (p.concurrent || []).map((x) => x.name).join("、")], ["岗位", p.Role], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
             ["签约实体", p.Entity], ["入职日期", day(p.StartDate)], ["考核期", p.ProbationTerm], ["任期结束", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]], "cols2")),
           el("section", { class: "card" }, el("h2", {}, "账号", p.AccountStatus ? stag(p.AccountStatus) : null), kv([["工作账号", p.WorkAccount], ["账号方式", p.AccountMode], ["所在租户", p.AccountTenant],
@@ -1251,7 +1342,7 @@
           form),
         el("aside", { class: "stack" },
           el("section", { class: "card" }, h2c("人员变动", d.changes.length), d.changes.length ? d.changes.map((c) => changeItem({ ...c, mine: false }, false)) : empty("没有人员变动记录。")),
-          ME.isHR ? certCard(p) : null,
+          ME.isHR && !p.unconfirmed ? certCard(p) : null,
           p.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), logList(p.OpLog)) : null)));
   }
   const t0 = today;

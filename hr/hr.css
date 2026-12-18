@@ -105,6 +105,8 @@ main.sheet { background: var(--sheet); border: 1px solid var(--border); border-r
 .card > .msg { margin-top: 10px; }
 .card > .more { margin: 12px 0 0; font-size: 13px; }
 .card > .actions + p, .card > .form + p { margin-top: 12px; }
+.card > .kv + p, .card > .kv + details, .card > details + p { margin-top: 14px; }
+.card > details > .form { margin-top: 14px; }
 .log + details > summary { margin-top: 10px; }
 .card > .statusbar { margin-bottom: 12px; }
 .card h3 { margin: 18px 0 8px; }
