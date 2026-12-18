@@ -140,7 +140,7 @@
     already_left: "这个人已经离任。", change_open: "这个人还有一条没办完的人员变动，办完再发起新的。",
     dept_not_confirmed: "部门还没确认录用。", not_click_sign: "带薪和实习人员不走官网签署：请把签好的合同传到协议库，再标记已签署协议。",
     start_missing: "要先在「确认录用」里填开始日期（点「更新人力确认」）。", no_email: "申请里没有有效的邮箱。", already_signed: "协议已经签好了。",
-    agreements_unavailable: "协议服务暂时连不上，请稍后再试。", mail_failed: "邮件没发出去，请稍后再试。", not_next_choice: "当前志愿不是第二或第三志愿。",
+    agreements_unavailable: "协议服务暂时连不上，请稍后再试。", mail_failed: "邮件没发出去，请稍后再试。", sign_pending: "已发出官网签署链接，等申请人签署后系统会自动开号。", not_next_choice: "当前志愿不是第二或第三志愿。",
     not_adjusted: "当前志愿不是调剂。", not_rejectable: "现在这个阶段不能发未获录用邮件。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
@@ -856,6 +856,7 @@
       tick(!!acct.team, "加入部门 Team（部门表填了才加）"));
     const parts = [steps];
     if (a.AccountError) parts.push(el("p", { class: "msg bad" }, a.AccountError));
+    if (!done && !d.can.onboard && a.ContractStatus === "已发") parts.push(el("p", { class: "muted small" }, "已发出官网签署链接。申请人签署后，系统 15 分钟内自动开号。要改成线下或纸质签署，请先联系 IT 停用签署链接。"));
     if (!done && d.can.onboard) {
       const m = el("p", { class: "msg", role: "status" });
       const alias = formal && !acct.user ? el("input", { value: a.AccountName || "", maxlength: 40, spellcheck: "false" }) : null;

@@ -46,6 +46,10 @@
 .ap input[type="file"] { width: 100%; padding: 14px; border: 1.5px dashed #d9c3ab; border-radius: 14px; background: var(--bg); font: 500 15px/1.4 var(--f-t); cursor: pointer; }
 .ap input[type="file"]::file-selector-button { margin-right: 14px; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 700 14px/1 var(--f-t); cursor: pointer; }
 .ap-req { font-style: normal; color: var(--red-d); }
+.ap input.ap-bad:not([type="checkbox"]):not([type="file"]), .ap select.ap-bad, .ap textarea.ap-bad { border-color: var(--red-d); }
+.ap input[type="file"].ap-bad { outline: 2px solid var(--red-d); outline-offset: 4px; border-radius: 10px; }
+.ap-check.ap-bad input { outline: 2px solid var(--red-d); outline-offset: 2px; }
+.ap-field-err { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; font-weight: 600; color: var(--red-d); }
 .ap-hint { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
 .ap-hint a, .ap-check a { color: var(--orange-d); }
 .ap-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
