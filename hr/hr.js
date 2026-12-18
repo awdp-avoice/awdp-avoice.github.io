@@ -1430,6 +1430,7 @@
     const inUse = (id) => data.roles.filter((r) => r.deptId === id && r.status === "启用").length;
     const asks = AWDPIRoles.waiting(data);
     const waitingIn = new Set(asks.map((x) => x.role.deptId));
+    setCount("roles", roleAsks(data));
     if (!byId.has(ROLES_SEL)) ROLES_SEL = asks[0]?.role.deptId || order[0]?.[0].id || null;
 
     const listBox = el("div", { class: "unit-list", role: "list" });
@@ -1492,7 +1493,9 @@
       el("div", { class: "nav-group" }, el("p", {}, "其他"), el("a", { href: "/desk/" }, icon("desk"), el("span", {}, "工作台"), el("span", { class: "ext" }, icon("out")))));
     navEl.hidden = false;
   }
-  // Counts that need action: overdue and due-today applications, changes waiting for my approval.
+  // Role proposals I can confirm (HR, admins); a head's own proposals wait on someone else, so they don't count.
+  const roleAsks = (data) => (data.can?.edit ? AWDPIRoles.waiting(data).length : 0);
+  // Counts that need action: overdue and due-today applications, changes waiting for my approval, role proposals to confirm.
   function setCount(key, n) {
     if (COUNTS[key] === n) return;
     COUNTS[key] = n;
@@ -1581,6 +1584,8 @@
         return;
       }
       drawNav();
+      // The menu shows waiting role proposals from the start, not only after the role list was opened.
+      if (ME.isHR) api("/v1/roles").then((d) => setCount("roles", roleAsks(d))).catch(() => {});
       window.addEventListener("hashchange", () => route());
       await route();
     } catch (e) {
