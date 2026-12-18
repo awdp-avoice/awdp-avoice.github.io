@@ -1042,6 +1042,7 @@
 
   function changeSummary(c) {
     const what = c.ChangeType === "调岗" ? `调到 ${c.ToDept} ${c.ToRole}` : c.ChangeType === "兼任" ? `兼任 ${c.ToDept} ${c.ToRole}`
+      : c.ChangeType === "结束兼任" ? `结束兼任 ${c.FromDept}`
       : c.ChangeType === "续约" ? `续约到 ${day(c.NewTermEnd)}` : c.ChangeType === "新任负责人" ? `任 ${c.FromDept} 负责人${c.ToRole ? "（" + c.ToRole + "）" : ""}` : c.ChangeType;
     return `${what}，${day(c.EffectiveDate)} 生效`;
   }
@@ -1102,16 +1103,23 @@
     let form = null;
     if (d.can.change && p.PersonStatus !== "离任") {
       const m = el("p", { class: "msg", role: "status" });
-      const type = el("select", {}, el("option", { value: "" }, "请选择"), opts.choices.changeType.map((x) => el("option", { value: x }, x)));
+      const conc = p.concurrent || [];
+      // A concurrent department's head may only end that concurrency; 结束兼任 only when there is one.
+      const types = opts.choices.changeType.filter((x) => (d.can.allTypes || x === "结束兼任") && (x !== "结束兼任" || conc.length));
+      const type = el("select", {}, el("option", { value: "" }, "请选择"), types.map((x) => el("option", { value: x }, x)));
       const eff = el("input", { type: "date", value: t0() });
-      const dept = el("select", {}, el("option", { value: "" }, "请选择"), (opts.departments || []).map((x) => el("option", { value: x.id }, x.name)));
+      const deptOpt = (list) => [el("option", { value: "" }, "请选择"), ...list.map((x) => el("option", { value: x.id }, x.name))];
+      const dept = el("select", {}, deptOpt(opts.departments || []));
       const role = el("input", { maxlength: 120 });
       const term = el("input", { type: "date", min: t0() });
       const reason = el("textarea", { rows: 3, maxlength: 2000 });
       const fDept = el("label", {}, "新部门", dept); const fRole = el("label", {}, "新岗位", role); const fTerm = el("label", {}, "新任期结束日期", term);
       const sync = () => {
         const v = type.value;
-        fDept.hidden = !["调岗", "兼任"].includes(v); fRole.hidden = !["调岗", "兼任", "新任负责人"].includes(v); fTerm.hidden = v !== "续约";
+        const list = v === "结束兼任" ? conc : v === "兼任" ? (opts.departments || []).filter((x) => x.id !== p.deptId && !conc.some((c) => c.id === x.id)) : (opts.departments || []);
+        const keep = dept.value; dept.replaceChildren(...deptOpt(list)); dept.value = list.some((x) => x.id === keep) ? keep : "";
+        fDept.firstChild.textContent = v === "结束兼任" ? "结束哪个部门的兼任" : "新部门";
+        fDept.hidden = !["调岗", "兼任", "结束兼任"].includes(v); fRole.hidden = !["调岗", "兼任", "新任负责人"].includes(v); fTerm.hidden = v !== "续约";
         fRole.firstChild.textContent = v === "新任负责人" ? "负责人岗位名称（可不填）" : "新岗位";
       };
       type.addEventListener("change", sync); sync();
@@ -1125,7 +1133,7 @@
       form = el("section", { class: "card" }, el("h2", {}, "发起人员变动"),
         el("div", { class: "form" }, el("label", {}, "变动类型", type), el("label", {}, "生效日期", eff, el("small", {}, "离任和清退：这一天系统自动停号或删除访客。")),
           fDept, fRole, fTerm, el("label", { class: "wide" }, "原因", reason)),
-        el("p", { class: "muted small" }, "审批顺序：原部门负责人 → 新部门负责人（调岗、兼任到别的部门时）→ 人力负责人。"),
+        el("p", { class: "muted small" }, "审批顺序：原部门负责人 → 新部门负责人（调岗、兼任到别的部门时）→ 人力负责人。结束兼任：兼任部门负责人 → 人力负责人。批准后，部门 Team 自动跟着换。"),
         el("div", { class: "actions" }, b, m));
     }
     show(
@@ -1137,7 +1145,7 @@
           d.changes.length ? el("section", { class: "card" }, el("h2", {}, "人员变动"), d.changes.map((c) => changeItem({ ...c, mine: false }, false))) : null,
           form),
         el("aside", {},
-          el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["岗位", p.Role], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
+          el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["兼任部门", (p.concurrent || []).map((x) => x.name).join("、")], ["岗位", p.Role], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
             ["签约实体", p.Entity], ["入职日期", day(p.StartDate)], ["考核期", p.ProbationTerm], ["任期结束", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]])),
           el("section", { class: "card" }, el("h2", {}, "账号"), kv([["工作账号", p.WorkAccount], ["账号方式", p.AccountMode], ["账号所在租户", p.AccountTenant],
             ["账号状态", p.AccountStatus], ["停用日期", day(p.DisabledOn)], ["许可已收回", p.AccountStatus === "已停用" ? yes(p.LicenseRemoved) : ""],
