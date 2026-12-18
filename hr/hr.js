@@ -283,7 +283,7 @@
     loading();
     const d = await api(`/v1/applications/${encodeURIComponent(id)}`);
     const a = d.application; const job = d.job; const s = job?.settings;
-    const opts = ME.isHR ? await getOptions() : null;
+    const opts = ME.isHR || d.can.choice ? await getOptions() : null;
 
     const msg = el("p", { class: "msg", role: "status" });
     const say = (t, bad) => { msg.textContent = t; msg.className = `msg ${bad ? "bad" : "ok"}`; };
@@ -295,7 +295,7 @@
         d.can.moves.filter((m) => m !== a.RecruitStatus).map((m) => el("option", { value: m }, m)));
       const note = el("textarea", { rows: 3 }, a.ScreenNote || "");
       let choice = null; let adjust = null;
-      if (ME.isHR) {
+      if (d.can.choice) {
         const { jobs } = await api("/v1/jobs");
         adjust = el("select", { hidden: a.CurrentChoice !== "调剂" }, jobs.map((j) => el("option", { value: j.code, selected: j.code === a.CurrentRole }, `${j.code} ${j.name}`)));
         choice = el("select", { onchange: () => { adjust.hidden = choice.value !== "调剂"; notifyBox.hidden = choice.value === a.CurrentChoice || choice.value === "第一志愿"; } },
@@ -317,7 +317,7 @@
       } }, "保存");
       handle = el("section", { class: "card" }, el("h2", {}, "处理"),
         el("div", { class: "form" },
-          el("label", {}, "招募状态", status, ME.isHR ? el("small", {}, "改状态后，相应的通知邮件由人事流程自动发出。") : el("small", {}, "你可以在这个阶段做的改动。")),
+          el("label", {}, "招募状态", status, el("small", {}, ME.isHR ? "改状态后，相应的通知邮件由人事流程自动发出。" : d.can.lead ? "这个岗位由部门主导招募：筛选到面试结果都由你决定，相应的通知邮件自动发出。确认录用后由人力资源部接手。" : "你可以在这个阶段做的改动。")),
           choice ? el("label", {}, "当前志愿", choice, adjust) : null,
           choice ? notifyBox : null,
           el("label", { class: "wide" }, "简历筛选备注", note)),
@@ -388,7 +388,7 @@
           el("div", { class: "actions" }, b1, b2, cmsg)];
       } else if (!ME.isHR && d.can.confirm) {
         const b = el("button", { class: a.DeptConfirmed ? "btn" : "btn primary", onclick: () => post({ undo: !!a.DeptConfirmed }, b) }, a.DeptConfirmed ? "撤回部门确认" : "部门确认录用");
-        body = [el("div", { class: "actions" }, b, cmsg)];
+        body = [d.can.lead && !a.DeptConfirmed ? el("p", { class: "muted small" }, "确认后，系统发邮件给人力跟进人接手：人力确认、录用通知、签署和开号。") : null, el("div", { class: "actions" }, b, cmsg)];
       } else {
         body = [kv([["隶属实体", a.HireEntity], ["人员类型", a.PersonType], ["开始日期", day(a.StartDate)], ["考核期", a.HireProbation], ["任期结束", day(a.HireTermEnd)],
           ["心理支持岗", a.HRConfirmed ? yes(a.Psych) : ""], ["工作账号", a.AccountMode], ["账号用户名", a.AccountName], ["协议", a.ContractStatus]])];
@@ -598,7 +598,7 @@
 
   const FIELD_ZH = {
     name: "岗位名称", departmentId: "部门", roleType: "岗位类型", description: "职位描述", requirements: "任职要求", probation: "考核期", deadline: "截止日期",
-    screenMethod: "简历筛选方式", interviewMethod: "面试方式", targetCount: "目标人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
+    screenMethod: "简历筛选方式", leadBy: "招募主导", interviewMethod: "面试方式", targetCount: "目标人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
     assessorEmail: "部门笔试/面试负责人", entity: "隶属实体", termEnd: "任期结束日期", startDate: "开始日期", template: "邮件", accountMode: "工作账号", status: "状态",
     personType: "人员类型", accountName: "账号用户名", type: "变动类型", effectiveDate: "生效日期", reason: "原因", toDeptId: "新部门",
     toRole: "新岗位", newTermEnd: "新任期结束日期", opinion: "意见",
@@ -653,6 +653,7 @@
       el("div", { class: "form" },
         fld("hrLeadEmail", "人力跟进人 *", el("input", { type: "email", list: "people", value: s.hrLead?.email || ME.email, placeholder: "工作邮箱" }), "之后这个岗位的申请都由这个人跟进。"),
         fld("assessorEmail", "部门笔试/面试负责人 *", el("input", { type: "email", list: "people", value: s.assessor?.email || "", placeholder: "工作邮箱" }), "选部门后默认填部门负责人，可以改。负责出笔试题、看申请、面试。"),
+        fld("leadBy", "招募主导 *", sel(C.leadBy || ["人力主导", "部门主导"], s.leadBy || "人力主导"), "部门主导：部门笔试/面试负责人从申请进来起就能看到（含电话、微信），筛选到面试结果都由他决定，也能发第 6–8 封；部门确认录用后由人力接手。"),
         fld("screenMethod", "简历筛选方式 *", sel(C.screenMethod, s.screenMethod || "人力筛选"), "含「部门」时，部门负责人从申请进来起就能看到。"),
         fld("targetCount", "目标招募人数", el("input", { type: "number", min: 0, max: 999, value: s.targetCount ?? "" })),
         el("label", { class: "check" }, hasTest, "有笔试", el("small", {}, "第三批起：部门负责人会收到邮件，上传笔试题和参考答案。")),
@@ -668,7 +669,7 @@
         description: field.description.value, requirements: field.requirements.value, plus: field.plus.value, status,
       },
       settings: {
-        hrLeadEmail: field.hrLeadEmail.value, assessorEmail: field.assessorEmail.value, screenMethod: field.screenMethod.value,
+        hrLeadEmail: field.hrLeadEmail.value, assessorEmail: field.assessorEmail.value, screenMethod: field.screenMethod.value, leadBy: field.leadBy.value,
         targetCount: field.targetCount.value, hasTest: hasTest.checked, hasInterview: hasIv.checked, needLetter: needLetter.checked,
         interviewMethod: field.interviewMethod.value, bookingLink: field.bookingLink.value, persona: field.persona.value,
       },
@@ -723,7 +724,7 @@
       el("p", {}, el("a", { class: "btn primary", href: `#/apps?job=${encodeURIComponent(j.code)}` }, `看申请（${j.counts.total}）`)),
       el("section", { class: "card" }, el("h2", {}, "岗位"), kv([["部门", j.department?.name], ["岗位类型", j.roleType], ["考核期", j.probation], ["每周时长", j.weeklyHours],
         ["地点", j.location], ["截止日期", j.deadline || "不限"], ["职位描述", pre(j.description)], ["任职要求", pre(j.requirements)], ["加分项", pre(j.plus)]])),
-      el("section", { class: "card" }, el("h2", {}, "招募设置"), kv([["人力跟进人", who(s.hrLead)], ["部门笔试/面试负责人", who(s.assessor)], ["简历筛选方式", s.screenMethod],
+      el("section", { class: "card" }, el("h2", {}, "招募设置"), kv([["人力跟进人", who(s.hrLead)], ["部门笔试/面试负责人", who(s.assessor)], ["招募主导", s.leadBy], ["简历筛选方式", s.screenMethod],
         ["有笔试", yes(s.hasTest)], ["笔试材料", s.hasTest ? s.testMaterialStatus : ""], ["有面试", yes(s.hasInterview)], ["面试方式", s.interviewMethod],
         ["合适人选画像", pre(s.persona)]])),
       s.hasTest ? materialsCard(j) : null,
@@ -801,7 +802,7 @@
 
   function mailCard(a, d) {
     const kinds = [d.can.mail6 && [6, "转入下一志愿（第 6 封）"], d.can.mail7 && [7, "调剂邀请（第 7 封）"], d.can.mail8 && [8, "未获录用（第 8 封）"]].filter(Boolean);
-    if (!ME.isHR || !kinds.length) return null;
+    if (!kinds.length) return null;
     const m = el("p", { class: "msg", role: "status" });
     const say = (t, bad) => { m.textContent = t; m.className = `msg ${bad ? "bad" : "ok"}`; };
     const out = el("div", {});
