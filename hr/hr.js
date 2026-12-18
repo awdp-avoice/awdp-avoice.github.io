@@ -16,6 +16,8 @@
   const view = document.getElementById("view");
 
   // ------------------------------------------------------------ DOM helper
+  // replaceChildren() does not flatten arrays or skip null, so lists and results are filled through this.
+  const fill = (node, ...kids) => node.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
   function el(tag, attrs, ...kids) {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
@@ -35,6 +37,7 @@
     jobs: ["M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z", "M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7", "M3 12.5h18"],
     apps: ["M6.5 3h7.5l4.5 4.5V20a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z", "M14 3v4.5h4.5", "M9 12.5h6M9 16.5h6"],
     people: ["M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z", "M2.5 20c.9-3.3 3.3-5 6.5-5s5.6 1.7 6.5 5", "M15.5 4.3a3.5 3.5 0 0 1 0 6.4", "M18 14.6c1.7.8 2.8 2.6 3.3 5.4"],
+    roles: ["M9 6h11", "M9 12h11", "M9 18h11", "M4.5 6h.01", "M4.5 12h.01", "M4.5 18h.01"],
     desk: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
     out: ["M7 17 17 7", "M8.5 7H17v8.5"],
   };
@@ -839,7 +842,7 @@
     loading();
     const { jobs: list } = await api("/v1/jobs");
     show(
-      head(ME.isHR ? "岗位" : "我负责的岗位", el("span", { class: "count" }, String(list.length)), ME.isHR ? el("a", { class: "btn primary", href: "#/jobs/new" }, "发布岗位") : null),
+      head(ME.isHR ? "招聘" : "我负责的招聘", el("span", { class: "count" }, String(list.length)), ME.isHR ? el("a", { class: "btn primary", href: "#/jobs/new" }, "发布岗位") : null),
       list.length ? card(null, tbl([["岗位", "id"], ["部门"], ["状态", "st"], ["截止日期", null, true], ["进行中的申请", "num", true], ["人力跟进人", null, true], ["部门负责人", null, true]],
         list.map((j) => {
           const active = Object.entries(j.counts.byStatus).filter(([s]) => !CLOSED.has(s)).reduce((n, [, c]) => n + c, 0);
@@ -856,7 +859,7 @@
     screenMethod: "简历筛选方式", leadBy: "招募主导", interviewMethod: "面试方式", targetCount: "目标人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
     assessorEmail: "部门笔试/面试负责人", entity: "隶属实体", termEnd: "任期结束日期", startDate: "开始日期", template: "邮件", accountMode: "工作账号", status: "状态",
     personType: "人员类型", accountName: "账号用户名", type: "变动类型", effectiveDate: "生效日期", reason: "原因", toDeptId: "新部门",
-    toRole: "新岗位", newTermEnd: "新任期结束日期", opinion: "意见",
+    toRole: "新岗位", newTermEnd: "新任期结束日期", opinion: "意见", roleId: "岗位",
     legalNameZh: "中文法定姓名", givenNameEn: "英文名", familyNameEn: "英文姓", deptId: "部门", role: "岗位", note: "说明", no_change: "没有改动",
   };
 
@@ -879,19 +882,40 @@
     const dept = el("select", { onchange: () => {
       const d = opts.departments.find((x) => x.id === dept.value);
       if (d?.head?.email && !field.assessorEmail.value) field.assessorEmail.value = d.head.email;
+      fillRoles();
     } }, el("option", { value: "" }, "请选择"), opts.departments.map((d) => el("option", { value: d.id, selected: d.id === j?.department?.id }, d.name)));
+    // 岗位 (12-18): picked from the department's 岗位清单; the name, English name and type come with it. A job from
+    // before then may keep its own name ("legacy") until it is changed.
+    const legacy = j && !j.roleId ? j : null;
+    const rolesOf = (id) => (opts.roles || {})[id] || [];
+    const roleSel = el("select", { onchange: () => roleNote() });
+    const roleInfo = el("small", {});
+    const roleNote = () => {
+      const r = rolesOf(dept.value).find((x) => x.id === roleSel.value);
+      fill(roleInfo, r ? `英文名：${r.nameEn || "（未填）"}；岗位类型：${r.kind}。` : roleSel.value === "legacy" ? "保留原来的名称。要改名称，请改选岗位清单里的岗位。" : "",
+        "清单里没有合适的岗位？", el("a", { href: "#/roles" }, "先去岗位清单添加"), "。");
+    };
+    const fillRoles = () => {
+      const list = rolesOf(dept.value); const keep = roleSel.value || j?.roleId || "";
+      const old = legacy && dept.value === legacy.department?.id;
+      fill(roleSel, el("option", { value: "" }, !dept.value ? "先选部门" : list.length ? "请选择" : "这个部门还没有岗位"),
+        old ? el("option", { value: "legacy" }, `${legacy.name}（原名称）`) : null, list.map((r) => el("option", { value: r.id }, r.name)));
+      // A job from before the list keeps its name; when the list has a role of that name, that role is picked instead.
+      const same = old ? list.find((r) => r.name === legacy.name) : null;
+      roleSel.value = keep && [...roleSel.options].some((o) => o.value === keep) ? keep : same ? same.id : old ? "legacy" : list.length === 1 ? list[0].id : "";
+      roleNote();
+    };
     const hasTest = el("input", { type: "checkbox", checked: code ? s.hasTest : true });
     const hasIv = el("input", { type: "checkbox", checked: code ? s.hasInterview : true, onchange: () => { ivWrap.hidden = !hasIv.checked; } });
     const needLetter = el("input", { type: "checkbox", checked: !!s.needLetter });
     const msg = el("p", { class: "msg", role: "status" });
 
+    const roleField = fld("roleId", "岗位 *", roleSel); roleField.append(roleInfo); fillRoles();
     const pub = el("section", { class: "card" }, el("h2", {}, "公开信息", el("small", {}, "官网申请页上看得到，不要写内部信息")),
       el("div", { class: "form" },
         code ? el("label", {}, "岗位编号", el("input", { value: j.code, disabled: true })) : el("label", {}, "岗位编号", el("input", { value: "保存时自动生成", disabled: true }), el("small", {}, "按部门的编号前缀顺序编号，例如 HR-101。")),
-        fld("name", "岗位名称 *", el("input", { value: j?.name || "", maxlength: 120 })),
-        fld("nameEn", "英文名称", el("input", { value: j?.nameEn || "", maxlength: 160 }), "英文版官网显示。"),
         fld("departmentId", "部门 *", dept),
-        fld("roleType", "岗位类型 *", sel(C.roleType, j?.roleType || "成员")),
+        roleField,
         fld("probation", "岗位考核期 *", sel(C.probation, j?.probation || "三个月")),
         fld("weeklyHours", "每周时长", el("input", { value: j?.weeklyHours || "", placeholder: "例如 每周 5–8 小时", maxlength: 60 })),
         fld("location", "地点或远程", el("input", { value: j?.location || "", placeholder: "例如 远程", maxlength: 160 })),
@@ -920,7 +944,8 @@
 
     const collect = (status) => ({
       job: {
-        name: field.name.value, nameEn: field.nameEn.value, departmentId: dept.value, roleType: field.roleType.value, probation: field.probation.value,
+        roleId: roleSel.value === "legacy" ? "" : roleSel.value, name: roleSel.value === "legacy" ? legacy.name : "", nameEn: legacy?.nameEn || "",
+        roleType: legacy?.roleType || "成员", departmentId: dept.value, probation: field.probation.value,
         weeklyHours: field.weeklyHours.value, location: field.location.value, languages: field.languages.value, deadline: field.deadline.value,
         description: field.description.value, requirements: field.requirements.value, plus: field.plus.value, status,
       },
@@ -965,7 +990,7 @@
     }
 
     show(
-      el("p", { class: "crumb" }, el("a", { href: "#/jobs" }, "岗位"), " / ", code || "发布岗位"),
+      el("p", { class: "crumb" }, el("a", { href: "#/jobs" }, "招聘"), " / ", code || "发布岗位"),
       el("div", { class: "head" }, el("h1", {}, code ? `${j.code} ${j.name}` : "发布岗位")),
       statusBar, code && j.settings?.hasTest ? materialsCard(j) : null, pub, internal,
       el("div", { class: "actions sticky" }, btns, msg),
@@ -975,7 +1000,7 @@
   function jobView(j) {
     const s = j.settings || {};
     show(
-      el("p", { class: "crumb" }, el("a", { href: "#/jobs" }, "岗位"), " / ", j.code),
+      el("p", { class: "crumb" }, el("a", { href: "#/jobs" }, "招聘"), " / ", j.code),
       head(`${j.code} ${j.name}`, tag(j.status), el("a", { class: "btn primary", href: `#/apps?job=${encodeURIComponent(j.code)}` }, `看申请（${j.counts.total}）`)),
       el("section", { class: "card" }, el("h2", {}, "岗位"), kv([["部门", j.department?.name], ["岗位类型", j.roleType], ["考核期", j.probation], ["每周时长", j.weeklyHours],
         ["地点", j.location], ["截止日期", j.deadline || "不限"], ["职位描述", pre(j.description)], ["任职要求", pre(j.requirements)], ["加分项", pre(j.plus)]])),
@@ -997,8 +1022,6 @@
     f.addEventListener("load", () => f.contentWindow.postMessage(html, "*"));
     return f;
   };
-  // replaceChildren() does not flatten arrays or skip null, so the cards below fill their result area through this.
-  const fill = (node, ...kids) => node.replaceChildren(...kids.flat(Infinity).filter((k) => k != null && k !== false));
 
   function offerCard(a, d) {
     if (!ME.isHR || !a.HRConfirmed) return null;
@@ -1225,25 +1248,38 @@
     try { const r = await api(path, { method: "POST", body: body() }); m.textContent = typeof ok === "function" ? ok(r) : ok; m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
     catch (e) { m.textContent = errText(e); m.className = "msg bad"; btn.disabled = false; }
   };
+  // A <select> of a unit's roles in 岗位清单 (12-18); refill(unitId) when the unit changes.
+  function roleSelect(opts, unitId, current, blank = "请选择") {
+    const s = el("select", {});
+    s.refill = (id, keep = s.value, blankText = blank) => {
+      const list = (opts.roles || {})[id] || [];
+      fill(s, el("option", { value: "" }, !id ? "先选部门" : list.length ? blankText : "这个部门还没有岗位"), list.map((r) => el("option", { value: r.id }, r.name)));
+      const byName = list.find((r) => r.name === keep);
+      s.value = list.some((r) => r.id === keep) ? keep : byName ? byName.id : (list.length === 1 && blankText === "请选择" ? list[0].id : "");
+    };
+    s.refill(unitId, current);
+    return s;
+  }
   const legalLine = (x) => [x.zh, `${x.given || ""} ${x.family || ""}`.trim()].filter(Boolean).join(" / ") || "（空）";
 
   // A record the person filed themselves: HR sets entity, type, department and role as confirmed, dates; or declines it.
   function confirmCard(p, opts) {
     const ch = opts.choices;
-    const entity = choose(ch.entity, p.Entity); const type = choose(ch.personType, p.PersonType); const rtype = choose(ch.roleType, p.RoleType || (p.Role === "负责人" ? "负责人" : "成员"), null);
-    const dept = choose((opts.departments || []).map((x) => [x.id, x.name]), p.deptId); const role = el("input", { maxlength: 60, value: p.Role || "" });
+    const entity = choose(ch.entity, p.Entity); const type = choose(ch.personType, p.PersonType);
+    const role = roleSelect(opts, p.deptId, p.RoleId || p.Role);
+    const dept = choose((opts.departments || []).map((x) => [x.id, x.name]), p.deptId); dept.addEventListener("change", () => role.refill(dept.value));
     const start = el("input", { type: "date", value: day(p.StartDate) || today() }); const prob = choose(ch.probation, p.ProbationTerm, "不设考核期");
     const term = el("input", { type: "date", value: day(p.TermEnd) }); const note = el("input", { maxlength: 500, placeholder: "不予确认时写明原因" });
     const m = el("p", { class: "msg", role: "status" });
     const ok = el("button", { class: "btn primary", type: "button" }, "确认档案");
-    ok.addEventListener("click", postThen(ok, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "confirm", entity: entity.value, personType: type.value, roleType: rtype.value,
-      deptId: dept.value, role: role.value, startDate: start.value, probation: prob.value, termEnd: term.value }), "已确认。账号会在几分钟内加进部门 Team。"));
+    ok.addEventListener("click", postThen(ok, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "confirm", entity: entity.value, personType: type.value,
+      deptId: dept.value, roleId: role.value, startDate: start.value, probation: prob.value, termEnd: term.value }), "已确认。账号会在几分钟内加进部门 Team。"));
     const no = el("button", { class: "btn danger", type: "button" }, "不予确认");
     no.addEventListener("click", (e) => { if (!note.value.trim()) { m.textContent = "不予确认要写明原因。"; m.className = "msg bad"; return; } if (confirm("不予确认后，本人会看到「没有通过确认」，不能再自己建档。继续？")) postThen(no, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "reject", note: note.value }), "已标记为不予确认。")(e); });
     return el("section", { class: "card accent" }, el("h2", {}, "本人建档，待确认"),
       el("p", { class: "muted small" }, `${p.name} 用 ${p.WorkAccount || "工作账号"} 在工作台自己建了档案。部门和岗位是本人填的，请核对；签约实体、人员类型和任期由人力填写。确认后进入名册，加入部门 Team，可以开证明。`),
-      el("div", { class: "form" }, el("label", {}, "签约实体", entity), el("label", {}, "人员类型", type), el("label", {}, "部门", dept), el("label", {}, "岗位", role),
-        el("label", {}, "岗位类型", rtype), el("label", {}, "开始日期", start), el("label", {}, "考核期", prob), el("label", {}, "任期结束（可不填）", term),
+      el("div", { class: "form" }, el("label", {}, "签约实体", entity), el("label", {}, "人员类型", type), el("label", {}, "部门", dept),
+        el("label", {}, "岗位", role, el("small", {}, "从部门的岗位清单里选，岗位类型跟着岗位。没有合适的，", el("a", { href: "#/roles" }, "先去岗位清单添加"), "。")), el("label", {}, "开始日期", start), el("label", {}, "考核期", prob), el("label", {}, "任期结束（可不填）", term),
         el("label", { class: "wide" }, "不予确认的原因", note)),
       el("div", { class: "actions" }, ok, no, m));
   }
@@ -1296,7 +1332,7 @@
       const eff = el("input", { type: "date", value: t0() });
       const deptOpt = (list) => [el("option", { value: "" }, "请选择"), ...list.map((x) => el("option", { value: x.id }, x.name))];
       const dept = el("select", {}, deptOpt(opts.departments || []));
-      const role = el("input", { maxlength: 120 });
+      const role = roleSelect(opts, "", "");
       const term = el("input", { type: "date", min: t0() });
       const reason = el("textarea", { rows: 3, maxlength: 2000 });
       const fDept = el("label", {}, "新部门", dept); const fRole = el("label", {}, "新岗位", role); const fTerm = el("label", {}, "新任期结束日期", term);
@@ -1306,13 +1342,16 @@
         const keep = dept.value; dept.replaceChildren(...deptOpt(list)); dept.value = list.some((x) => x.id === keep) ? keep : "";
         fDept.firstChild.textContent = v === "结束兼任" ? "结束哪个部门的兼任" : "新部门";
         fDept.hidden = !["调岗", "兼任", "结束兼任"].includes(v); fRole.hidden = !["调岗", "兼任", "新任负责人"].includes(v); fTerm.hidden = v !== "续约";
-        fRole.firstChild.textContent = v === "新任负责人" ? "负责人岗位名称（可不填）" : "新岗位";
+        fRole.firstChild.textContent = v === "新任负责人" ? "改成哪个岗位（可不改）" : "新岗位";
+        // 调岗 / 兼任: a role of the new unit. 新任负责人: optionally a role of the person's own unit.
+        if (v === "新任负责人") role.refill(p.deptId, "", "不改岗位"); else role.refill(v === "调岗" || v === "兼任" ? dept.value : "", "");
       };
       type.addEventListener("change", sync); sync();
+      dept.addEventListener("change", () => { if (type.value === "调岗" || type.value === "兼任") role.refill(dept.value, ""); });
       const b = el("button", { class: "btn primary", onclick: async () => {
         b.disabled = true;
         try {
-          const r = await api(`/v1/people/${p.id}/changes`, { method: "POST", body: { type: type.value, effectiveDate: eff.value, toDeptId: dept.value, toRole: role.value, newTermEnd: term.value, reason: reason.value } });
+          const r = await api(`/v1/people/${p.id}/changes`, { method: "POST", body: { type: type.value, effectiveDate: eff.value, toDeptId: dept.value, toRoleId: role.value, newTermEnd: term.value, reason: reason.value } });
           m.textContent = `已发起，进度：${r.progress}`; m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900);
         } catch (e) { m.textContent = e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""); m.className = "msg bad"; b.disabled = false; }
       } }, "发起");
@@ -1376,16 +1415,73 @@
     return box;
   }
 
+  // ------------------------------------------------------------ 岗位清单 (12-18)
+  // Every unit's roles. HR changes them here (organisation admins in the workbench's 组织架构); a unit's head proposes.
+  let ROLES_SEL = null; let ROLES_Q = ""; let ROLES_EMPTY = false;
+  async function rolesPage() {
+    const data = await api("/v1/roles");
+    const h = { el, api, refresh: () => route({ quiet: true }), me: ME.email };
+    const byId = new Map(data.units.map((u) => [u.id, u]));
+    const kids = new Map();
+    for (const u of data.units.filter((x) => x.active)) { const k = byId.has(u.parentId) ? u.parentId : ""; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(u); }
+    const order = [];
+    const walk = (u, d) => { order.push([u, d]); (kids.get(u.id) || []).forEach((k) => walk(k, d + 1)); };
+    (kids.get("") || []).forEach((u) => walk(u, 0));
+    const inUse = (id) => data.roles.filter((r) => r.deptId === id && r.status === "启用").length;
+    const asks = AWDPIRoles.waiting(data);
+    const waitingIn = new Set(asks.map((x) => x.role.deptId));
+    if (!byId.has(ROLES_SEL)) ROLES_SEL = asks[0]?.role.deptId || order[0]?.[0].id || null;
+
+    const listBox = el("div", { class: "unit-list", role: "list" });
+    const panel = el("div", { class: "stack" });
+    const search = el("input", { type: "search", placeholder: "找单位", value: ROLES_Q, "aria-label": "找单位" });
+    const emptyOnly = el("input", { type: "checkbox", checked: ROLES_EMPTY });
+    const pick = (id) => {
+      ROLES_SEL = id; drawList(); drawPanel();
+      const top = panel.getBoundingClientRect().top;
+      if (top < 0 || top > innerHeight * 0.6) panel.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    };
+    const drawList = () => {
+      const q = ROLES_Q.toLowerCase();
+      const rows = order.filter(([u]) => (!q || u.label.toLowerCase().includes(q)) && (!ROLES_EMPTY || !inUse(u.id)));
+      listBox.replaceChildren(...(rows.length ? rows.map(([u, d]) => el("button", {
+        type: "button", role: "listitem", class: `unit d${q ? 0 : Math.min(d, 3)}${u.id === ROLES_SEL ? " on" : ""}`, "aria-current": u.id === ROLES_SEL ? "true" : null, onclick: () => pick(u.id),
+      }, el("span", { class: "nm" }, q ? u.label : u.name), waitingIn.has(u.id) ? el("span", { class: "tag t-warn" }, "待确认") : null,
+      el("span", { class: inUse(u.id) ? "n" : "n none" }, inUse(u.id) ? `${inUse(u.id)} 个岗位` : "无岗位"))) : [el("p", { class: "muted small" }, "没有找到。")]));
+    };
+    const drawPanel = () => {
+      const u = byId.get(ROLES_SEL);
+      if (!u) { panel.replaceChildren(card(null, empty("选一个单位。"))); return; }
+      panel.replaceChildren(el("section", { class: "card" }, el("h2", {}, u.label, el("span", { class: "tag t-stop" }, u.kind)), AWDPIRoles.block(h, data, u.id)));
+    };
+    search.addEventListener("input", () => { ROLES_Q = search.value.trim(); drawList(); });
+    emptyOnly.addEventListener("change", () => { ROLES_EMPTY = emptyOnly.checked; drawList(); });
+    drawList(); drawPanel();
+    const total = data.roles.filter((r) => r.status === "启用").length;
+    const noRoles = order.filter(([u]) => !inUse(u.id)).length;
+    show(
+      head("岗位清单", el("span", { class: "count" }, String(total))),
+      el("p", { class: "sub" }, `每个单位有哪些岗位。本人建档、确认档案、人员变动和发布招聘岗位时，岗位都只能从这里选。${noRoles ? `还有 ${noRoles} 个单位没有岗位。` : ""}`),
+      asks.length ? el("section", { class: "card accent" }, el("h2", {}, data.can.edit ? "等你确认的提议" : "你的提议", el("span", { class: "count" }, String(asks.length))),
+        el("ul", { class: "rows" }, asks.map((x) => el("li", {}, el("div", { class: "l1" }, el("span", {}, x.what), el("button", { class: "btn small", type: "button", onclick: () => pick(x.role.deptId) }, "查看")),
+          el("div", { class: "l2" }, x.unit?.label || ""))))) : null,
+      el("div", { class: "roles-page" },
+        el("section", { class: "card unit-card", "aria-label": "单位" }, el("div", { class: "unit-tools" }, search, el("label", { class: "check" }, emptyOnly, el("span", {}, "只看还没有岗位的单位"))), listBox),
+        panel));
+  }
+
   // ------------------------------------------------------------ sidebar and phone menu
   // key, link, label, icon, who sees it
   const NAV = [
     ["home", "#/", "首页", "home", () => ME.isHR || ME.isAssessor],
-    ["jobs", "#/jobs", "岗位", "jobs", () => ME.isHR || ME.isAssessor],
+    ["jobs", "#/jobs", "招聘", "jobs", () => ME.isHR || ME.isAssessor],
     ["apps", "#/apps", "申请", "apps", () => ME.isHR || ME.isAssessor],
     ["people", "#/people", "人员", "people", () => ME.isHR || ME.isHead],
+    ["roles", "#/roles", "岗位清单", "roles", () => ME.isHR || ME.isHead],
   ];
   const PAGE_DATA = {
     home: ["/v1/jobs", "/v1/applications"], jobs: ["/v1/jobs"], apps: ["/v1/jobs", "/v1/applications", "/v1/options"], people: ["/v1/people", "/v1/changes"],
+    roles: ["/v1/roles"],
   };
   const navEl = document.getElementById("nav");
   const COUNTS = {};
@@ -1451,6 +1547,7 @@
       else if (parts[0] === "jobs") await jobs();
       else if (parts[0] === "apps" && parts[1]) await appDetail(parts[1]);
       else if (parts[0] === "apps") await apps(params);
+      else if (parts[0] === "roles") await rolesPage();
       else await home();
       // After the first page, the pages most people open next are read one at a time in the background.
       if (!WARMED) {

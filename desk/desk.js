@@ -276,7 +276,7 @@
     ["home", "#/", "首页", "home", 0, () => true],
     ["me", "#/me", "我的", "me", 0, (h) => h.roles.open],
     ["people", "#/people", "找人", "people", 0, (h) => h.roles.open],
-    ["org", "#/org", "组织架构", "org", 0, () => true, ["org"]],
+    ["org", "#/org", "组织架构", "org", 0, () => true, ["org", "roles"]],
     ["it", "#/it", "找 IT", "it", 0, (h) => h.roles.open, ["tickets", "my_tickets"]],
     ["requests", "#/requests", "申请审批", "requests", 0, (h) => h.roles.open, ["requests", "it_requests"]],
     ["reviews", "#/reviews", "成员复查", "reviews", 1, (h) => h.roles.open && (h.roles.head || h.roles.it), ["reviews"]],
@@ -549,19 +549,19 @@
       wide("中文法定姓名", el("input", { name: "legalNameZh", maxlength: 40 }), "和身份证件一致。没有中文名可以不填。"),
       field("英文名（Given name）", el("input", { name: "givenNameEn", maxlength: 60, value: s.given || "", autocomplete: "given-name" }), "和护照一致，例如 Zihan"),
       field("英文姓（Family name）", el("input", { name: "familyNameEn", maxlength: 60, value: s.family || "", autocomplete: "family-name" }), "例如 Liang"));
-    // The role comes from the unit's role list (岗位清单 in 部门表); units without one are not offered.
+    // The role comes from the unit's roles in 岗位清单 (sent by id); units without any are not offered.
     const roleSel = sel("role", [["", "先选部门"]]); roleSel.disabled = true;
     const deptSel = sel("deptId", [["", "请选择"], ...r.units.map((u) => [u.id, u.label])]);
     deptSel.addEventListener("change", () => {
       const u = r.units.find((y) => y.id === deptSel.value); const roles = u?.roles || [];
-      roleSel.replaceChildren(...(roles.length === 1 ? [] : [el("option", { value: "" }, roles.length ? "请选择" : "先选部门")]), ...roles.map((x) => el("option", { value: x }, x)));
+      roleSel.replaceChildren(...(roles.length === 1 ? [] : [el("option", { value: "" }, roles.length ? "请选择" : "先选部门")]), ...roles.map((x) => el("option", { value: x.id }, x.name)));
       roleSel.disabled = !roles.length;
     });
     const fb = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
       field("部门", deptSel),
       field("岗位", roleSel, "岗位从部门的岗位清单里选"),
       field("开始日期", el("input", { name: "startDate", type: "date", max: today() }), "记不清可以不填，人力资源部会补"),
-      el("p", { class: "muted small wide" }, "列表里只有已经设好岗位清单的单位。找不到你的单位或岗位，请联系人力资源部，由他们为你建档。"));
+      el("p", { class: "muted small wide" }, "列表里只有已经有岗位的单位。找不到你的单位或岗位，请联系人力资源部添加岗位，或由他们为你建档。"));
     const fc = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
       field("常用名", el("input", { name: "preferredName", maxlength: 60 }), "首页和邮件里称呼你的名字，可留空"),
       field("微信", el("input", { name: "wechat", maxlength: 60 })),
@@ -590,7 +590,7 @@
       m.say("");
       show(head("核对法定姓名"), el("p", { class: "sub" }, "最后一步。"), card(h2("你的法定姓名"),
         nameCheck({ zh: d.legalNameZh, given: d.givenNameEn, family: d.familyNameEn },
-          () => api("/v1/desk/me/profile", { method: "POST", body: { ...d, confirmed: true } }).catch((e) => { markForms(forms, e.fields); throw e; }),
+          () => api("/v1/desk/me/profile", { method: "POST", body: { ...d, roleId: d.role, role: undefined, confirmed: true } }).catch((e) => { markForms(forms, e.fields); throw e; }),
           back, (x) => `档案已建立，你的 NetID 是 ${x.netId}。人力资源部确认后生效。`)));
     } }, "下一步：核对姓名");
     back();
@@ -761,7 +761,8 @@
   // ------------------------------------------------------------ 组织架构
   let ORG_SEL = null; let ORG_Q = ""; let ORG_OFF = false; const ORG_OPEN = new Set();
   async function pageOrg() {
-    const org = await api("/v1/org");
+    const [org, roleData] = await Promise.all([api("/v1/org"), api("/v1/roles").catch((e) => { if (e === STALE) throw e; return null; })]);
+    const roleHelpers = { el, api, refresh: () => route({ quiet: true }), me: HOME?.email || "" };
     const byId = new Map(org.units.map((u) => [u.id, u]));
     const kids = new Map();
     for (const u of org.units) { const k = byId.has(u.parentId) ? u.parentId : ""; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(u); }
@@ -817,11 +818,14 @@
       const chg = el("div");
       const acts = u.canPropose.length ? el("div", { class: "actions" }, u.canPropose.map((k) => el("button", { class: `btn small${k === "停用" || k === "合并" ? " danger" : ""}`, type: "button", onclick: () => changeForm(k, u, chg) }, k)))
         : el("p", { class: "muted small" }, "你不能调整这个单位。部门负责人可以在自己部门下增减、改名处；其他调整由组织架构管理员做。");
+      const nRoles = roleData ? roleData.roles.filter((r) => r.deptId === u.id && r.status === "启用").length : 0;
+      const rolesCard = roleData ? card(h2("岗位", nRoles, HOME?.roles?.hr ? el("a", { href: "/hr/#/roles" }, "在人事工作台打开") : null),
+        AWDPIRoles.block(roleHelpers, roleData, u.id)) : null;
       panel.replaceChildren(card(h2(u.name, null, tag(u.kind)),
         kv([["全称", u.label], ["英文名", u.nameEn], ["层级", u.level], ["上级", parent?.label], ["负责人", u.head ? `${u.head.name || ""} ${u.head.email || ""}`.trim() : "（未设）"],
           ["Teams", teamLine], ["Team 所在租户", u.kind !== "治理机构" ? u.tenant : ""], ["岗位编号前缀", u.prefix], ["在任人数", `${u.people}（另有兼任 ${u.concurrent}）`],
           ["招募中岗位", String(u.openJobs)], ["状态", u.active ? "启用" : "停用"]]),
-        u.syncError ? el("p", { class: "note bad" }, `Teams 同步出错：${u.syncError}`) : null, acts, chg));
+        u.syncError ? el("p", { class: "note bad" }, `Teams 同步出错：${u.syncError}`) : null, acts, chg), ...(rolesCard ? [rolesCard] : []));
     };
     // Form for one kind of change.
     const changeForm = (kind, u, box) => {

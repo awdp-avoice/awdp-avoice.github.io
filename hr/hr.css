@@ -369,3 +369,39 @@ main:not(.sheet) { margin: 0 auto; padding: 28px; }
 .wk-c.busy { background: #e6e1da; border-color: #e6e1da; cursor: not-allowed; }
 .wk-c.cand { border: 2px solid #14554f; }
 .wk-c.on { background: var(--ink); border-color: var(--ink); }
+
+/* ------------------------------------------------------------------ 岗位清单 (12-18): /hr/#/roles and the workbench's 组织架构 */
+.roles { display: flex; flex-direction: column; gap: 12px; }
+.roles > .actions { margin-top: 0; }
+.roles > p { margin: 0; }
+.role-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.role { background: var(--sheet); border-radius: var(--r-ctl); padding: 12px 14px; }
+.role-head { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+.role-head b { font-size: 15px; }
+.role-head .en, .role-head .kind { color: var(--muted); }
+.role-head .kind::before { content: "· "; }
+.role-head .tag { align-self: center; }
+.role-head .ppl { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.role.off b { color: var(--muted); }
+.role .actions { margin-top: 10px; }
+.role .prop { margin: 8px 0 0; font-size: 13px; }
+.role-form { margin-top: 12px; padding-top: 12px; box-shadow: 0 -1px 0 var(--rule); }   /* separates the form from the row */  /* taste-skill-ignore */
+.role-form .actions { margin-top: 12px; }
+.roles-page { display: grid; grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.unit-card { position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; padding: 16px 8px 8px; }
+.unit-tools { display: flex; flex-direction: column; gap: 10px; padding: 0 8px 10px; }
+.unit-tools input[type="search"] { height: 36px; }
+.unit-list { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
+.unit { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.unit:hover { background: var(--hover); }
+.unit.on { background: var(--active); font-weight: 700; }
+.unit.d1 { padding-left: 26px; } .unit.d2 { padding-left: 42px; } .unit.d3 { padding-left: 58px; }
+.unit .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.unit .n { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.unit .n.none { color: var(--faint); }
+@media (max-width: 900px) {
+  .roles-page { grid-template-columns: minmax(0, 1fr); }
+  .unit-card { position: static; max-height: 46vh; }
+}
+.role-log > summary { margin-top: 8px; font-weight: 400; color: var(--muted); }
+.role-log > .log { margin-top: 8px; }
