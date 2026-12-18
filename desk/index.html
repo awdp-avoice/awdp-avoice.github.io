@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://login.microsoftonline.com https://*.execute-api.eu-north-1.amazonaws.com; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>工作台 | AWDPI</title>
+<link rel="icon" href="/img/awdpi-favicon.png">
+<link rel="stylesheet" href="/hr/hr.css?v=20">
+<link rel="stylesheet" href="/desk/desk.css?v=2">
+</head>
+<body class="app">
+<!--
+  AWDPI 工作台。只有界面，没有数据：用英国租户的微软账号登录后（成员或访客），才从后端 tools/hr-desk（AWS 斯德哥尔摩）读取。
+  见 方案设计/AWDPI_工作台实施方案.md 和 tools/hr-desk/README.md。
+-->
+<div id="app"
+  data-tenant="419a2a24-c7f6-4d9e-9a6d-0b071d358442"
+  data-client="332de00f-6b86-4be5-96ac-d76ae2cbeff4"
+  data-api-client="9cb89517-6b44-4217-b18c-c228515c8256"
+  data-api="https://hmi4xgj724.execute-api.eu-north-1.amazonaws.com">
+  <aside class="side" id="side" aria-label="导航">
+    <a class="brand" href="#/"><img src="/img/awdpi-mark.png" alt="" width="26" height="26"><span>工作台<small>AWDPI</small></span></a>
+    <button class="icon-btn side-close" id="menuClose" type="button" aria-label="关闭菜单"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <nav class="nav" id="nav" hidden></nav>
+    <div class="who" id="who"></div>
+  </aside>
+  <header class="topbar">
+    <button class="icon-btn" id="menuBtn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="side"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <span class="title" id="topTitle">工作台</span>
+    <img src="/img/awdpi-mark.png" alt="" width="24" height="24">
+  </header>
+  <main class="sheet"><div class="page" id="view"><p class="muted">正在登录……</p></div></main>
+</div>
+<noscript><p class="wrap">工作台需要开启 JavaScript。</p></noscript>
+<script src="/desk/desk.js?v=2" defer></script>
+</body>
+</html>

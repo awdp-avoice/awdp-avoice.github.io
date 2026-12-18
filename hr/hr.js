@@ -29,17 +29,55 @@
     for (const c of kids.flat(Infinity)) if (c != null && c !== false) n.append(c instanceof Node ? c : String(c));
     return n;
   }
-  const show = (...nodes) => { view.replaceChildren(...nodes.flat().filter((n) => n != null && n !== false)); window.scrollTo(0, 0); };
+  // 16px outline icons for the sidebar.
+  const ICONS = {
+    home: ["M3 10.5 12 3l9 7.5", "M5.5 9v11.5h13V9", "M10 20.5v-6h4v6"],
+    jobs: ["M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z", "M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7", "M3 12.5h18"],
+    apps: ["M6.5 3h7.5l4.5 4.5V20a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z", "M14 3v4.5h4.5", "M9 12.5h6M9 16.5h6"],
+    people: ["M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z", "M2.5 20c.9-3.3 3.3-5 6.5-5s5.6 1.7 6.5 5", "M15.5 4.3a3.5 3.5 0 0 1 0 6.4", "M18 14.6c1.7.8 2.8 2.6 3.3 5.4"],
+    desk: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
+    out: ["M7 17 17 7", "M8.5 7H17v8.5"],
+  };
+  function icon(name) {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("class", "i"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+    for (const d of ICONS[name] || []) { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); s.append(p); }
+    return s;
+  }
+  // A redraw that only refreshes data already on screen (after saving, or new data behind a cached page) keeps the
+  // scroll position (QUIET). Once someone has typed or clicked on a page, a background refresh no longer redraws it.
+  let QUIET = false; let DIRTY = false;
+  const show = (...nodes) => {
+    view.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false));
+    view.removeAttribute("aria-busy");
+    DIRTY = false;
+    if (!QUIET) window.scrollTo(0, 0);
+  };
+  for (const t of ["input", "pointerdown", "keydown"]) view.addEventListener(t, () => { DIRTY = true; }, true);
+  const head = (title, ...right) => el("div", { class: "head" }, el("h1", {}, title), ...right);
+  const h2c = (text, n, tools) => el("h2", {}, text, n != null ? el("span", { class: "count" }, String(n)) : null, tools ? el("span", { class: "tools" }, tools) : null);
+  const card = (title, ...kids) => el("section", { class: "card" }, typeof title === "string" ? el("h2", {}, title) : title, ...kids);
+  const stack = (...kids) => el("div", { class: "stack" }, ...kids);
+  const empty = (...t) => el("p", { class: "empty" }, ...t);
+  // A table that becomes a list of two-line rows on a phone. cols: [header, kind ("id", "st", "date", "act"), label it on a phone]
+  function tbl(cols, rows, cls) {
+    return el("div", { class: "tbl-wrap" }, el("table", { class: cls ? `tbl ${cls}` : "tbl" },
+      el("thead", {}, el("tr", {}, cols.map(([h, k]) => el("th", { class: k || null }, h)))),
+      el("tbody", {}, rows.map((r) => el("tr", {
+        class: r.href ? "link" : null,
+        onclick: r.href ? (e) => { if (!e.target.closest("a,button,input,select,textarea,label")) location.hash = r.href; } : null,
+      }, r.cells.map((v, i) => el("td", { class: cols[i][1] || null, "data-label": cols[i][2] ? cols[i][0] : null }, v)))))));
+  }
   const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/London" });
   const day = (v) => (v ? String(v).slice(0, 10) : "");
   const fmtTime = (v) => (v ? new Date(v).toLocaleString("zh-CN", { timeZone: "Europe/London", dateStyle: "short", timeStyle: "short" }) : "");
   const who = (p) => (p ? p.name || p.email : "—");
   // Interview times in the reader's own time zone, with the zone shown.
+  const offset = (d) => { const m = -d.getTimezoneOffset(); const a = Math.abs(m); return `GMT${m >= 0 ? "+" : "−"}${Math.floor(a / 60)}${a % 60 ? ":" + String(a % 60).padStart(2, "0") : ""}`; };
   const fmtLocal = (v) => {
     if (!v) return "";
     const d = new Date(v);
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    return `${d.toLocaleDateString("zh-CN")} ${d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })}${zone ? `（${zone}）` : ""}`;
+    return `${d.toLocaleDateString("zh-CN")} ${d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false })}（${offset(d)}）`;
   };
   const toLocalInput = (v) => { if (!v) return ""; const d = new Date(v); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
   const fileToB64 = (file) => new Promise((ok, no) => {
@@ -53,10 +91,10 @@
     else { const l = el("a", { href: url, download: r.name }); document.body.append(l); l.click(); l.remove(); }
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
-  function fileButton(label, path) {
-    const b = el("button", { class: "btn", onclick: async () => {
+  function fileButton(label, path, cls) {
+    const b = el("button", { class: `btn${cls ? " " + cls : ""}`, type: "button", onclick: async () => {
       b.disabled = true; const old = b.textContent; b.textContent = "正在打开……";
-      try { openFile(await api(path)); } catch (e) { alert(e.message); } finally { b.disabled = false; b.textContent = old; }
+      try { openFile(await api(path, { nocache: true })); } catch (e) { alert(e.message); } finally { b.disabled = false; b.textContent = old; }
     } }, label);
     return b;
   }
@@ -147,10 +185,11 @@
     calendar_unavailable: "日历暂时连不上，请稍后再试。", booking_off: "这个岗位还没开放勾时间。", too_few: "勾的时间不够：至少 3 个（群面第二位至少 1 个）。",
     slot_range: "只能勾 24 小时以后、4 周以内的时间。", slot_overlap: "勾的时间有重叠。", already_booked: "申请人已经选好时间了，要改请先点「取消会议并重新勾时间」。",
     round_done: "这一轮已经有结果了。", no_scheduler: "这一轮还没有约面试的人。",
+    certificate_unavailable: "证明服务暂时连不上，请稍后再试。", certificate_void: "这份证明已作废。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
 
-  async function api(path, { method = "GET", body } = {}) {
+  async function call(path, { method = "GET", body } = {}) {
     const t = await accessToken();
     const r = await fetch(CFG.api + path, {
       method, headers: { Authorization: `Bearer ${t}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
@@ -161,9 +200,47 @@
     return j;
   }
 
+  // Memory cache of what the pages read, so going back to a page is instant. It lives only in this tab's memory:
+  // nothing goes to sessionStorage or localStorage, and it is gone when the tab closes. A read from the last 15 seconds
+  // is used as it is; one from the last 5 minutes is shown at once and read again behind it (the page redraws if it
+  // changed and nobody has touched the page yet). Any change (POST, PATCH) empties it. Files are never kept.
+  const CACHE = new Map(); const INFLIGHT = new Map();
+  const FRESH = 15000; const KEEP = 300000;
+  const STALE = new Error("stale");   // thrown into a page that was left before its data came back
+  let GEN = 0; let SEQ = 0; let USED = new Set();
+  function load(path) {
+    if (INFLIGHT.has(path)) return INFLIGHT.get(path);
+    const gen = GEN;
+    const p = call(path).then((j) => { const s = JSON.stringify(j); if (gen === GEN) CACHE.set(path, { at: Date.now(), s }); return s; })
+      .finally(() => { if (INFLIGHT.get(path) === p) INFLIGHT.delete(path); });
+    INFLIGHT.set(path, p);
+    return p;
+  }
+  const forget = () => { GEN++; CACHE.clear(); INFLIGHT.clear(); OPTIONS = null; };
+  async function api(path, { method = "GET", body, nocache } = {}) {
+    if (method !== "GET" || nocache) {
+      if (method !== "GET") forget();
+      try { return await call(path, { method, body }); } finally { if (method !== "GET") forget(); }
+    }
+    const seq = SEQ; USED.add(path);
+    const hit = CACHE.get(path); const age = hit ? Date.now() - hit.at : Infinity;
+    let s;
+    if (age < KEEP) { s = hit.s; if (age > FRESH) revalidate(path, s); }
+    else { try { s = await load(path); } catch (e) { if (seq !== SEQ) throw STALE; throw e; } }
+    if (seq !== SEQ) throw STALE;
+    return JSON.parse(s);
+  }
+  function revalidate(path, old) {
+    const seq = SEQ;
+    load(path).then((s) => { if (s !== old && seq === SEQ && !DIRTY && USED.has(path)) route({ quiet: true }); }).catch(() => {});
+  }
+  const prefetch = (paths) => paths.forEach((p) => { const h = CACHE.get(p); if (!(h && Date.now() - h.at < FRESH)) load(p).catch(() => {}); });
+  async function warm(paths) { for (const p of paths) { if (CACHE.has(p) || INFLIGHT.has(p)) continue; await load(p).catch(() => {}); } }
+
   // ------------------------------------------------------------ shared state
   let ME = null; let OPTIONS = null;
   const getOptions = async () => (OPTIONS ??= await api("/v1/options"));
+  let TITLE = "人事工作台";
 
   const STATUS_TONE = {
     等待筛选: "new", 简历已过初筛: "go", 调剂中: "wait", 安排笔试中: "go", 已提交笔试: "go", 笔试超期: "warn", 未过笔试: "stop", 安排面试中: "go",
@@ -180,15 +257,22 @@
     return "";
   }
   const dueCell = (d) => {
-    if (!d) return el("span", { class: "muted" }, "—");
+    if (!d) return null;
     const t = today();
     return el("span", { class: d < t ? "due over" : d === t ? "due today" : "due" }, d < t ? `${d} 已超期` : d === t ? `${d} 今天` : d);
   };
 
   function fail(e) {
-    show(el("div", { class: "card error" }, el("h2", {}, "出错了"), el("p", {}, e.message || String(e)), el("p", {}, el("a", { href: "#/" }, "回到首页"))));
+    show(head(TITLE), el("section", { class: "card error" }, el("h2", {}, "这一页没有读出来"), el("p", {}, e.message || String(e)),
+      el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: () => { forget(); route(); } }, "重试"), el("a", { class: "btn", href: "#/" }, "回首页"))));
   }
-  const loading = (t = "正在读取……") => show(el("p", { class: "muted" }, t));
+  // Pages no longer blank themselves while reading: the router shows the layout in grey after 150 ms if the data is not back.
+  const loading = () => {};
+  function skeleton() {
+    const rows = Array.from({ length: 6 }, () => el("div", {}, el("span", { class: "sk" }), el("span", { class: "sk" }), el("span", { class: "sk" }), el("span", { class: "sk" })));
+    view.replaceChildren(head(TITLE), el("p", { class: "sub" }, el("span", { class: "sk sk-sub" })), el("section", { class: "card sk-rows" }, rows));
+    view.setAttribute("aria-busy", "true");
+  }
 
   // ------------------------------------------------------------ home
   async function home() {
@@ -206,46 +290,49 @@
     const toMark = open.filter((a) => a.RecruitStatus === "已提交笔试");
     const toInterview = open.filter((a) => a.RecruitStatus === "安排面试中");
 
+    setCount("apps", overdue.length + dueToday.length);
+
     const stat = (n, label, href, tone) => el("a", { class: `stat ${tone || ""}`, href }, el("b", {}, String(n)), el("span", {}, label));
-    const block = (title, list, empty) => el("section", { class: "card" }, el("h2", {}, title, el("span", { class: "count" }, String(list.length))),
-      list.length ? appTable(list.slice(0, 12)) : el("p", { class: "muted" }, empty),
-      list.length > 12 ? el("p", {}, el("a", { href: "#/apps" }, `还有 ${list.length - 12} 条，去申请列表看`)) : null);
+    const block = (title, list, href, note) => el("section", { class: "card" }, h2c(title, list.length),
+      note ? el("p", { class: "muted small" }, note) : null, appTable(list.slice(0, 8)),
+      list.length > 8 ? el("p", { class: "more" }, el("a", { href }, `还有 ${list.length - 8} 条，看全部 →`)) : null);
+    const blocks = [
+      overdue.length ? block("已超期", overdue, "#/apps?due=over", "截止日期已过，申请人在等回复。") : null,
+      dueToday.length ? block("今天到期", dueToday, "#/apps?due=today") : null,
+      toMark.length ? block("待阅卷", toMark, `#/apps?status=${encodeURIComponent("已提交笔试")}`) : null,
+      toInterview.length ? block("面试安排中", toInterview, `#/apps?status=${encodeURIComponent("安排面试中")}`) : null,
+      confirm.length ? block("待确认录用", confirm, "#/apps?due=confirm", "人力和部门都确认后，才能发录用通知。") : null,
+      ready.length ? block("两边都已确认，可以发录用通知", ready, "#/apps") : null,
+    ].filter(Boolean);
+    const date = new Date().toLocaleDateString("zh-CN", { timeZone: "Europe/London", month: "long", day: "numeric", weekday: "short" });
 
     show(
-      el("div", { class: "head" }, el("h1", {}, ME.isHR ? "今天要处理的" : "我负责的岗位"),
-        ME.isHR ? el("a", { class: "btn primary", href: "#/jobs/new" }, "发布岗位") : null),
+      head(ME.isHR ? "今天要处理的" : "我负责的岗位", ME.isHR ? el("a", { class: "btn primary", href: "#/jobs/new" }, "发布岗位") : null),
+      el("p", { class: "sub" }, `${date} · ${ME.name || ""}${ME.isHR ? " · 人力资源部" : ""}`),
       el("div", { class: "stats" },
         stat(overdue.length, "已超期", "#/apps?due=over", overdue.length ? "bad" : ""),
         stat(dueToday.length, "今天到期", "#/apps?due=today", dueToday.length ? "warn" : ""),
-        stat(fresh.length, "等待筛选", "#/apps?status=等待筛选"),
+        stat(fresh.length, "等待筛选", `#/apps?status=${encodeURIComponent("等待筛选")}`),
         stat(confirm.length, "待确认录用", "#/apps?due=confirm"),
         stat(live.length, "招募中的岗位", "#/jobs")),
-      needMaterials.length ? el("section", { class: "card accent" }, el("h2", {}, "待上传笔试题", el("span", { class: "count" }, String(needMaterials.length))),
+      needMaterials.length ? el("section", { class: "card accent" }, h2c("待上传笔试题", needMaterials.length),
         el("p", { class: "muted small" }, "题目和参考答案传齐之前，进入笔试的申请人收不到题目。"),
         el("ul", { class: "plain" }, needMaterials.map((j) => el("li", {}, el("a", { href: `#/jobs/${encodeURIComponent(j.code)}` }, `${j.code} ${j.name}`))))) : null,
-      toMark.length ? block("待阅卷", toMark, "") : null,
-      toInterview.length ? block("面试安排中", toInterview, "") : null,
-      block("已超期", overdue, "没有超期的申请。"),
-      block("今天到期", dueToday, "今天没有到期的。"),
-      block("待确认录用", confirm, "没有等待确认的。"),
-      ready.length ? block("两边都已确认，等待生成合同", ready, "") : null,
-      !ME.isHR && !jobs.length ? el("p", { class: "card muted" }, "目前没有你负责的岗位。人力资源部在岗位里把你设为「部门笔试/面试负责人」后，这里就会出现。") : null,
+      blocks.length ? blocks : card("都处理完了", empty(!ME.isHR && !jobs.length
+        ? "目前没有你负责的岗位。人力资源部在岗位里把你设为「部门笔试/面试负责人」后，这里就会出现。"
+        : "没有超期、今天到期、待阅卷、待面试或待确认录用的申请。新的申请在「申请」里。")),
     );
   }
 
   // ------------------------------------------------------------ application table
   function appTable(list) {
-    return el("div", { class: "table-wrap" }, el("table", {},
-      el("thead", {}, el("tr", {}, ["申请编号", "姓名", "当前岗位", "状态", "截止", "提交时间", "录用确认"].map((h) => el("th", {}, h)))),
-      el("tbody", {}, list.map((a) => el("tr", { class: "link", onclick: () => { location.hash = `#/apps/${a.id}`; } },
-        el("td", { class: "mono" }, a.Title || ""),
-        el("td", {}, el("a", { href: `#/apps/${a.id}` }, a.ApplicantName || "（未填姓名）")),
-        el("td", {}, a.CurrentRole || "", a.CurrentChoice && a.CurrentChoice !== "第一志愿" ? el("small", { class: "muted" }, ` ${a.CurrentChoice}`) : null),
-        el("td", {}, tag(a.RecruitStatus)),
-        el("td", {}, dueCell(dueOf(a))),
-        el("td", { class: "muted" }, fmtTime(a.SubmittedAt)),
-        el("td", {}, a.HRConfirmed ? el("span", { class: "tick" }, "人力✓") : null, a.DeptConfirmed ? el("span", { class: "tick" }, "部门✓") : null),
-      )))));
+    return tbl([["申请人", "id"], ["当前岗位"], ["状态", "st"], ["截止", null, true], ["提交时间", null, true], ["录用确认"]], list.map((a) => ({
+      href: `#/apps/${a.id}`,
+      cells: [[el("a", { href: `#/apps/${a.id}` }, a.ApplicantName || "（未填姓名）"), el("span", { class: "sub2 num" }, a.Title || "")],
+        [a.CurrentRole || "—", a.CurrentChoice && a.CurrentChoice !== "第一志愿" ? el("span", { class: "sub2" }, a.CurrentChoice) : null],
+        tag(a.RecruitStatus), dueCell(dueOf(a)), fmtTime(a.SubmittedAt),
+        [a.HRConfirmed ? el("span", { class: "tag t-ok" }, "人力") : null, a.HRConfirmed && a.DeptConfirmed ? " " : null, a.DeptConfirmed ? el("span", { class: "tag t-ok" }, "部门") : null]],
+    })), "apps");
   }
 
   // ------------------------------------------------------------ applications list
@@ -265,24 +352,36 @@
     };
     const statuses = (await getOptions()).choices.recruitStatus;
     const list = pick();
+    const filtered = f.job || f.status || f.q || f.due || f.all;
     show(
-      el("div", { class: "head" }, el("h1", {}, "申请"), el("span", { class: "muted" }, `${list.length} 条`)),
-      el("div", { class: "filters card" },
+      head("申请", el("span", { class: "count" }, String(list.length))),
+      el("section", { class: "card" }, el("div", { class: "filters" },
         el("label", {}, "岗位", el("select", { onchange: (e) => { f.job = e.target.value; go(); } },
           el("option", { value: "" }, "全部岗位"), jobs.map((j) => el("option", { value: j.code, selected: j.code === f.job }, `${j.code} ${j.name}`)))),
         el("label", {}, "状态", el("select", { onchange: (e) => { f.status = e.target.value; go(); } },
           el("option", { value: "" }, "进行中的"), statuses.map((s) => el("option", { value: s, selected: s === f.status }, s)))),
         el("label", {}, "搜索", el("input", { type: "search", value: f.q, placeholder: "姓名或申请编号", onchange: (e) => { f.q = e.target.value.trim(); go(); } })),
-        el("label", { class: "check" }, el("input", { type: "checkbox", checked: f.all, onchange: (e) => { f.all = e.target.checked; go(); } }), "包括已结束的"),
-        f.due ? el("span", { class: "chip" }, { over: "只看已超期", today: "只看今天到期", confirm: "只看待确认录用" }[f.due], el("button", { class: "x", onclick: () => { f.due = ""; go(); } }, "×")) : null),
-      list.length ? appTable(list) : el("p", { class: "card muted" }, "没有符合条件的申请。"),
+        el("label", { class: "check" }, el("input", { type: "checkbox", checked: f.all, onchange: (e) => { f.all = e.target.checked; go(); } }), el("span", {}, "包括已结束的")),
+        f.due ? el("span", { class: "chip" }, { over: "只看已超期", today: "只看今天到期", confirm: "只看待确认录用" }[f.due], el("button", { class: "x", type: "button", "aria-label": "取消这个筛选", onclick: () => { f.due = ""; go(); } }, "×")) : null),
+      list.length ? appTable(list) : empty("没有符合条件的申请。", filtered ? [" ", el("a", { href: "#/apps" }, "清除筛选")] : null)),
     );
   }
 
   // ------------------------------------------------------------ application detail
-  const kv = (rows) => el("dl", { class: "kv" }, rows.filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+  const kv = (rows, cls) => el("dl", { class: cls ? `kv ${cls}` : "kv" }, rows.filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
   const yes = (v) => (v ? "是" : "否");
   const pre = (v) => (v ? el("div", { class: "pre" }, v) : null);
+  // Logs are lines of "2026-12-17 10:00 谁：做了什么" (appendLog in the backend); other lines are shown as they are.
+  function logList(text) {
+    const item = (line) => {
+      const m = line.match(/^(\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?)\s+(.+)$/);
+      return m ? el("li", {}, el("time", {}, m[1].replace("T", " ").slice(0, 16)), el("span", {}, m[2])) : el("li", { class: "plain-line" }, el("span", {}, line));
+    };
+    const lines = String(text || "").split(/\n+/).map((x) => x.trim()).filter(Boolean).reverse();
+    const head8 = lines.slice(0, 8); const rest = lines.slice(8);
+    return [el("ul", { class: "log" }, head8.map(item)),
+      rest.length ? el("details", {}, el("summary", {}, `更早的 ${rest.length} 条`), el("ul", { class: "log" }, rest.map(item))) : null];
+  }
 
   async function appDetail(id) {
     loading();
@@ -308,7 +407,7 @@
             c === "第一志愿" ? `第一志愿 ${a.Pref1 || ""}` : c === "第二志愿" ? `第二志愿 ${a.Pref2 || "（没填）"}` : c === "第三志愿" ? `第三志愿 ${a.Pref3 || "（没填）"}` : "调剂到其他岗位")));
       }
       const notify = el("input", { type: "checkbox", checked: true });
-      const notifyBox = el("label", { class: "check wide", hidden: true }, notify, " 同时给申请人发邮件（转到第二、第三志愿发第 6 封；调剂发第 7 封调剂邀请）");
+      const notifyBox = el("label", { class: "check wide", hidden: true }, notify, el("span", {}, "同时给申请人发邮件（转到第二、第三志愿发第 6 封；调剂发第 7 封调剂邀请）"));
       const save = el("button", { class: "btn primary", onclick: async () => {
         save.disabled = true;
         try {
@@ -317,7 +416,7 @@
           if (choice) { body.currentChoice = choice.value; if (choice.value === "调剂") body.adjustTo = adjust.value; body.notify = !notifyBox.hidden && notify.checked; }
           const r = await api(`/v1/applications/${a.id}`, { method: "PATCH", body });
           say(r.changed ? (r.mailed ? `已保存，已发第 ${r.mailed} 封邮件。` : r.mailed === 0 ? "已保存，但邮件没发出去，可以在「给申请人发邮件」里重发。" : "已保存。") : "没有改动。");
-          if (r.changed) setTimeout(() => route(), 600);
+          if (r.changed) setTimeout(() => route({ quiet: true }), 600);
         } catch (e) { say(e.message, true); } finally { save.disabled = false; }
       } }, "保存");
       handle = el("section", { class: "card" }, el("h2", {}, "处理"),
@@ -336,11 +435,12 @@
       const csay = (t, bad) => { cmsg.textContent = t; cmsg.className = `msg ${bad ? "bad" : "ok"}`; };
       const post = async (body, btn) => {
         btn.disabled = true;
-        try { await api(`/v1/applications/${a.id}/confirm`, { method: "POST", body }); csay("已保存。"); setTimeout(() => route(), 600); }
+        try { await api(`/v1/applications/${a.id}/confirm`, { method: "POST", body }); csay("已保存。"); setTimeout(() => route({ quiet: true }), 600); }
         catch (e) { csay(e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""), true); btn.disabled = false; }
       };
-      const state = el("p", {}, `人力：${a.HRConfirmed ? "已确认" : "未确认"}　部门：${a.DeptConfirmed ? "已确认" : "未确认"}`,
-        a.HRConfirmed && a.DeptConfirmed && a.ContractStatus !== "已签" ? el("strong", {}, "　两边都已确认，可以在下面发录用通知。") : null);
+      const state = el("p", { class: "statusbar" }, el("span", { class: `tag t-${a.HRConfirmed ? "ok" : "wait"}` }, `人力${a.HRConfirmed ? "已确认" : "未确认"}`),
+        el("span", { class: `tag t-${a.DeptConfirmed ? "ok" : "wait"}` }, `部门${a.DeptConfirmed ? "已确认" : "未确认"}`),
+        a.HRConfirmed && a.DeptConfirmed && a.ContractStatus !== "已签" ? el("span", {}, "两边都已确认，可以在下面发录用通知。") : null);
       let body;
       if (ME.isHR && d.can.confirm) {
         const entity = el("select", {}, el("option", { value: "" }, "请选择"), opts.choices.entity.map((x) => el("option", { value: x, selected: x === a.HireEntity }, `AWDPI ${x}`)));
@@ -364,7 +464,7 @@
           if (!["英国", "美国", "比利时"].includes(entity.value)) { hint.textContent = entity.value ? "这个实体还没有自己的租户，只能选访客。" : "先选隶属实体。"; hint.className = "err"; return; }
           hint.textContent = "正在检查……"; hint.className = "";
           try {
-            const r = await api(`/v1/accounts/check?entity=${encodeURIComponent(entity.value)}&alias=${encodeURIComponent(alias.value.trim().toLowerCase())}`);
+            const r = await api(`/v1/accounts/check?entity=${encodeURIComponent(entity.value)}&alias=${encodeURIComponent(alias.value.trim().toLowerCase())}`, { nocache: true });
             const q = r.quota[entity.value];
             const parts = [];
             if (!q?.ok) parts.push("这个租户还没同意开号应用");
@@ -388,7 +488,7 @@
           el("label", {}, "人员类型", ptype, el("small", {}, "带薪和不领薪高层才能开正式账号。")),
           el("label", {}, "工作账号", acct, el("small", {}, "开正式账号：在该实体的租户自动开号；访客：用本人邮箱邀请进英国中央系统。")),
           aliasBox,
-          el("label", { class: "check wide" }, psych, " 心理支持岗：另签《心理支持志愿者服务协议》（部门是心理支持处时默认勾上）"),
+          el("label", { class: "check wide" }, psych, el("span", {}, "心理支持岗：另签《心理支持志愿者服务协议》（部门是心理支持处时默认勾上）")),
           qualBox),
           el("div", { class: "actions" }, b1, b2, cmsg)];
       } else if (!ME.isHR && d.can.confirm) {
@@ -405,27 +505,27 @@
     const cvFiles = d.files.filter((f) => f.type !== "笔试附件");
     const answerFiles = d.files.filter((f) => f.type === "笔试附件");
     const files = cvFiles.length ? el("div", { class: "files" }, cvFiles.map((f) => fileButton(`${f.type || "文件"}：${f.name}`, `/v1/applications/${a.id}/files/${f.id}`)))
-      : el("p", { class: "muted" }, "没有找到简历文件。");
+      : empty("没有找到简历文件。");
     const tests = testCard(a, d, s, answerFiles);
     const ivs = interviewCard(a, d, s);
 
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/apps" }, "申请"), " / ", a.Title || ""),
       el("div", { class: "head" }, el("h1", {}, a.ApplicantName || "（未填姓名）"), tag(a.RecruitStatus)),
-      el("p", { class: "sub" }, `${a.Title || ""}　当前岗位 ${a.CurrentRole || "—"}${job ? " " + job.name : ""}（${a.CurrentChoice || ""}）　提交于 ${fmtTime(a.SubmittedAt)}`),
+      el("p", { class: "sub" }, [a.Title, `当前岗位 ${a.CurrentRole || "—"}${job ? " " + job.name : ""}${a.CurrentChoice ? `（${a.CurrentChoice}）` : ""}`, `提交于 ${fmtTime(a.SubmittedAt)}`].filter(Boolean).join(" · ")),
       el("div", { class: "grid2" },
-        el("div", {},
+        stack(
           handle, confirmBox, offerCard(a, d), accountCard(a, d), mailCard(a, d),
           el("section", { class: "card" }, el("h2", {}, "申请内容"), kv([
             ["意向岗位", [a.Pref1, a.Pref2, a.Pref3].filter(Boolean).join("、")], ["接受调剂", yes(a.AcceptAdjust)], ["招募批次", a.Batch], ["岗位类型", a.RoleType],
             ["每周可工作", a.WeeklyHours != null ? `${a.WeeklyHours} 小时` : ""], ["计划工作", a.CommitMonths != null ? `${a.CommitMonths} 个月` : ""],
             ["动机说明", pre(a.Motivation)], ["作品集", a.Portfolio], ["申请备注", pre(a.Remarks)]])),
           el("section", { class: "card" }, el("h2", {}, "AI 整理的简历要点"),
-            a.NoAI ? el("p", { class: "muted" }, "申请人选择不使用 AI。") : pre(a.AIExtract) || el("p", { class: "muted" }, "没有。"),
+            a.NoAI ? empty("申请人选择不使用 AI。") : pre(a.AIExtract) || empty("没有。"),
             a.AIExtract ? el("p", { class: "muted small" }, `申请人${a.ApplicantConfirmed ? "已核对" : "未核对"}${a.ApplicantEdited ? "，并改过" : ""}。以简历原件为准。`) : null),
           el("section", { class: "card" }, el("h2", {}, "简历"), files),
           tests, ivs),
-        el("aside", {},
+        el("aside", { class: "stack" },
           el("section", { class: "card" }, el("h2", {}, "申请人"), kv([
             ["邮箱", a.Email], ["微信", a.WeChat], ["电话", a.Phone], ["常驻地", a.Location], ["年满 18 岁", a.Adult != null ? yes(a.Adult) : ""],
             ["学校", a.School], ["专业", a.Major], ["年级", a.Grade], ["职业", a.Occupation], ["单位", a.Employer], ["工作年限", a.WorkYears],
@@ -434,18 +534,18 @@
           el("section", { class: "card" }, el("h2", {}, "跟进"), kv([
             ["人力跟进人", who(a.HRLead)], ["部门笔试/面试负责人", who(a.Assessor)], ["简历筛选截止", day(a.ScreenDue)], ["笔试截止", day(a.TestDue)],
             ["面试安排截止", day(a.InterviewDue)], ["状态日期", day(a.StatusDate)]])),
-          a.NoticeLog ? el("section", { class: "card" }, el("h2", {}, "通知记录"), pre(a.NoticeLog)) : null,
-          a.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), pre(a.OpLog)) : null)),
+          a.NoticeLog ? el("section", { class: "card" }, el("h2", {}, "通知记录"), logList(a.NoticeLog)) : null,
+          a.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), logList(a.OpLog)) : null)),
     );
   }
 
   // ------------------------------------------------------------ written test of one application
   function testCard(a, d, s, answerFiles) {
-    const reload = () => setTimeout(() => route(), 600);
+    const reload = () => setTimeout(() => route({ quiet: true }), 600);
     const t = d.tests.filter((x) => x.TestRole === a.CurrentRole).pop() || d.tests[d.tests.length - 1];
     const parts = [];
     if (!t) {
-      parts.push(el("p", { class: "muted" }, s?.hasTest
+      parts.push(empty(s?.hasTest
         ? "申请进入「安排笔试中」后，系统自动建笔试记录，并在题目上传后把题目发给申请人。"
         : "这个岗位没有笔试。"));
     } else {
@@ -507,14 +607,14 @@
     "申请人取消": "申请人取消了面试。还要面试就重新勾时间；对方放弃的话，把招募状态改成「申请人放弃」。",
     "面试官取消": "会议在 Outlook 里被取消了，勾的时间都已过去或被占用，请重新勾。",
   };
-  const zoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "本地时间";
+  const zoneName = () => `你的时区 ${offset(new Date())}`;
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const hm = (d) => d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
   const dayLabel = (d) => d.toLocaleDateString("zh-CN", { month: "numeric", day: "numeric", weekday: "short" });
   const isoMin = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, "Z");
 
   function bookingPanel(a, r) {
-    const reload = () => setTimeout(() => route(), 600);
+    const reload = () => setTimeout(() => route({ quiet: true }), 600);
     const stage = r.BookStage || "";
     const wrap = el("div", { class: "booking" });
     const m = msgLine();
@@ -558,17 +658,17 @@
     const first = new Date(weekStart);
     let info = null;
     const count = el("span", { class: "muted" });
-    const send = el("button", { class: "btn primary" }, "发给申请人");
-    const none = el("button", { class: "btn" }, "这些时间我都不行");
-    const prev = el("button", { class: "btn" }, "← 上一周");
-    const next = el("button", { class: "btn" }, "下一周 →");
+    const send = el("button", { class: "btn primary", type: "button" }, "发给申请人");
+    const none = el("button", { class: "btn", type: "button" }, "这些时间我都不行");
+    const prev = el("button", { class: "btn", type: "button" }, "← 上一周");
+    const next = el("button", { class: "btn", type: "button" }, "下一周 →");
     const title = el("b", {});
     const grid = el("div", { class: "wk" });
 
     async function load() {
       grid.replaceChildren(el("p", { class: "muted" }, "正在读日历……"));
       try {
-        info = await api(`/v1/applications/${a.id}/interviews/${r.id}/calendar?from=${encodeURIComponent(isoMin(weekStart))}&days=7`);
+        info = await api(`/v1/applications/${a.id}/interviews/${r.id}/calendar?from=${encodeURIComponent(isoMin(weekStart))}&days=7`, { nocache: true });
       } catch (e) { grid.replaceChildren(el("p", { class: "msg bad" }, e.message)); return; }
       if (info.role === "second") {
         minutesSel.disabled = true;
@@ -634,7 +734,7 @@
       try {
         const x = await api(`/v1/applications/${a.id}/interviews/${r.id}/slots`, { method: "POST", body });
         m.say(x.stage === "待第二位勾" ? "已保存，系统已发邮件请部门负责人勾时间。" : x.stage === "没有重合时间" ? "已告诉人力跟进人重新勾时间。" : "已发给申请人选时间。");
-        setTimeout(() => route(), 900);
+        setTimeout(() => route({ quiet: true }), 900);
       } catch (e) { m.say(e.message, true); send.disabled = false; none.disabled = false; }
     };
     send.onclick = () => submit({ minutes: Number(minutesSel.value), slots: [...picked].sort() });
@@ -647,14 +747,14 @@
 
   // ------------------------------------------------------------ interviews of one application
   function interviewCard(a, d, s) {
-    const reload = () => setTimeout(() => route(), 600);
+    const reload = () => setTimeout(() => route({ quiet: true }), 600);
     const rounds = d.interviews.filter((x) => x.JobCode === a.CurrentRole);
     const others = d.interviews.filter((x) => x.JobCode !== a.CurrentRole);
     const parts = [];
-    if (!rounds.length) parts.push(el("p", { class: "muted" }, s?.hasInterview
+    if (!rounds.length) parts.push(empty(s?.hasInterview
       ? "申请进入「安排面试中」后，系统自动建第 1 轮面试记录，并提醒约面试的人。" : "这个岗位没有面试。"));
     rounds.forEach((r) => {
-      const box = el("div", { class: "round" }, el("h3", {}, `第 ${r.Round || 1} 轮`, el("span", { class: "muted small" }, `　约面试的人：${who(r.Scheduler)}`)));
+      const box = el("div", { class: "round" }, el("h3", {}, `第 ${r.Round || 1} 轮`, el("span", { class: "muted small" }, ` · 约面试的人：${who(r.Scheduler)}`)));
       // With booking, the time and Teams link are filled in by the system when the applicant chooses.
       const booking = d.can.booking && (r.InterviewResult || "待面试") === "待面试";
       if (booking) box.append(bookingPanel(a, r));
@@ -703,7 +803,7 @@
 
   // ------------------------------------------------------------ written-test materials of one job
   function materialsCard(j) {
-    const card = el("section", { class: "card" }, el("h2", {}, "笔试材料"), el("p", { class: "muted" }, "正在读取……"));
+    const card = el("section", { class: "card" }, el("h2", {}, "笔试材料"), el("span", { class: "sk sk-sub" }));
     (async () => {
       try {
         const { files } = await api(`/v1/jobs/${encodeURIComponent(j.code)}/materials`);
@@ -717,13 +817,13 @@
             b.disabled = true;
             try {
               const r = await api(`/v1/jobs/${encodeURIComponent(j.code)}/materials`, { method: "POST", body: { type, file: { name: file.name, data: await fileToB64(file) } } });
-              m.say(r.ready ? "已上传。题目和答案都齐了，正在等题目的申请人会自动收到题目。" : "已上传。"); setTimeout(() => route(), 900);
+              m.say(r.ready ? "已上传。题目和答案都齐了，正在等题目的申请人会自动收到题目。" : "已上传。"); setTimeout(() => route({ quiet: true }), 900);
             } catch (e) { m.say(e.message, true); b.disabled = false; }
           } }, f ? "替换" : "上传");
           return el("div", { class: "material" },
             el("h3", {}, type, type === "参考答案" ? el("small", { class: "muted" }, "　只有人力资源部和你能看到，不会发给申请人") : el("small", { class: "muted" }, "　会作为附件发给申请人")),
             f ? el("p", {}, fileButton(f.name, `/v1/jobs/${encodeURIComponent(j.code)}/materials/${f.id}`), el("span", { class: "muted small" }, `　更新于 ${fmtTime(f.modified)}`))
-              : el("p", { class: "muted" }, "还没有上传。"),
+              : empty("还没有上传。"),
             el("div", { class: "actions" }, input, b, m));
         });
         card.replaceChildren(el("h2", {}, "笔试材料", " ", tag(j.settings?.testMaterialStatus === "已上传" ? "已上传" : "待上传")),
@@ -738,17 +838,15 @@
     loading();
     const { jobs: list } = await api("/v1/jobs");
     show(
-      el("div", { class: "head" }, el("h1", {}, ME.isHR ? "岗位" : "我负责的岗位"), ME.isHR ? el("a", { class: "btn primary", href: "#/jobs/new" }, "发布岗位") : null),
-      list.length ? el("div", { class: "table-wrap" }, el("table", {},
-        el("thead", {}, el("tr", {}, ["岗位编号", "岗位名称", "部门", "状态", "截止日期", "进行中的申请", "人力跟进人", "部门负责人"].map((h) => el("th", {}, h)))),
-        el("tbody", {}, list.map((j) => {
+      head(ME.isHR ? "岗位" : "我负责的岗位", el("span", { class: "count" }, String(list.length)), ME.isHR ? el("a", { class: "btn primary", href: "#/jobs/new" }, "发布岗位") : null),
+      list.length ? card(null, tbl([["岗位", "id"], ["部门"], ["状态", "st"], ["截止日期", null, true], ["进行中的申请", "num", true], ["人力跟进人", null, true], ["部门负责人", null, true]],
+        list.map((j) => {
           const active = Object.entries(j.counts.byStatus).filter(([s]) => !CLOSED.has(s)).reduce((n, [, c]) => n + c, 0);
-          return el("tr", { class: "link", onclick: () => { location.hash = `#/jobs/${encodeURIComponent(j.code)}`; } },
-            el("td", { class: "mono" }, j.code), el("td", {}, el("a", { href: `#/jobs/${encodeURIComponent(j.code)}` }, j.name)),
-            el("td", {}, j.department?.name || "—"), el("td", {}, tag(j.status)), el("td", {}, j.deadline || el("span", { class: "muted" }, "不限")),
-            el("td", {}, el("a", { href: `#/apps?job=${encodeURIComponent(j.code)}`, onclick: (e) => e.stopPropagation() }, `${active} / 共 ${j.counts.total}`)),
-            el("td", {}, who(j.settings?.hrLead)), el("td", {}, who(j.settings?.assessor)));
-        })))) : el("p", { class: "card muted" }, ME.isHR ? "还没有岗位。点「发布岗位」新建一个。" : "目前没有你负责的岗位。"),
+          const href = `#/jobs/${encodeURIComponent(j.code)}`;
+          return { href, cells: [[el("a", { href }, j.name), el("span", { class: "sub2" }, j.code)], j.department?.name || "—", tag(j.status), j.deadline || "不限",
+            el("a", { href: `#/apps?job=${encodeURIComponent(j.code)}` }, `${active} / 共 ${j.counts.total}`), who(j.settings?.hrLead), who(j.settings?.assessor)] };
+        })))
+        : card(null, empty(ME.isHR ? "还没有岗位。点「发布岗位」新建一个。" : "目前没有你负责的岗位。")),
     );
   }
 
@@ -812,9 +910,9 @@
         fld("leadBy", "招募主导 *", sel(C.leadBy || ["人力主导", "部门主导"], s.leadBy || "人力主导"), "部门主导：部门笔试/面试负责人从申请进来起就能看到（含电话、微信），筛选到面试结果都由他决定，也能发第 6–8 封；部门确认录用后由人力接手。"),
         fld("screenMethod", "简历筛选方式 *", sel(C.screenMethod, s.screenMethod || "人力筛选"), "含「部门」时，部门负责人从申请进来起就能看到。"),
         fld("targetCount", "目标招募人数", el("input", { type: "number", min: 0, max: 999, value: s.targetCount ?? "" })),
-        el("label", { class: "check" }, hasTest, "有笔试", el("small", {}, "第三批起：部门负责人会收到邮件，上传笔试题和参考答案。")),
-        el("label", { class: "check" }, hasIv, "有面试"),
-        el("label", { class: "check" }, needLetter, "需要聘书"),
+        el("label", { class: "check" }, hasTest, el("span", {}, "有笔试"), el("small", {}, "部门负责人会收到邮件，上传笔试题和参考答案。")),
+        el("label", { class: "check" }, hasIv, el("span", {}, "有面试")),
+        el("label", { class: "check" }, needLetter, el("span", {}, "需要聘书")),
         fld("persona", "合适人选画像", el("textarea", { rows: 3 }, s.persona || ""), null, true)),
       ivWrap, people);
 
@@ -840,7 +938,7 @@
         const r = code ? await api(`/v1/jobs/${encodeURIComponent(code)}`, { method: "PATCH", body }) : await api("/v1/jobs", { method: "POST", body });
         OPTIONS = null;
         msg.textContent = code ? "已保存。" : `已建好：${r.code}`; msg.className = "msg ok";
-        setTimeout(() => { location.hash = `#/jobs/${encodeURIComponent(code || r.code)}`; if (code) route(); }, 700);
+        setTimeout(() => { location.hash = `#/jobs/${encodeURIComponent(code || r.code)}`; if (code) route({ quiet: true }); }, 700);
       } catch (e) {
         msg.textContent = e.message; msg.className = "msg bad";
         for (const f of e.fields || []) { if (errs[f]) { errs[f].textContent = e.code === "person_not_found" ? "找不到这个账号" : "请检查"; field[f].classList.add("bad-field"); } }
@@ -858,7 +956,7 @@
       statusBar = el("div", { class: "card statusbar" }, el("span", {}, "状态：", tag(j.status)),
         C.jobStatus.filter((x) => x !== j.status).map((x) => el("button", { class: "btn small", onclick: async (e) => {
           e.target.disabled = true;
-          try { await api(`/v1/jobs/${encodeURIComponent(code)}`, { method: "PATCH", body: { statusOnly: true, status: x } }); route(); }
+          try { await api(`/v1/jobs/${encodeURIComponent(code)}`, { method: "PATCH", body: { statusOnly: true, status: x } }); route({ quiet: true }); }
           catch (err) { smsg.textContent = err.message; smsg.className = "msg bad"; e.target.disabled = false; }
         } }, { 招募中: "发布到官网", 暂停: "暂停招募", 已关闭: "关闭岗位", 草稿: "改回草稿" }[x])),
         el("a", { class: "btn small", href: `#/apps?job=${encodeURIComponent(code)}` }, `看申请（${j.counts.total}）`), smsg);
@@ -876,8 +974,7 @@
     const s = j.settings || {};
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/jobs" }, "岗位"), " / ", j.code),
-      el("div", { class: "head" }, el("h1", {}, `${j.code} ${j.name}`), tag(j.status)),
-      el("p", {}, el("a", { class: "btn primary", href: `#/apps?job=${encodeURIComponent(j.code)}` }, `看申请（${j.counts.total}）`)),
+      head(`${j.code} ${j.name}`, tag(j.status), el("a", { class: "btn primary", href: `#/apps?job=${encodeURIComponent(j.code)}` }, `看申请（${j.counts.total}）`)),
       el("section", { class: "card" }, el("h2", {}, "岗位"), kv([["部门", j.department?.name], ["岗位类型", j.roleType], ["考核期", j.probation], ["每周时长", j.weeklyHours],
         ["地点", j.location], ["截止日期", j.deadline || "不限"], ["职位描述", pre(j.description)], ["任职要求", pre(j.requirements)], ["加分项", pre(j.plus)]])),
       el("section", { class: "card" }, el("h2", {}, "招募设置"), kv([["人力跟进人", who(s.hrLead)], ["部门笔试/面试负责人", who(s.assessor)], ["招募主导", s.leadBy], ["简历筛选方式", s.screenMethod],
@@ -936,7 +1033,7 @@
       btn.disabled = true; say(send ? "正在发出……" : "正在准备预览……");
       try {
         const r = await api(`/v1/applications/${a.id}/offer`, { method: "POST", body: send ? {} : { preview: true } });
-        if (send) { say(`已发出，签署链接到 ${fmtTime(r.due)} 有效。`); setTimeout(() => route(), 1200); return; }
+        if (send) { say(`已发出，签署链接到 ${fmtTime(r.due)} 有效。`); setTimeout(() => route({ quiet: true }), 1200); return; }
         say("");
         const warn = [];
         if (r.problems.length) warn.push(`协议模板不全：${r.problems.join("；")}`);
@@ -974,7 +1071,7 @@
         await refresh(); say("");
         const send = el("button", { class: "btn primary", onclick: async () => {
           send.disabled = true;
-          try { await api(`/v1/applications/${a.id}/mail`, { method: "POST", body: { template, reason: reason?.value || "" } }); say(`已发出：${label}。`); setTimeout(() => route(), 1200); }
+          try { await api(`/v1/applications/${a.id}/mail`, { method: "POST", body: { template, reason: reason?.value || "" } }); say(`已发出：${label}。`); setTimeout(() => route({ quiet: true }), 1200); }
           catch (e) { say(e.message, true); send.disabled = false; }
         } }, template === 8 ? "发出，并把状态改为「已发拒信」" : "发出");
         fill(out,
@@ -1004,7 +1101,7 @@
     const st = parseJson(a.AccountSteps); const acct = st.acct || {};
     const formal = a.AccountMode === "开正式账号";
     const done = a.RecruitStatus === "已开通账号";
-    const tick = (ok, label) => el("li", {}, ok ? el("span", { class: "tick" }, "✓") : el("span", { class: "muted" }, "○ "), label);
+    const tick = (ok, label) => el("li", { class: ok ? "done" : null }, el("span", { class: "step-dot", "aria-label": ok ? "已完成" : "未完成" }), el("span", {}, label));
     const steps = el("ul", { class: "plain steps" },
       tick(!!st.person, "人员档案"), tick(!!st.register, "中央岗位登记表"),
       formal ? [tick(!!acct.user, `建账号${acct.user?.upn ? "：" + acct.user.upn : ""}`), tick(acct.mail === true, "初始密码发到本人邮箱"),
@@ -1023,7 +1120,7 @@
         try {
           const r = await api(`/v1/applications/${a.id}/onboard`, { method: "POST", body: alias ? { accountName: alias.value.trim().toLowerCase() } : {} });
           m.textContent = r.ok ? `已开通：${r.account}` : `没开成：${r.error}`; m.className = `msg ${r.ok ? "ok" : "bad"}`;
-          setTimeout(() => route(), 1500);
+          setTimeout(() => route({ quiet: true }), 1500);
         } catch (e) { m.textContent = e.message; m.className = "msg bad"; b.disabled = false; }
       } }, label);
       if (alias) parts.push(el("div", { class: "form" }, el("label", {}, "账号用户名", alias, el("small", {}, "用户名被占用时在这里改，再点重试。"))));
@@ -1052,7 +1149,7 @@
     const m = el("span", { class: "msg", role: "status" });
     const go = (opinion, btn) => async () => {
       btn.disabled = true;
-      try { const r = await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { opinion, note: note.value } }); m.textContent = `已提交，进度：${r.progress}`; m.className = "msg ok"; setTimeout(() => route(), 900); }
+      try { const r = await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { opinion, note: note.value } }); m.textContent = `已提交，进度：${r.progress}`; m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
       catch (e) { m.textContent = e.message; m.className = "msg bad"; btn.disabled = false; }
     };
     const y = el("button", { class: "btn primary small" }, "同意"); y.addEventListener("click", go("同意", y));
@@ -1062,10 +1159,10 @@
 
   function changeItem(c, withPerson) {
     return el("div", { class: "round" },
-      el("p", {}, withPerson ? [el("a", { href: `#/people/${c.personId}` }, c.personName || "（未知）"), "　"] : null, el("b", {}, c.ChangeType), "　", ptag(c.Progress)),
+      el("p", { class: "statusbar" }, withPerson ? el("a", { href: `#/people/${c.personId}` }, c.personName || "（未知）") : null, el("b", {}, c.ChangeType), ptag(c.Progress)),
       el("p", { class: "muted small" }, changeSummary(c), c.Reason ? `。原因：${c.Reason}` : ""),
       c.mine ? decideBox(c) : null,
-      c.OpLog ? el("details", {}, el("summary", {}, "办理记录"), pre(c.OpLog)) : null);
+      c.OpLog ? el("details", {}, el("summary", {}, "办理记录"), logList(c.OpLog)) : null);
   }
 
   async function people(params) {
@@ -1077,23 +1174,24 @@
     const open = changes.filter((c) => !c.mine && !["已完成", "驳回"].includes(c.Progress));
     const t = today(); const soon = new Date(Date.now() + 30 * 864e5).toLocaleDateString("sv-SE");
     const nav = (k, v) => { const p = new URLSearchParams(params); v ? p.set(k, v) : p.delete(k); location.hash = `#/people${p.toString() ? "?" + p : ""}`; };
+    setCount("people", mine.length);
     show(
-      el("div", { class: "head" }, el("h1", {}, ME.isHR ? "人员" : `我部门的人员（${ME.headOf.join("、")}）`)),
-      mine.length ? el("section", { class: "card accent" }, el("h2", {}, "待我审批", el("span", { class: "count" }, String(mine.length))), mine.map((c) => changeItem(c, true))) : null,
-      open.length ? el("section", { class: "card" }, el("h2", {}, "办理中的人员变动", el("span", { class: "count" }, String(open.length))), open.map((c) => changeItem(c, true))) : null,
-      el("div", { class: "filters card" },
-        el("label", {}, "搜索", el("input", { type: "search", value: q, placeholder: "姓名、账号或部门", onchange: (e) => nav("q", e.target.value.trim()) })),
-        ME.isHR ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: all, onchange: (e) => nav("all", e.target.checked ? "1" : "") }), "包括已离任") : null),
-      shown.length ? el("div", { class: "table-wrap" }, el("table", {},
-        el("thead", {}, el("tr", {}, ["姓名", "部门", "岗位", "人员类型", "签约实体", "任期结束", "工作账号", "账号", "状态"].map((h) => el("th", {}, h)))),
-        el("tbody", {}, shown.map((p) => {
-          const te = day(p.TermEnd);
-          return el("tr", { class: "link", onclick: () => { location.hash = `#/people/${p.id}`; } },
-            el("td", {}, el("a", { href: `#/people/${p.id}` }, p.name || "（未填）")), el("td", {}, p.Department || "—"), el("td", {}, p.Role || "—"),
-            el("td", {}, p.PersonType || "—"), el("td", {}, p.Entity || "—"),
-            el("td", {}, te ? el("span", { class: te < t ? "due over" : te <= soon ? "due today" : "" }, te) : "—"),
-            el("td", { class: "mono" }, p.WorkAccount || "—"), el("td", {}, stag(p.AccountStatus)), el("td", {}, stag(p.PersonStatus)));
-        })))) : el("p", { class: "card muted" }, "没有符合条件的人员。"));
+      head(ME.isHR ? "人员" : "我部门的人员", el("span", { class: "count" }, String(shown.length))),
+      !ME.isHR && ME.headOf?.length ? el("p", { class: "sub" }, ME.headOf.join("、")) : null,
+      mine.length ? el("section", { class: "card accent" }, h2c("待我审批", mine.length), mine.map((c) => changeItem(c, true))) : null,
+      open.length ? el("section", { class: "card" }, h2c("办理中的人员变动", open.length), open.map((c) => changeItem(c, true))) : null,
+      el("section", { class: "card" },
+        el("div", { class: "filters" },
+          el("label", {}, "搜索", el("input", { type: "search", value: q, placeholder: "姓名、账号或部门", onchange: (e) => nav("q", e.target.value.trim()) })),
+          ME.isHR ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: all, onchange: (e) => nav("all", e.target.checked ? "1" : "") }), el("span", {}, "包括已离任")) : null),
+        shown.length ? tbl([["姓名", "id"], ["部门"], ["岗位"], ["人员类型", null, true], ["签约实体", null, true], ["任期结束", "date", true], ["账号", null, true], ["状态", "st"]],
+          shown.map((p) => {
+            const te = day(p.TermEnd);
+            return { href: `#/people/${p.id}`, cells: [[el("a", { href: `#/people/${p.id}` }, p.name || "（未填）"), p.WorkAccount ? el("span", { class: "sub2" }, p.WorkAccount) : null],
+              p.Department || "—", p.Role || "—", p.PersonType || "—", p.Entity || "—",
+              te ? el("span", { class: te < t ? "due over" : te <= soon ? "due today" : "" }, te) : "—", stag(p.AccountStatus), stag(p.PersonStatus)] };
+          }))
+          : empty("没有符合条件的人员。", q || all ? [" ", el("a", { href: "#/people" }, "清除筛选")] : null)));
   }
 
   async function personDetail(id) {
@@ -1127,7 +1225,7 @@
         b.disabled = true;
         try {
           const r = await api(`/v1/people/${p.id}/changes`, { method: "POST", body: { type: type.value, effectiveDate: eff.value, toDeptId: dept.value, toRole: role.value, newTermEnd: term.value, reason: reason.value } });
-          m.textContent = `已发起，进度：${r.progress}`; m.className = "msg ok"; setTimeout(() => route(), 900);
+          m.textContent = `已发起，进度：${r.progress}`; m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900);
         } catch (e) { m.textContent = e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""); m.className = "msg bad"; b.disabled = false; }
       } }, "发起");
       form = el("section", { class: "card" }, el("h2", {}, "发起人员变动"),
@@ -1138,30 +1236,121 @@
     }
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/people" }, "人员"), " / ", p.name),
-      el("div", { class: "head" }, el("h1", {}, p.name || "（未填）"), stag(p.PersonStatus)),
-      el("p", { class: "sub" }, `${p.Department || "—"}　${p.Role || ""}`),
+      head(p.name || "（未填）", stag(p.PersonStatus)),
+      el("p", { class: "sub" }, [p.Department, p.Role, p.WorkAccount].filter(Boolean).join(" · ") || "—"),
       el("div", { class: "grid2" },
-        el("div", {},
-          d.changes.length ? el("section", { class: "card" }, el("h2", {}, "人员变动"), d.changes.map((c) => changeItem({ ...c, mine: false }, false))) : null,
-          form),
-        el("aside", {},
+        stack(
           el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["兼任部门", (p.concurrent || []).map((x) => x.name).join("、")], ["岗位", p.Role], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
-            ["签约实体", p.Entity], ["入职日期", day(p.StartDate)], ["考核期", p.ProbationTerm], ["任期结束", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]])),
-          el("section", { class: "card" }, el("h2", {}, "账号"), kv([["工作账号", p.WorkAccount], ["账号方式", p.AccountMode], ["账号所在租户", p.AccountTenant],
-            ["账号状态", p.AccountStatus], ["停用日期", day(p.DisabledOn)], ["许可已收回", p.AccountStatus === "已停用" ? yes(p.LicenseRemoved) : ""],
-            ["问题", p.AccountError ? el("span", { class: "msg bad" }, p.AccountError) : ""]])),
-          ME.isHR ? el("section", { class: "card" }, el("h2", {}, "联系方式"), kv([["私人邮箱", p.PersonalEmail], ["电话", p.Phone], ["微信", p.WeChat], ["常驻地", p.Location],
-            ["来源申请", p.SourceApp]])) : null,
-          p.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), pre(p.OpLog)) : null)));
+            ["签约实体", p.Entity], ["入职日期", day(p.StartDate)], ["考核期", p.ProbationTerm], ["任期结束", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]], "cols2")),
+          el("section", { class: "card" }, el("h2", {}, "账号", p.AccountStatus ? stag(p.AccountStatus) : null), kv([["工作账号", p.WorkAccount], ["账号方式", p.AccountMode], ["所在租户", p.AccountTenant],
+            ["停用日期", day(p.DisabledOn)], ["许可已收回", p.AccountStatus === "已停用" ? yes(p.LicenseRemoved) : ""]], "cols2"),
+            p.AccountError ? el("p", { class: "note bad" }, p.AccountError) : null),
+          ME.isHR ? el("section", { class: "card" }, el("h2", {}, "联系方式"), kv([["常用名", p.PreferredName], ["私人邮箱", p.PersonalEmail], ["电话", p.Phone], ["微信", p.WeChat], ["常驻地", p.Location],
+            ["紧急联系人", p.EmergencyContact], ["本人上次更新", p.ContactUpdated ? fmtTime(p.ContactUpdated) : ""], ["来源申请", p.SourceApp]], "cols2"),
+            el("p", { class: "muted small" }, "电话、微信、常驻地、紧急联系人和私人邮箱由本人在工作台（awdpi.org/desk/）更新。")) : null,
+          form),
+        el("aside", { class: "stack" },
+          el("section", { class: "card" }, h2c("人员变动", d.changes.length), d.changes.length ? d.changes.map((c) => changeItem({ ...c, mine: false }, false)) : empty("没有人员变动记录。")),
+          ME.isHR ? certCard(p) : null,
+          p.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), logList(p.OpLog)) : null)));
   }
   const t0 = today;
 
+  // 在任证明 / 志愿服务证明 (workbench, 12-17): HR can also issue them for people who have left, and withdraw one.
+  function certCard(p) {
+    const box = el("section", { class: "card" }, el("h2", {}, "证明"), el("span", { class: "sk sk-sub" }));
+    const m = el("p", { class: "msg", role: "status" });
+    const issue = (type) => el("button", { class: "btn small", type: "button", onclick: async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try { openFile(await api(`/v1/people/${p.id}/certificates`, { method: "POST", body: { type } })); m.textContent = "已开具。"; m.className = "msg ok"; setTimeout(load, 600); }
+      catch (er) { m.textContent = er.message; m.className = "msg bad"; } finally { b.disabled = false; }
+    } }, `开${type}`);
+    const load = async () => {
+      try {
+        const r = await api(`/v1/people/${p.id}/certificates`);
+        box.replaceChildren(h2c("证明", r.certificates.length),
+          r.certificates.length ? el("ul", { class: "rows" }, r.certificates.map((c) => el("li", {},
+            el("div", { class: "l1" }, el("span", { class: "num" }, c.number), el("span", { class: `tag t-${c.status === "有效" ? "ok" : "stop"}` }, c.status === "有效" ? "有效" : "已作废")),
+            el("div", { class: "l2" }, [c.type, day(c.issuedOn), c.issuedBy].filter(Boolean).join(" · ")),
+            c.status === "有效" ? el("div", { class: "actions" }, fileButton("打开", `/v1/desk/certificates/${c.id}`, "small"), el("button", { class: "btn small danger", type: "button", onclick: async (e) => {
+              if (!confirm(`作废 ${c.number}？作废后官网核验会显示「已作废」。`)) return;
+              e.currentTarget.disabled = true;
+              try { await api(`/v1/certificates/${c.id}/void`, { method: "POST", body: {} }); load(); } catch (er) { alert(er.message); }
+            } }, "作废")) : null))) : empty("还没有开过证明。"),
+          el("div", { class: "actions" }, p.PersonStatus !== "离任" ? issue("在任证明") : null, issue("志愿服务证明"), m),
+          el("p", { class: "muted small" }, "本人也可以在工作台「我的」里自己开。证明内容取自人员档案；措辞可在协议模板库放「证明-在任证明.md」「证明-志愿服务证明.md」修改。"));
+      } catch (er) { box.replaceChildren(el("h2", {}, "证明"), el("p", { class: "msg bad" }, er.message)); }
+    };
+    load();
+    return box;
+  }
+
+  // ------------------------------------------------------------ sidebar and phone menu
+  // key, link, label, icon, who sees it
+  const NAV = [
+    ["home", "#/", "首页", "home", () => ME.isHR || ME.isAssessor],
+    ["jobs", "#/jobs", "岗位", "jobs", () => ME.isHR || ME.isAssessor],
+    ["apps", "#/apps", "申请", "apps", () => ME.isHR || ME.isAssessor],
+    ["people", "#/people", "人员", "people", () => ME.isHR || ME.isHead],
+  ];
+  const PAGE_DATA = {
+    home: ["/v1/jobs", "/v1/applications"], jobs: ["/v1/jobs"], apps: ["/v1/jobs", "/v1/applications", "/v1/options"], people: ["/v1/people", "/v1/changes"],
+  };
+  const navEl = document.getElementById("nav");
+  const COUNTS = {};
+  function drawNav() {
+    const items = NAV.filter((n) => n[4]());
+    navEl.replaceChildren(
+      el("div", { class: "nav-group" }, items.map(([key, href, label, ic]) => el("a", { href, "data-nav": key }, icon(ic), el("span", {}, label), COUNTS[key] ? el("span", { class: "n" }, String(COUNTS[key])) : null))),
+      el("div", { class: "nav-group" }, el("p", {}, "其他"), el("a", { href: "/desk/" }, icon("desk"), el("span", {}, "工作台"), el("span", { class: "ext" }, icon("out")))));
+    navEl.hidden = false;
+  }
+  // Counts that need action: overdue and due-today applications, changes waiting for my approval.
+  function setCount(key, n) {
+    if (COUNTS[key] === n) return;
+    COUNTS[key] = n;
+    if (!navEl.hidden) { drawNav(); setNav(CUR); }
+  }
+  let CUR = "home";
+  function setNav(key) {
+    CUR = key;
+    const item = NAV.find((n) => n[0] === key);
+    TITLE = item ? item[2] : "人事工作台";
+    navEl.querySelectorAll("a[data-nav]").forEach((a) => {
+      a.classList.toggle("on", a.dataset.nav === key);
+      if (a.dataset.nav === key) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    document.getElementById("topTitle").textContent = TITLE;
+    document.title = `${TITLE} | AWDPI 人事工作台`;
+  }
+  const menuBtn = document.getElementById("menuBtn");
+  function closeMenu() {
+    if (!document.body.classList.contains("menu-open")) return;
+    document.body.classList.remove("menu-open"); menuBtn.setAttribute("aria-expanded", "false");
+  }
+  menuBtn.addEventListener("click", () => {
+    document.body.classList.add("menu-open"); menuBtn.setAttribute("aria-expanded", "true");
+    setTimeout(() => document.getElementById("menuClose").focus(), 50);
+  });
+  document.getElementById("menuClose").addEventListener("click", () => { closeMenu(); menuBtn.focus(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("menu-open")) { closeMenu(); menuBtn.focus(); } });
+  document.getElementById("side").addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
+  // Pointing at a menu item starts reading that page.
+  const hover = (e) => { const a = e.target.closest && e.target.closest("a[data-nav]"); if (a && ME) prefetch(PAGE_DATA[a.dataset.nav] || []); };
+  navEl.addEventListener("mouseover", hover); navEl.addEventListener("focusin", hover); navEl.addEventListener("touchstart", hover, { passive: true });
+
   // ------------------------------------------------------------ router
-  async function route() {
+  const homeKey = () => (ME.isHR || ME.isAssessor ? "home" : "people");
+  let WARMED = false;
+  async function route(opt = {}) {
+    const seq = ++SEQ; USED = new Set(); QUIET = !!opt.quiet;
+    closeMenu();
     const [path, qs] = (location.hash.slice(1) || "/").split("?");
     const params = new URLSearchParams(qs || "");
     const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
-    document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === (parts[0] || (ME.isHR || ME.isAssessor ? "home" : "people"))));
+    setNav(parts[0] || homeKey());
+    view.className = "page";
+    const timer = QUIET ? null : setTimeout(() => { if (seq === SEQ) skeleton(); }, 150);
     try {
       if (!parts.length) await (ME.isHR || ME.isAssessor ? home() : people(params));
       else if (parts[0] === "people" && parts[1]) await personDetail(parts[1]);
@@ -1172,7 +1361,15 @@
       else if (parts[0] === "apps" && parts[1]) await appDetail(parts[1]);
       else if (parts[0] === "apps") await apps(params);
       else await home();
-    } catch (e) { fail(e); }
+      // After the first page, the pages most people open next are read one at a time in the background.
+      if (!WARMED) {
+        WARMED = true;
+        const next = [...(ME.isHR || ME.isAssessor ? ["/v1/jobs", "/v1/applications", "/v1/options"] : []), ...(ME.isHR || ME.isHead ? ["/v1/people", "/v1/changes", "/v1/options"] : [])];
+        setTimeout(() => warm([...new Set(next)]), 800);
+      }
+    } catch (e) {
+      if (e !== STALE) fail(e);
+    } finally { clearTimeout(timer); QUIET = false; }
   }
 
   async function start() {
@@ -1180,26 +1377,27 @@
       if (/_ID$|^API_ENDPOINT$/.test(CFG.client) || CFG.api === "API_ENDPOINT") throw new Error("工作台还没有配置好。");
       await handleRedirect();
       await accessToken();
+      // The first page's data is read at the same time as who I am.
+      const first = (location.hash.slice(1) || "/").split("?")[0].split("/").filter(Boolean)[0] || "home";
+      prefetch(PAGE_DATA[first] || []);
       ME = await api("/v1/me");
       const t = store.get();
       document.getElementById("who").replaceChildren(
-        el("span", {}, ME.name || t?.name || ""), el("small", {}, ME.isHR ? "人力资源部" : ME.isHead ? "部门负责人" : ME.isAssessor ? "笔试/面试负责人" : ""),
-        el("button", { class: "btn small", onclick: logout }, "退出"));
+        el("b", {}, ME.name || t?.name || ""), el("span", {}, ME.isHR ? "人力资源部" : ME.isHead ? "部门负责人" : ME.isAssessor ? "笔试/面试负责人" : ME.email || ""),
+        el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"));
       if (!ME.isHR && !ME.isAssessor && !ME.isHead) {
-        show(el("div", { class: "card" }, el("h2", {}, "你还没有可以处理的内容"),
-          el("p", {}, `已用 ${ME.email} 登录。人事工作台给人力资源部、部门负责人和各岗位的笔试/面试负责人使用。`),
-          el("p", {}, "如果你应该能看到某个岗位，请联系人力资源部把你设为这个岗位的负责人。"),
-          el("p", {}, el("button", { class: "btn", onclick: () => { store.clear(); login(); } }, "换一个账号登录"))));
+        show(head("人事工作台"), card("你还没有可以处理的内容",
+          el("p", {}, "已用 ", el("b", {}, ME.email || ""), " 登录。人事工作台给人力资源部、部门负责人和各岗位的笔试/面试负责人使用。"),
+          el("p", { class: "muted" }, "如果你应该能看到某个岗位，请联系人力资源部把你设为这个岗位的负责人。"),
+          el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: () => { store.clear(); login(); } }, "换一个账号登录"), el("a", { class: "btn", href: "/desk/" }, "去工作台"))));
         return;
       }
-      document.getElementById("nav").hidden = false;
-      document.querySelectorAll('[data-nav="jobs"],[data-nav="apps"]').forEach((n) => { n.hidden = !ME.isHR && !ME.isAssessor; });
-      document.querySelector('[data-nav="people"]').hidden = !ME.isHR && !ME.isHead;
-      window.addEventListener("hashchange", route);
+      drawNav();
+      window.addEventListener("hashchange", () => route());
       await route();
     } catch (e) {
-      show(el("div", { class: "card error" }, el("h2", {}, "无法登录"), el("p", {}, e.message || String(e)),
-        el("p", {}, el("button", { class: "btn", onclick: () => { store.clear(); login(); } }, "重新登录"))));
+      show(head("无法登录"), el("section", { class: "card error" }, el("h2", {}, "登录没有完成"), el("p", {}, e.message || String(e)),
+        el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: () => { store.clear(); login(); } }, "重新登录"))));
     }
   }
   start();

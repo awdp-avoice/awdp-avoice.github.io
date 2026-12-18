@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://*.execute-api.eu-north-1.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>证明核验 Certificate check | AWDPI</title>
+<link rel="icon" href="/img/awdpi-favicon.png">
+<link rel="stylesheet" href="/hr/hr.css?v=20">
+<link rel="stylesheet" href="/verify/verify.css?v=2">
+</head>
+<body>
+<div id="app" data-api="https://hmi4xgj724.execute-api.eu-north-1.amazonaws.com">
+  <header class="bar"><a class="brand" href="/"><img src="/img/awdpi-mark.png" alt="" width="28" height="28"><span>AWDPI 证明核验 · Certificate check</span></a></header>
+  <main>
+    <section class="card narrow">
+      <h1>证明核验 <small>Certificate check</small></h1>
+      <p class="muted">输入 AWDPI 在任证明或志愿服务证明底部的 10 位核验码，查看证明是否由 AWDPI 开具、是否仍然有效。<br>Enter the 10-character code printed at the bottom of an AWDPI certificate to check that it was issued by AWDPI and is still valid.</p>
+      <form id="f" class="row">
+        <input id="code" name="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="ABCDE23456" aria-label="核验码 Code">
+        <button class="btn primary" type="submit">核验 Check</button>
+      </form>
+      <div id="out" role="status"></div>
+    </section>
+  </main>
+</div>
+<script src="/verify/verify.js?v=1" defer></script>
+</body>
+</html>
