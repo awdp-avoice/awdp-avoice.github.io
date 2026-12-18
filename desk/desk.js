@@ -547,7 +547,8 @@
       } else if (kind === "改名") {
         f.append(field("新名称", el("input", { name: "name", value: u.name, maxlength: 60 })), field("英文名", el("input", { name: "nameEn", value: u.nameEn, maxlength: 120 })));
       } else if (kind === "移动") {
-        f.append(field("移到", sel("parentId", unitOpts((x) => !below(x) && x.id !== u.parentId && (u.kind !== "处" || x.kind !== "治理机构")))));
+        const topOpt = u.kind !== "处" && u.parentId ? [["top", "最上层（没有上级，和理事会平级）"]] : [];
+        f.append(field("移到", sel("parentId", [...topOpt, ...unitOpts((x) => !below(x) && x.id !== u.parentId && (u.kind !== "处" || x.kind !== "治理机构"))])));
       } else if (kind === "改设置") {
         if (u.kind === "处") f.append(field("频道类型", sel("channelType", ["标准", "私有"], u.channelType)), check(el("input", { type: "checkbox", name: "ownTeam", checked: u.ownTeamFlag }), "单独建 Team"));
         if (u.kind !== "治理机构") f.append(field("Team 所在租户", sel("tenant", ["英国", "美国", "比利时", "澳洲"], u.tenant)));
