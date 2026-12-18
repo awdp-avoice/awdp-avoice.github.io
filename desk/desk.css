@@ -83,3 +83,17 @@
 .set-row .card h3 { font-size: 14px; font-weight: 700; margin: 24px 0 12px; }
 .set-row .card .kv + details, .set-row .card .kv + .note, .set-row .card .note + details { margin-top: 16px; }
 .page > .actions.end { justify-content: flex-end; margin-top: 8px; }
+
+/* 所在地、电话 (12-18): two boxes side by side, each a search box with its list under it. */
+.form .field > span { display: block; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.pair.phone { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.pick { position: relative; min-width: 0; }
+.pick-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 280px; overflow-y: auto; margin: 0; padding: 6px; list-style: none;
+  background: var(--sheet); border: 1px solid var(--control); border-radius: var(--r-ctl); box-shadow: 0 8px 24px rgba(38, 24, 14, .12); }   /* a floating list */  /* taste-skill-ignore */
+.pick-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 8px; font-size: 14px; font-weight: 400; cursor: pointer; }
+.pick-list li small { color: var(--muted); font-size: 12px; text-align: right; }
+.pick-list li[aria-selected="true"] { background: var(--active); }
+.pick-list li:hover { background: var(--hover); }
+.pick-list li.none { color: var(--muted); cursor: default; background: none; }
+@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } .pair.phone { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } }

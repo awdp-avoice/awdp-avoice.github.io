@@ -109,7 +109,11 @@
   const tag = (s) => el("span", { class: `tag t-${TONE[s] || "wait"}` }, s || "—");
   function markBad(form, fields) {
     form.querySelectorAll(".bad-field").forEach((n) => n.classList.remove("bad-field"));
-    for (const f of fields || []) { const n = form.querySelector(`[name="${f}"]`); if (n) n.classList.add("bad-field"); }
+    for (const f of fields || []) {
+      const n = form.querySelector(`[name="${f}"]`); if (!n) continue;
+      // A picker keeps its value in a hidden input: mark the boxes the person sees.
+      (n.type === "hidden" ? n.closest(".field")?.querySelectorAll("input:not([type=hidden])") || [] : [n]).forEach((x) => x.classList.add("bad-field"));
+    }
   }
   // Runs an API action from a button, with a status line; refreshes the page on success unless told otherwise.
   async function act(btn, msg, fn, { reload = true, ok } = {}) {
@@ -200,7 +204,8 @@
     no_change: "没有改动任何内容。", intoId: "合并目标不合适。", effectiveDate: "生效日期不能早于今天。", already: "已经是这个状态。", parent_inactive: "上级单位已停用，要先恢复上级。",
     no_owner: "这个资源还没有登记负责人，请联系 IT。", until: "到期日不对（要晚于今天，且不超过这个资源允许的最长期限）。", acknowledged: "请勾选确认离任须知。",
     legalNameZh: "中文法定姓名不能有数字或符号。", givenNameEn: "英文名没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。",
-    familyNameEn: "英文姓没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。", deptId: "请选部门。", role: "请填岗位。", startDate: "开始日期不能晚于今天。",
+    familyNameEn: "英文姓没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。", deptId: "请选部门。", role: "请从列表里选岗位。", startDate: "开始日期不能晚于今天。",
+    location: "所在地请从列表里选国家和城市。", phone: "电话请选国家或地区，再填正确位数的手机号。",
     confirmed: "请勾选确认法定姓名。", reason: "请写明原因。",
   };
   class ApiError extends Error {
@@ -394,22 +399,174 @@
       el("div", { class: "actions" }, go, el("button", { class: "btn", type: "button", onclick: back }, "返回修改"), m));
   }
 
+  // ------------------------------------------------------------ 所在地、电话 (12-18)
+  // Both are picked, not typed: country and city from lists you can search (GeoNames), the phone as country + mobile
+  // number checked against that country's rules (Google libphonenumber). Saved as "City, 国家" and "+<code><number>".
+  // The data sits next to this page (/desk/data/) and is read once per tab.
+  const DATA = {};
+  const getJson = (path) => (DATA[path] ??= fetch(path).then((r) => { if (!r.ok) throw new Error("data"); return r.json(); }).catch((e) => { delete DATA[path]; throw e; }));
+  const countries = () => getJson("/desk/data/countries.json?v=1");
+  const cities = (c) => getJson(`/desk/data/cities/${c}.json?v=1`);
+  const reCache = new Map();
+  const mobileOk = (x, n) => { if (!reCache.has(x.c)) reCache.set(x.c, new RegExp(`^(?:${x.re})$`)); return x.len.includes(n.length) && reCache.get(x.c).test(n); };
+  const norm = (t) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+
+  // A search box with a list under it (combobox). search(q) gives [{ v, label, hint }]; the chosen v goes into a hidden
+  // input named `name` when there is one. Arrow keys move, Enter picks, Esc closes.
+  let pickN = 0;
+  function picker({ name, label, placeholder, search, value = "", text = "", onPick }) {
+    const id = `pk${++pickN}`;
+    const hidden = name ? el("input", { type: "hidden", name, value }) : null;
+    const input = el("input", { type: "text", role: "combobox", "aria-label": label, "aria-autocomplete": "list", "aria-expanded": "false",
+      "aria-controls": `${id}l`, autocomplete: "off", spellcheck: "false", placeholder, value: text });
+    const list = el("ul", { class: "pick-list", role: "listbox", id: `${id}l`, "aria-label": label, hidden: true });
+    let items = []; let active = -1; let shown = text; let seq = 0; let loading = false; let enterLater = false;
+    const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); };
+    const mark = () => {
+      [...list.children].forEach((li, i) => li.setAttribute("aria-selected", String(i === active)));
+      if (active >= 0) { input.setAttribute("aria-activedescendant", `${id}o${active}`); list.children[active]?.scrollIntoView({ block: "nearest" }); }
+    };
+    const choose = (i) => {
+      const it = items[i]; if (!it) return;
+      if (hidden) hidden.value = it.v;
+      input.value = shown = it.text || it.label; input.classList.remove("bad-field"); close(); onPick?.(it);
+    };
+    const draw = async () => {
+      const n = ++seq; let found; loading = true;
+      try { found = await search(input.value.trim()); } catch { found = null; }
+      if (n !== seq) return;
+      loading = false;
+      if (document.activeElement !== input) return;
+      items = found || []; active = items.length ? 0 : -1;
+      list.replaceChildren(...(found === null ? [el("li", { class: "none" }, "列表没有读出来，请刷新页面再试。")]
+        : items.length ? items.map((it, i) => el("li", { id: `${id}o${i}`, role: "option", onmousedown: (e) => { e.preventDefault(); choose(i); } },
+          el("span", null, it.label), it.hint ? el("small", null, it.hint) : null))
+          : [el("li", { class: "none" }, "没有找到，换个写法试试（中文或英文都可以）。")]));
+      list.hidden = false; input.setAttribute("aria-expanded", "true"); mark();
+      if (enterLater) { enterLater = false; if (items.length) choose(0); }
+    };
+    input.addEventListener("focus", draw);
+    input.addEventListener("input", () => { if (hidden) hidden.value = ""; shown = ""; enterLater = false; draw(); });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (list.hidden) return draw(); if (items.length) { active = (active + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length; mark(); } }
+      else if (e.key === "Enter") {
+        if (loading) { e.preventDefault(); enterLater = true; } // Enter before the list arrived: take its first line
+        else if (!list.hidden && active >= 0) { e.preventDefault(); choose(active); }
+      }
+      else if (e.key === "Escape") close();
+    });
+    input.addEventListener("blur", () => {
+      close();
+      if (input.value === shown) return;
+      const i = items.findIndex((it) => (it.text || it.label) === input.value.trim()); // typed it exactly: take it
+      if (i >= 0) return choose(i);
+      input.value = ""; shown = ""; if (hidden) hidden.value = ""; onPick?.(null);
+    });
+    return { el: el("div", { class: "pick" }, hidden, input, list), input, hidden,
+      set(v, t) { if (hidden) hidden.value = v; input.value = shown = t; }, disable(b) { input.disabled = b; } };
+  }
+  const group = (label, body, hint, cls) => el("div", { class: `field${cls ? " " + cls : ""}`, role: "group", "aria-label": label }, el("span", null, label), body, hint || null);
+
+  const countryHits = (C, q, phone) => {
+    const n = norm(q).replace(/^\+/, "");
+    const hits = C.filter((x) => (!phone || x.cc) && (!n || x.zh.includes(q) || norm(x.en).includes(n) || x.c.toLowerCase() === n || (phone && x.cc && x.cc.startsWith(n))));
+    return hits.slice(0, 60).map((x) => ({ v: x.c, x, label: phone ? `${x.zh} +${x.cc}` : x.zh, text: phone ? `${x.zh} +${x.cc}` : x.zh, hint: x.en }));
+  };
+  // "City, 国家" → { country, city } (the city is checked once its list is read); null for an old free-text value.
+  const splitLoc = (v, C) => { const s = String(v || ""); const i = s.lastIndexOf(", "); const x = i > 0 && C.find((y) => y.zh === s.slice(i + 2)); return x ? { x, city: s.slice(0, i) } : null; };
+
+  function locationField(current, C) {
+    const hidden = el("input", { type: "hidden", name: "location", value: current || "" });
+    const old = current && splitLoc(current, C);
+    let country = old ? old.x : null;
+    const city = picker({ label: "城市", placeholder: "先选国家或地区", search: async (q) => {
+      if (!country) return [];
+      const list = await cities(country.c); const n = norm(q); const out = [];
+      for (const [name, alias = ""] of list) {
+        if (!n) { out.push({ v: name, label: name }); } else if (norm(name).includes(n)) out.push({ v: name, label: name });
+        else { const a = alias.split("|").find((y) => y.includes(q) || norm(y).includes(n)); if (a) out.push({ v: name, label: name, hint: a }); }
+        if (out.length >= 60) break;
+      }
+      return out;
+    }, onPick: (it) => { hidden.value = it ? `${it.v}, ${country.zh}` : country ? "?" : ""; } });
+    const ctry = picker({ label: "国家或地区", placeholder: "搜索国家或地区", search: async (q) => countryHits(C, q, false), onPick: (it) => {
+      country = it ? it.x : null; city.set("", ""); hidden.value = country ? "?" : ""; city.disable(!country);
+      if (country) setTimeout(() => city.input.focus(), 0);
+    } });
+    if (old) { ctry.set(old.x.c, old.x.zh); city.set(old.city, old.city); } else city.disable(true);
+    const hint = current && !old ? el("small", null, `原来填的是「${current}」，请重新选一次。`) : el("small", null, "输入中文或英文都能搜。找不到你住的小城市，就选最近的城市。城市列表来自 GeoNames（CC BY 4.0）。");
+    return group("所在地", el("div", { class: "pair" }, hidden, ctry.el, city.el), hint, "wide");
+  }
+
+  // The phone: country (its calling code) + the mobile number. A leading trunk 0 (UK 07…) or the code typed again is
+  // dropped. Returns the field; check() says "" (empty), "+…" (valid) or null (wrong), and shows why under the field.
+  function phoneField(current, C) {
+    const hidden = el("input", { type: "hidden", name: "phone", value: current || "" });
+    const note = el("small", null, "选好国家或地区，再填手机号，不用填国家号。");
+    let x = null;
+    const num = el("input", { type: "tel", inputmode: "tel", autocomplete: "tel-national", "aria-label": "手机号", placeholder: "手机号", maxlength: 20 });
+    const parse = (e164) => { const d = String(e164 || "").replace(/^\+/, ""); if (!/^\d{6,15}$/.test(d)) return null;
+      for (const y of C) if (y.cc && d.startsWith(y.cc) && mobileOk(y, d.slice(y.cc.length))) return { y, n: d.slice(y.cc.length) }; return null; };
+    const old = parse(current);
+    const code = picker({ label: "国家或地区（国家号）", placeholder: "国家或地区", search: async (q) => countryHits(C, q, true), onPick: (it) => { x = it ? it.x : null; update(true); if (x) setTimeout(() => num.focus(), 0); } });
+    if (old) { x = old.y; code.set(x.c, `${x.zh} +${x.cc}`); num.value = old.n; }
+    const want = (y) => `${y.zh}的手机号是 ${y.len.join(" 或 ")} 位${y.np ? `（不含开头的 ${y.np}）` : ""}`;
+    // → { v } or { err }
+    const read = () => {
+      let d = num.value.replace(/[\s\-().]/g, "");
+      if (!d) return { v: "" };
+      if (d.startsWith("00")) d = `+${d.slice(2)}`;
+      if (d.startsWith("+")) { const p = parse(d); return p ? { v: `+${p.y.cc}${p.n}`, y: p.y } : { err: "这个号码对不上任何国家或地区的手机号，请核对。" }; }
+      if (!x) return { err: "请先选国家或地区。" };
+      if (!/^\d+$/.test(d)) return { err: "手机号只能填数字。" };
+      let n = d;
+      if (!mobileOk(x, n) && x.np && n.startsWith(x.np) && mobileOk(x, n.slice(x.np.length))) n = n.slice(x.np.length);
+      if (!mobileOk(x, n) && n.startsWith(x.cc) && mobileOk(x, n.slice(x.cc.length))) n = n.slice(x.cc.length);
+      if (mobileOk(x, n)) return { v: `+${x.cc}${n}`, y: x };
+      if (x.np && n.startsWith(x.np)) n = n.slice(x.np.length);
+      return { err: x.len.includes(n.length) ? `这个号码不像${x.zh}的手机号，请核对。` : `${want(x)}，你填的是 ${n.length} 位。`, short: n.length < Math.max(...x.len) };
+    };
+    // While typing a number that is still too short, only say how long it should be; the red line comes on leaving the box.
+    const update = (live) => {
+      const r = read();
+      if (r.err) { hidden.value = "?"; const soft = live && r.short && x; note.textContent = soft ? `${want(x)}。` : r.err; note.className = soft ? "" : "err"; }
+      else { hidden.value = r.v; note.className = ""; note.textContent = r.v ? `将保存为 ${r.v}` : x ? `${want(x)}。` : "选好国家或地区，再填手机号，不用填国家号。"; }
+    };
+    num.addEventListener("input", () => { num.classList.remove("bad-field"); update(true); });
+    num.addEventListener("blur", () => update(false));
+    // An old free-text number that fits no rule stays as it is until the person changes it.
+    if (current && !old) { num.value = current; note.textContent = `原来填的「${current}」不是规定格式，请选国家或地区后重新填。`; }
+    else if (old) update();
+    return group("电话", el("div", { class: "pair phone" }, hidden, code.el, num), note, "wide");
+  }
+  // Before sending: "?" marks a country picked without a city, or a phone number that does not fit.
+  const contactErrors = (d) => [d.location === "?" ? "location" : null, d.phone === "?" ? "phone" : null].filter(Boolean);
+
   // No record yet: someone with an AWDPI work account files their own (HR confirms it).
-  function pageMeCreate(r) {
+  function pageMeCreate(r, C) {
     const s = r.suggest || {};
     const fa = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
       wide("中文法定姓名", el("input", { name: "legalNameZh", maxlength: 40 }), "和身份证件一致。没有中文名可以不填。"),
       field("英文名（Given name）", el("input", { name: "givenNameEn", maxlength: 60, value: s.given || "", autocomplete: "given-name" }), "和护照一致，例如 Zihan"),
       field("英文姓（Family name）", el("input", { name: "familyNameEn", maxlength: 60, value: s.family || "", autocomplete: "family-name" }), "例如 Liang"));
+    // The role comes from the unit's role list (岗位清单 in 部门表); units without one are not offered.
+    const roleSel = sel("role", [["", "先选部门"]]); roleSel.disabled = true;
+    const deptSel = sel("deptId", [["", "请选择"], ...r.units.map((u) => [u.id, u.label])]);
+    deptSel.addEventListener("change", () => {
+      const u = r.units.find((y) => y.id === deptSel.value); const roles = u?.roles || [];
+      roleSel.replaceChildren(...(roles.length === 1 ? [] : [el("option", { value: "" }, roles.length ? "请选择" : "先选部门")]), ...roles.map((x) => el("option", { value: x }, x)));
+      roleSel.disabled = !roles.length;
+    });
     const fb = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
-      field("部门", sel("deptId", [["", "请选择"], ...r.units.map((u) => [u.id, u.label])])),
-      field("岗位", el("input", { name: "role", maxlength: 60 }), "例如：IT 负责人、项目志愿者"),
-      field("开始日期", el("input", { name: "startDate", type: "date", max: today() }), "记不清可以不填，人力资源部会补"));
+      field("部门", deptSel),
+      field("岗位", roleSel, "岗位从部门的岗位清单里选"),
+      field("开始日期", el("input", { name: "startDate", type: "date", max: today() }), "记不清可以不填，人力资源部会补"),
+      el("p", { class: "muted small wide" }, "列表里只有已经设好岗位清单的单位。找不到你的单位或岗位，请联系人力资源部，由他们为你建档。"));
     const fc = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
       field("常用名", el("input", { name: "preferredName", maxlength: 60 }), "首页和邮件里称呼你的名字，可留空"),
-      field("所在地（城市、国家）", el("input", { name: "location", maxlength: 120 })),
-      field("电话", el("input", { name: "phone", maxlength: 60, autocomplete: "tel" })),
-      field("微信", el("input", { name: "wechat", maxlength: 60 })));
+      field("微信", el("input", { name: "wechat", maxlength: 60 })),
+      locationField("", C),
+      phoneField("", C));
     const forms = [fa, fb, fc];
     const m = msgLine();
     const page = [
@@ -427,6 +584,7 @@
       const bad = nameErrors(d, true);
       if (!d.deptId) bad.push("deptId");
       if (!d.role) bad.push("role");
+      bad.push(...contactErrors(d));
       markForms(forms, bad);
       if (bad.length) return m.say([ERR.invalid, ...bad.map((f) => FIELD[f]).filter(Boolean)].join(" "), true);
       m.say("");
@@ -488,9 +646,9 @@
   }
 
   async function pageMe() {
-    const r = await api("/v1/desk/me");
+    const [r, C] = await Promise.all([api("/v1/desk/me"), countries().catch(() => [])]);
     const p = r.person;
-    if (!p && r.canCreate) return pageMeCreate(r);
+    if (!p && r.canCreate) return pageMeCreate(r, C);
     if (!p) {
       return show(head("我的"), card(h2(r.rejected ? "你建立的档案没有通过确认" : "人员档案里还没有你的记录"),
         el("p", null, "你现在用 ", el("b", null, HOME?.email || r.email || ""), " 登录。"),
@@ -509,12 +667,19 @@
 
     const cf = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
       field("常用名", el("input", { name: "preferredName", value: p.preferredName, maxlength: 60 }), "首页和邮件里称呼你的名字，可留空"),
-      field("所在地（城市、国家）", el("input", { name: "location", value: p.location, maxlength: 120 })),
-      field("电话", el("input", { name: "phone", value: p.phone, maxlength: 60, autocomplete: "tel" })),
       field("微信", el("input", { name: "wechat", value: p.wechat, maxlength: 60 })),
+      locationField(p.location, C),
+      phoneField(p.phone, C),
       wide("紧急联系人", el("input", { name: "emergencyContact", value: p.emergencyContact, maxlength: 200, placeholder: "姓名、关系、电话" }), "只有人力资源部能看到，用于紧急情况。"));
     const cm = msgLine();
-    const cb = el("button", { class: "btn primary", type: "button", onclick: () => act(cb, cm, () => api("/v1/desk/me", { method: "PATCH", body: formData(cf), form: cf }), { reload: false, ok: (x) => (x.changed.length ? `已保存：${x.changed.join("、")}` : "没有改动。") }) }, "保存");
+    const cb = el("button", { class: "btn primary", type: "button", onclick: () => {
+      const d = formData(cf);
+      // An old value nobody touched may stay as it was; a changed one must be complete.
+      const bad = contactErrors(d).filter((k) => d[k] !== (p[k] || ""));
+      markBad(cf, bad);
+      if (bad.length) return cm.say(bad.map((k) => FIELD[k]).join(" "), true);
+      return act(cb, cm, () => api("/v1/desk/me", { method: "PATCH", body: d, form: cf }), { reload: false, ok: (x) => (x.changed.length ? `已保存：${x.changed.join("、")}` : "没有改动。") });
+    } }, "保存");
     const contact = section("联系方式", "由你自己维护。同事和人力资源部联系你时用。",
       cf, el("div", { class: "actions" }, cb, cm, p.contactUpdated ? el("span", { class: "muted small" }, `上次更新 ${fmtTime(p.contactUpdated)}`) : null));
 

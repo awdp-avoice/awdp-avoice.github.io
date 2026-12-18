@@ -1230,7 +1230,7 @@
   // A record the person filed themselves: HR sets entity, type, department and role as confirmed, dates; or declines it.
   function confirmCard(p, opts) {
     const ch = opts.choices;
-    const entity = choose(ch.entity, p.Entity); const type = choose(ch.personType, p.PersonType); const rtype = choose(ch.roleType, p.RoleType || "成员", null);
+    const entity = choose(ch.entity, p.Entity); const type = choose(ch.personType, p.PersonType); const rtype = choose(ch.roleType, p.RoleType || (p.Role === "负责人" ? "负责人" : "成员"), null);
     const dept = choose((opts.departments || []).map((x) => [x.id, x.name]), p.deptId); const role = el("input", { maxlength: 60, value: p.Role || "" });
     const start = el("input", { type: "date", value: day(p.StartDate) || today() }); const prob = choose(ch.probation, p.ProbationTerm, "不设考核期");
     const term = el("input", { type: "date", value: day(p.TermEnd) }); const note = el("input", { maxlength: 500, placeholder: "不予确认时写明原因" });

@@ -45,9 +45,8 @@ ul { margin: 0 0 10px; }
 /* ------------------------------------------------------------------ shell: sidebar, sheet, phone top bar */
 .app #app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
 .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 10px 12px; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 6px 10px 8px; color: var(--ink); font-size: 15px; font-weight: 700; text-decoration: none; }
-.brand img { width: 26px; height: 26px; flex: none; }
-.brand small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); line-height: 1.3; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 4px 10px 10px; color: var(--ink); font-size: 15px; font-weight: 700; text-decoration: none; }
+.brand img { width: auto; height: 52px; flex: none; }
 .side-close { display: none; }
 .nav-group { margin-top: 18px; }
 .nav-group:first-child { margin-top: 10px; }
@@ -322,7 +321,7 @@ main:not(.sheet) { margin: 0 auto; padding: 28px; }
   .app #app { display: block; }
   .topbar { display: flex; position: sticky; top: 0; z-index: 20; height: 48px; align-items: center; gap: 4px; padding: 0 8px 0 4px; background: var(--chrome); }
   .topbar .title { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .topbar img { width: 24px; height: 24px; }
+  .topbar img.logo { width: auto; height: 30px; margin-right: 4px; }
   .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--ink); cursor: pointer; }
   .icon-btn:hover { background: var(--hover); }
   .icon-btn svg.i { width: 20px; height: 20px; color: var(--ink); }
