@@ -242,6 +242,8 @@
   async function warm(paths) { for (const p of paths) { if (CACHE.has(p) || INFLIGHT.has(p)) continue; await load(p).catch(() => {}); } }
 
   // ------------------------------------------------------------ shared state
+  // ME (GET /v1/me, 12-19): isHR = 人事 · 招募 (the recruitment pages), hrPeople = 人事 · 档案与变动, hrRoster = 人事 · 名册,
+  // hrAll = 人事 · 全部 (岗位清单 edits).
   let ME = null; let OPTIONS = null;
   const getOptions = async () => (OPTIONS ??= await api("/v1/options"));
   let TITLE = "人事工作台";
@@ -863,6 +865,104 @@
     legalNameZh: "中文法定姓名", givenNameEn: "英文名", familyNameEn: "英文姓", deptId: "部门", role: "岗位", note: "说明", no_change: "没有改动",
   };
 
+  // 人力跟进人 / 部门笔试/面试负责人 (12-19): type part of a name or address, pick from the UK directory and 人员档案.
+  // An address typed in full is checked as well. The input's value stays the work address, which is what is saved.
+  // interview(): "" when this person holds no interviews for the job, else what they do ("约面试", "一起面试"); then
+  // the check also says whether their calendar can take the Teams meeting.
+  let PICKER_SEQ = 0;
+  const CAL_HINT = {
+    ok: "", calendar_not_in_group: "不在本租户的「面试官」组里，申请人约面试时会建不了会议。请 IT 加进组。",
+    calendar_no_mailbox: "这个账号没有邮箱（没有 Exchange 许可），建不了 Teams 会议。", calendar_no_tenant: "这个地址不属于英国、美国或比利时租户，建不了面试会议。",
+    calendar_not_set_up: "这个租户还没开通面试日历，请联系 IT。", calendar_unavailable: "日历暂时查不到；保存没问题，约面试时会再检查。",
+  };
+  // The second interviewer of a 群面 is only invited: the meeting is in the HR lead's calendar.
+  const CAL_HINT_SECOND = {
+    ok: "", calendar_not_in_group: "读不到这个人的日历（不在「面试官」组），给申请人的时间不会避开他的忙碌时段；会议邀请照常发给他。",
+    calendar_no_mailbox: "这个账号没有邮箱，收不到会议邀请。", calendar_no_tenant: "", calendar_not_set_up: "", calendar_unavailable: "",
+  };
+  function personPicker({ value = "", name = "", prefer = () => "", interview = () => "", local = [] }) {
+    const id = `picker${++PICKER_SEQ}`;
+    const input = el("input", { type: "text", value, autocomplete: "off", spellcheck: "false", role: "combobox", "aria-autocomplete": "list",
+      "aria-expanded": "false", "aria-controls": id, placeholder: "输入姓名或邮箱，从列表里选" });
+    const list = el("ul", { class: "picker-list", id, role: "listbox", hidden: true });
+    const who = el("small", { class: "picker-who", "aria-live": "polite" });
+    let items = []; let active = -1; let timer = 0; let seq = 0; let checked = "";
+    const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); active = -1; };
+    const label = (p) => [p.name, p.nameZh ? `（${p.nameZh}）` : ""].join("");
+    const mark = (i) => {
+      active = i;
+      [...list.children].forEach((li, k) => li.setAttribute("aria-selected", k === i ? "true" : "false"));
+      if (i >= 0 && list.children[i]) { input.setAttribute("aria-activedescendant", list.children[i].id); list.children[i].scrollIntoView({ block: "nearest" }); }
+    };
+    const show = (people, note) => {
+      items = people;
+      fill(list, people.map((p, i) => el("li", { id: `${id}-${i}`, role: "option", "aria-selected": "false",
+        onmousedown: (e) => { e.preventDefault(); pick(p); } },
+        el("span", { class: "picker-name" }, label(p) || p.email, p.guest ? el("em", {}, "访客") : null),
+        el("span", { class: "picker-sub" }, [p.email, p.department].filter(Boolean).join(" · ")))),
+        !people.length && note ? el("li", { class: "picker-none", role: "presentation" }, note) : null);
+      list.hidden = !people.length && !note;
+      input.setAttribute("aria-expanded", list.hidden ? "false" : "true");
+      mark(people.length ? 0 : -1);
+    };
+    const localHits = (q) => {
+      const ql = q.toLowerCase();
+      return local.filter((p) => [p.name, p.email].some((x) => String(x || "").toLowerCase().includes(ql))).slice(0, 6);
+    };
+    const search = (q) => {
+      clearTimeout(timer);
+      if (q.length < 2 || EMAIL_FULL.test(q) && items.some((p) => p.email === q.toLowerCase())) { close(); return; }
+      const quick = localHits(q); if (quick.length) show(quick);
+      const mine = ++seq;
+      timer = setTimeout(async () => {
+        try {
+          const r = await api(`/v1/accounts/people?q=${encodeURIComponent(q)}&prefer=${encodeURIComponent(prefer() || "")}`, { nocache: true });
+          if (mine !== seq || document.activeElement !== input) return;
+          show(r.people || [], r.people?.length ? "" : (r.partial ? "通讯录暂时查不到，请直接填完整的工作邮箱。" : "没有找到。可以换个写法，或直接填完整的工作邮箱。"));
+        } catch { if (mine === seq) show([], "搜索暂时不可用，请直接填完整的工作邮箱。"); }
+      }, 250);
+    };
+    const say = (text, bad) => { fill(who, text); who.className = `picker-who${bad === "warn" ? " warn" : bad ? " bad" : ""}`; };
+    // Who the address in the box is, and (for an interviewer) whether the calendar works.
+    const check = async (force) => {
+      const v = input.value.trim().toLowerCase(); const role = interview();
+      const key = `${v}|${role}`;
+      if (!force && key === checked) return;
+      checked = key; input.classList.remove("bad-field");
+      if (!v) { say(""); return; }
+      if (!EMAIL_FULL.test(v)) { say("请从列表里选一个人，或填完整的工作邮箱。", true); return; }
+      say("正在核对……");
+      try {
+        const r = await api(`/v1/accounts/person?email=${encodeURIComponent(v)}${role ? "&interview=1" : ""}`, { nocache: true });
+        if (checked !== key) return;
+        if (!r.found) { say("找不到这个账号。请填英国租户里的工作邮箱；其他租户的同事要先被邀请为访客。", true); input.classList.add("bad-field"); return; }
+        const second = role === "一起面试";
+        const hint = role ? ((second ? CAL_HINT_SECOND : CAL_HINT)[r.calendar] ?? (second ? "" : CAL_HINT.calendar_unavailable)) : "";
+        const fine = !hint && (r.calendar === "ok" || second);
+        say(`${r.name || v}${role && fine ? `，可以${role}${r.calendar === "ok" ? "（日历正常）" : ""}` : ""}${hint ? `。${role}：${hint}` : ""}`,
+          !hint ? false : r.calendar === "calendar_unavailable" || (second && r.calendar === "calendar_not_in_group") ? "warn" : true);
+      } catch { if (checked === key) say(""); }
+    };
+    const pick = (p) => { input.value = p.email; close(); checked = ""; check(); };
+    input.addEventListener("input", () => { checked = ""; say(""); search(input.value.trim()); });
+    input.addEventListener("keydown", (e) => {
+      if (list.hidden || !items.length) { if (e.key === "ArrowDown" && input.value.trim().length >= 2) search(input.value.trim()); return; }
+      if (e.key === "ArrowDown") { e.preventDefault(); mark((active + 1) % items.length); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); mark((active - 1 + items.length) % items.length); }
+      else if (e.key === "Enter") { e.preventDefault(); if (items[active]) pick(items[active]); }
+      else if (e.key === "Escape") { e.preventDefault(); close(); }
+    });
+    input.addEventListener("blur", () => { setTimeout(() => { close(); check(); }, 120); });
+    if (value) say(name || "");
+    if (value && interview()) check();
+    return {
+      node: el("div", { class: "picker" }, input, list, who), input,
+      set(email, nm) { input.value = email || ""; checked = ""; say(nm || ""); if (email) check(); },
+      recheck() { if (input.value.trim()) check(); },
+    };
+  }
+  const EMAIL_FULL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
+
   async function jobForm(code) {
     loading();
     const [opts, jl] = await Promise.all([ME.isHR ? getOptions() : Promise.resolve(null), api("/v1/jobs")]);
@@ -878,10 +978,9 @@
       return el("label", { class: wide ? "wide" : "" }, label, input, help ? el("small", {}, help) : null, errs[key]);
     };
     const sel = (list, value, blank) => el("select", {}, blank ? el("option", { value: "" }, blank) : null, list.map((x) => el("option", { value: x, selected: x === value }, x)));
-    const people = el("datalist", { id: "people" }, opts.people.map((p) => el("option", { value: p.email }, p.name)));
     const dept = el("select", { onchange: () => {
       const d = opts.departments.find((x) => x.id === dept.value);
-      if (d?.head?.email && !field.assessorEmail.value) field.assessorEmail.value = d.head.email;
+      if (d?.head?.email && !field.assessorEmail.value) assessorPick.set(d.head.email, d.head.name);
       fillRoles();
     } }, el("option", { value: "" }, "请选择"), opts.departments.map((d) => el("option", { value: d.id, selected: d.id === j?.department?.id }, d.name)));
     // 岗位 (12-18): picked from the department's 岗位清单; the name, English name and type come with it. A job from
@@ -906,7 +1005,15 @@
       roleNote();
     };
     const hasTest = el("input", { type: "checkbox", checked: code ? s.hasTest : true });
-    const hasIv = el("input", { type: "checkbox", checked: code ? s.hasInterview : true, onchange: () => { ivWrap.hidden = !hasIv.checked; } });
+    const hasIv = el("input", { type: "checkbox", checked: code ? s.hasInterview : true, onchange: () => { ivWrap.hidden = !hasIv.checked; recheckPickers(); } });
+    // Who holds the interviews (as the booking in index.mjs does): 人力面试 and 群面 are booked in the HR lead's calendar,
+    // 负责人面试 in the assessor's; 群面 invites the assessor as well.
+    const ivMethod = () => (hasIv.checked && field.interviewMethod ? field.interviewMethod.value : "");
+    const hrPick = personPicker({ value: s.hrLead?.email || ME.email, name: s.hrLead?.name || (s.hrLead ? "" : ME.name), prefer: () => "hr", local: opts.people,
+      interview: () => (/人力面试|群面/.test(ivMethod()) ? "约面试" : "") });
+    const assessorPick = personPicker({ value: s.assessor?.email || "", name: s.assessor?.name || "", prefer: () => dept.value, local: opts.people,
+      interview: () => (/负责人面试/.test(ivMethod()) ? "约面试" : /群面/.test(ivMethod()) ? "一起面试" : "") });
+    const recheckPickers = () => { hrPick.recheck(); assessorPick.recheck(); };
     const needLetter = el("input", { type: "checkbox", checked: !!s.needLetter });
     const msg = el("p", { class: "msg", role: "status" });
 
@@ -926,13 +1033,14 @@
         fld("plus", "加分项", el("textarea", { rows: 3 }, j?.plus || ""), null, true)));
 
     const ivWrap = el("div", { class: "form", hidden: !(code ? s.hasInterview : true) },
-      fld("interviewMethod", "面试方式 *", sel(C.interviewMethod, s.interviewMethod, "请选择"), "负责人面试：由部门负责人约时间；群面：人力和部门负责人一起。"),
+      fld("interviewMethod", "面试方式 *", el("select", { onchange: () => recheckPickers() }, el("option", { value: "" }, "请选择"), C.interviewMethod.map((x) => el("option", { value: x, selected: x === s.interviewMethod }, x))),
+        "负责人面试：由部门笔试/面试负责人约时间；人力面试：由人力跟进人约时间；群面：人力跟进人约时间，部门负责人一起面试。"),
       fld("bookingLink", "面试预约链接", el("input", { type: "url", value: s.bookingLink || "", placeholder: "https://…" }), "有预约页面就填，通知里会带上。"));
 
     const internal = el("section", { class: "card" }, el("h2", {}, "内部设置", el("small", {}, "只在人事受限站点，申请人看不到")),
       el("div", { class: "form" },
-        fld("hrLeadEmail", "人力跟进人 *", el("input", { type: "email", list: "people", value: s.hrLead?.email || ME.email, placeholder: "工作邮箱" }), "之后这个岗位的申请都由这个人跟进。"),
-        fld("assessorEmail", "部门笔试/面试负责人 *", el("input", { type: "email", list: "people", value: s.assessor?.email || "", placeholder: "工作邮箱" }), "选部门后默认填部门负责人，可以改。负责出笔试题、看申请、面试。"),
+        fld("hrLeadEmail", "人力跟进人 *", hrPick.node, "之后这个岗位的申请都由这个人跟进。输入姓名或邮箱的开头，从列表里选。"),
+        fld("assessorEmail", "部门笔试/面试负责人 *", assessorPick.node, "选部门后默认填部门负责人，可以改。负责出笔试题、看申请、面试。"),
         fld("leadBy", "招募主导 *", sel(C.leadBy || ["人力主导", "部门主导"], s.leadBy || "人力主导"), "部门主导：部门笔试/面试负责人从申请进来起就能看到（含电话、微信），筛选到面试结果都由他决定，也能发第 6–8 封；部门确认录用后由人力接手。"),
         fld("screenMethod", "简历筛选方式 *", sel(C.screenMethod, s.screenMethod || "人力筛选"), "含「部门」时，部门负责人从申请进来起就能看到。"),
         fld("targetCount", "目标招募人数", el("input", { type: "number", min: 0, max: 999, value: s.targetCount ?? "" })),
@@ -940,7 +1048,9 @@
         el("label", { class: "check" }, hasIv, el("span", {}, "有面试")),
         el("label", { class: "check" }, needLetter, el("span", {}, "需要聘书")),
         fld("persona", "合适人选画像", el("textarea", { rows: 3 }, s.persona || ""), null, true)),
-      ivWrap, people);
+      ivWrap);
+    field.hrLeadEmail = hrPick.input; field.assessorEmail = assessorPick.input;
+    recheckPickers();
 
     const collect = (status) => ({
       job: {
@@ -1196,8 +1306,8 @@
     const all = params.get("all") === "1"; const q = (params.get("q") || "").trim(); const ql = q.toLowerCase();
     const hay = (p) => [p.name, p.WorkAccount, p.Department, p.netId, p.legal?.zh, `${p.legal?.given || ""} ${p.legal?.family || ""}`];
     const shown = list.filter((p) => (all || p.PersonStatus !== "离任") && (!q || hay(p).some((x) => String(x || "").toLowerCase().includes(ql))));
-    const filed = ME.isHR ? list.filter((p) => p.unconfirmed && p.PersonStatus !== "离任") : [];
-    const fixes = ME.isHR ? list.filter((p) => p.nameFix) : [];
+    const filed = ME.hrPeople ? list.filter((p) => p.unconfirmed && p.PersonStatus !== "离任") : [];
+    const fixes = ME.hrPeople ? list.filter((p) => p.nameFix) : [];
     const nm = el("span", { class: "msg", role: "status" });
     const netBtn = el("button", { class: "btn small", type: "button", onclick: async () => {
       netBtn.disabled = true;
@@ -1215,8 +1325,8 @@
     const recRow = (p, what) => el("li", {}, el("div", { class: "l1" }, el("a", { href: `#/people/${p.id}` }, p.name || "（未填）"), p.netId ? el("span", { class: "sub2" }, p.netId) : null),
       el("div", { class: "l2" }, what));
     show(
-      head(ME.isHR ? "人员" : "我部门的人员", el("span", { class: "count" }, String(shown.length))),
-      !ME.isHR && ME.headOf?.length ? el("p", { class: "sub" }, ME.headOf.join("、")) : null,
+      head(ME.hrPeople || ME.hrRoster ? "人员" : "我部门的人员", el("span", { class: "count" }, String(shown.length))),
+      !(ME.hrPeople || ME.hrRoster) && ME.headOf?.length ? el("p", { class: "sub" }, ME.headOf.join("、")) : ME.hrRoster && !ME.hrPeople ? el("p", { class: "sub" }, "人员名册（只读，不含私人联系方式）") : null,
       filed.length || fixes.length ? el("section", { class: "card accent" }, h2c("档案待处理", filed.length + fixes.length),
         el("ul", { class: "rows" },
           filed.map((p) => recRow(p, `本人在工作台建档，待确认 · ${[p.Department, p.Role, p.WorkAccount].filter(Boolean).join(" · ")}`)),
@@ -1226,8 +1336,8 @@
       el("section", { class: "card" },
         el("div", { class: "filters" },
           el("label", {}, "搜索", el("input", { type: "search", value: q, placeholder: "姓名、NetID、账号或部门", onchange: (e) => nav("q", e.target.value.trim()) })),
-          ME.isHR ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: all, onchange: (e) => nav("all", e.target.checked ? "1" : "") }), el("span", {}, "包括已离任")) : null,
-          ME.isHR ? el("div", { class: "actions" }, netBtn, nm) : null),
+          ME.hrPeople ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: all, onchange: (e) => nav("all", e.target.checked ? "1" : "") }), el("span", {}, "包括已离任")) : null,
+          ME.hrPeople ? el("div", { class: "actions" }, netBtn, nm) : null),
         shown.length ? tbl([["姓名", "id"], ["部门"], ["岗位"], ["人员类型", null, true], ["签约实体", null, true], ["任期结束", "date", true], ["账号", null, true], ["状态", "st"]],
           shown.map((p) => {
             const te = day(p.TermEnd);
@@ -1303,7 +1413,7 @@
     const l = p.legal || {};
     const facts = kv([["中文法定姓名", l.zh], ["英文名", l.given], ["英文姓", l.family], ["NetID", p.netId ? el("b", {}, p.netId) : "填好英文名和英文姓后生成"],
       ["建档方式", p.RecordSource || "人力建档"]], "cols2");
-    if (!ME.isHR) return el("section", { class: "card" }, el("h2", {}, "法定姓名和 NetID"), facts);
+    if (!ME.hrPeople) return el("section", { class: "card" }, el("h2", {}, "法定姓名和 NetID"), facts);
     const zh = el("input", { maxlength: 40, value: l.zh || "" }); const given = el("input", { maxlength: 60, value: l.given || "" });
     const family = el("input", { maxlength: 60, value: l.family || "" }); const reason = el("input", { maxlength: 300, placeholder: "例如：本人提供了护照，拼写有误" });
     const m = el("p", { class: "msg", role: "status" });
@@ -1367,21 +1477,21 @@
       el("p", { class: "sub" }, [p.netId, p.Department, p.Role, p.WorkAccount].filter(Boolean).join(" · ") || "—"),
       el("div", { class: "grid2" },
         stack(
-          ME.isHR && p.unconfirmed ? confirmCard(p, opts) : null,
-          ME.isHR && p.nameFix ? nameFixCard(p) : null,
+          ME.hrPeople && p.unconfirmed ? confirmCard(p, opts) : null,
+          ME.hrPeople && p.nameFix ? nameFixCard(p) : null,
           identityCard(p),
           el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["兼任部门", (p.concurrent || []).map((x) => x.name).join("、")], ["岗位", p.Role], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
             ["签约实体", p.Entity], ["入职日期", day(p.StartDate)], ["考核期", p.ProbationTerm], ["任期结束", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]], "cols2")),
           el("section", { class: "card" }, el("h2", {}, "账号", p.AccountStatus ? stag(p.AccountStatus) : null), kv([["工作账号", p.WorkAccount], ["账号方式", p.AccountMode], ["所在租户", p.AccountTenant],
             ["停用日期", day(p.DisabledOn)], ["许可已收回", p.AccountStatus === "已停用" ? yes(p.LicenseRemoved) : ""]], "cols2"),
             p.AccountError ? el("p", { class: "note bad" }, p.AccountError) : null),
-          ME.isHR ? el("section", { class: "card" }, el("h2", {}, "联系方式"), kv([["常用名", p.PreferredName], ["私人邮箱", p.PersonalEmail], ["电话", p.Phone], ["微信", p.WeChat], ["常驻地", p.Location],
+          ME.hrPeople ? el("section", { class: "card" }, el("h2", {}, "联系方式"), kv([["常用名", p.PreferredName], ["私人邮箱", p.PersonalEmail], ["电话", p.Phone], ["微信", p.WeChat], ["常驻地", p.Location],
             ["紧急联系人", p.EmergencyContact], ["本人上次更新", p.ContactUpdated ? fmtTime(p.ContactUpdated) : ""], ["来源申请", p.SourceApp]], "cols2"),
             el("p", { class: "muted small" }, "电话、微信、常驻地、紧急联系人和私人邮箱由本人在工作台（awdpi.org/desk/）更新。")) : null,
           form),
         el("aside", { class: "stack" },
           el("section", { class: "card" }, h2c("人员变动", d.changes.length), d.changes.length ? d.changes.map((c) => changeItem({ ...c, mine: false }, false)) : empty("没有人员变动记录。")),
-          ME.isHR && !p.unconfirmed ? certCard(p) : null,
+          ME.hrPeople && !p.unconfirmed ? certCard(p) : null,
           p.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), logList(p.OpLog)) : null)));
   }
   const t0 = today;
@@ -1477,8 +1587,8 @@
     ["home", "#/", "首页", "home", () => ME.isHR || ME.isAssessor],
     ["jobs", "#/jobs", "招聘", "jobs", () => ME.isHR || ME.isAssessor],
     ["apps", "#/apps", "申请", "apps", () => ME.isHR || ME.isAssessor],
-    ["people", "#/people", "人员", "people", () => ME.isHR || ME.isHead],
-    ["roles", "#/roles", "岗位清单", "roles", () => ME.isHR || ME.isHead],
+    ["people", "#/people", "人员", "people", () => ME.hrPeople || ME.hrRoster || ME.isHead],
+    ["roles", "#/roles", "岗位清单", "roles", () => ME.hrAll || ME.isHR || ME.isHead],
   ];
   const PAGE_DATA = {
     home: ["/v1/jobs", "/v1/applications"], jobs: ["/v1/jobs"], apps: ["/v1/jobs", "/v1/applications", "/v1/options"], people: ["/v1/people", "/v1/changes"],
@@ -1555,7 +1665,7 @@
       // After the first page, the pages most people open next are read one at a time in the background.
       if (!WARMED) {
         WARMED = true;
-        const next = [...(ME.isHR || ME.isAssessor ? ["/v1/jobs", "/v1/applications", "/v1/options"] : []), ...(ME.isHR || ME.isHead ? ["/v1/people", "/v1/changes", "/v1/options"] : [])];
+        const next = [...(ME.isHR || ME.isAssessor ? ["/v1/jobs", "/v1/applications", "/v1/options"] : []), ...(ME.hrPeople || ME.hrRoster || ME.isHead ? ["/v1/people", "/v1/changes", "/v1/options"] : [])];
         setTimeout(() => warm([...new Set(next)]), 800);
       }
     } catch (e) {
@@ -1574,9 +1684,9 @@
       ME = await api("/v1/me");
       const t = store.get();
       document.getElementById("who").replaceChildren(
-        el("b", {}, ME.name || t?.name || ""), el("span", {}, ME.isHR ? "人力资源部" : ME.isHead ? "部门负责人" : ME.isAssessor ? "笔试/面试负责人" : ME.email || ""),
+        el("b", {}, ME.name || t?.name || ""), el("span", {}, ME.isHR || ME.hrPeople || ME.hrRoster ? "人力资源部" : ME.isHead ? "部门负责人" : ME.isAssessor ? "笔试/面试负责人" : ME.email || ""),
         el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"));
-      if (!ME.isHR && !ME.isAssessor && !ME.isHead) {
+      if (!ME.isHR && !ME.isAssessor && !ME.isHead && !ME.hrPeople && !ME.hrRoster) {
         show(head("人事工作台"), card("你还没有可以处理的内容",
           el("p", {}, "已用 ", el("b", {}, ME.email || ""), " 登录。人事工作台给人力资源部、部门负责人和各岗位的笔试/面试负责人使用。"),
           el("p", { class: "muted" }, "如果你应该能看到某个岗位，请联系人力资源部把你设为这个岗位的负责人。"),
@@ -1585,7 +1695,7 @@
       }
       drawNav();
       // The menu shows waiting role proposals from the start, not only after the role list was opened.
-      if (ME.isHR) api("/v1/roles").then((d) => setCount("roles", roleAsks(d))).catch(() => {});
+      if (ME.hrAll) api("/v1/roles").then((d) => setCount("roles", roleAsks(d))).catch(() => {});
       window.addEventListener("hashchange", () => route());
       await route();
     } catch (e) {

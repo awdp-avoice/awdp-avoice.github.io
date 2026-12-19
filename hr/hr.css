@@ -405,3 +405,19 @@ main:not(.sheet) { margin: 0 auto; padding: 28px; }
 }
 .role-log > summary { margin-top: 8px; font-weight: 400; color: var(--muted); }
 .role-log > .log { margin-top: 8px; }
+
+/* Person picker (人力跟进人, 部门笔试/面试负责人): a text box with a result list under it. */
+.picker { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.picker-list { position: absolute; z-index: 20; top: 44px; left: 0; right: 0; margin: 0; padding: 4px; list-style: none; max-height: 300px; overflow-y: auto;
+  background: #fff; border: 1px solid var(--control); border-radius: var(--r-ctl); box-shadow: 0 8px 24px rgba(38, 24, 14, .12); }
+.picker-list li { display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-weight: 400; }
+.picker-list li[aria-selected="true"], .picker-list li:hover { background: var(--hover); }
+.picker-list .picker-name { font-size: 14px; color: var(--ink); }
+.picker-list .picker-name em { margin-left: 8px; font-style: normal; font-size: 12px; color: var(--muted); }
+.picker-list .picker-sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.picker-list li.picker-none { cursor: default; color: var(--muted); font-size: 13px; }
+.picker-list li.picker-none:hover { background: none; }
+.form label .picker-who { font-size: 13px; font-weight: 400; color: var(--ok-text); line-height: 1.5; }
+.form label .picker-who:empty { display: none; }
+.form label .picker-who.bad { color: var(--bad-text); }
+.form label .picker-who.warn { color: var(--warn-text); }

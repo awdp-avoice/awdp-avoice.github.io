@@ -8518,5 +8518,17 @@
                 hreflang="zh-CN"
                 href="https://awdpi.org/zh-cn/support-us/"
                 />
+  </url><url>
+    <loc>https://awdpi.org/zh-cn/join/</loc>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://awdpi.org/join/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://awdpi.org/zh-cn/join/"
+                />
   </url>
 </urlset>
