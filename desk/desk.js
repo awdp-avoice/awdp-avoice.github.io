@@ -108,7 +108,8 @@
     已提交: "new", 待原负责人审批: "go", 待新负责人审批: "go", 待人力负责人审批: "go", 待办理账号: "warn", 已完成: "ok", 驳回: "stop",
     在职: "ok", 休假: "warn", 离任: "stop", 发布: "ok", 已撤下: "stop", 置顶: "new", 紧急: "warn",
     治理机构: "stop", 部门: "go", 办公室: "new", 处: "wait",
-    "等 IT 加组": "warn", 生效: "ok", 已到期: "stop", 已撤销: "stop", 代理: "new",
+    "等 IT 加组": "warn", 生效: "ok", 已到期: "stop", 已撤销: "stop", 代理: "new", 已由规则接替: "stop", 规则: "go", 手动: "new", 临时例外: "warn",
+    启用: "ok", 停用: "stop",
     已在微软: "ok", 待迁移: "warn", 迁移中: "go", 不迁: "stop", L1: "ok", L2: "go", L3: "warn", L4: "bad",
     未接入: "warn", 已授权应用: "go", 已加只读组: "ok", 出错: "bad",
   };
@@ -196,7 +197,7 @@
   const ERR = {
     forbidden: "你没有权限做这件事。", not_found: "找不到这条记录，或者你没有权限看。", invalid: "有内容没填或填得不对，请看标红的地方。",
     internal: "出错了，请稍后再试。", sharepoint_unavailable: "SharePoint 暂时连不上，请稍后再试。",
-    desk_not_open: "工作台还在试运行，目前只对人力资源部、部门负责人、组织架构管理员和 IT 开放。",
+    desk_not_open: "工作台还在试运行，目前只对人力资源部、部门负责人、超级管理员和 IT 开放。",
     too_soon: "刚发过验证码，请一分钟后再试。", code_expired: "验证码已过期，请重新发送。", code_locked: "验证码错误次数太多，请重新发送。",
     certificate_unavailable: "证明服务暂时连不上，请稍后再试。", certificate_void: "这份证明已作废。", already_left: "你已经离任，不能开在任证明，可以开志愿服务证明。",
     agreements_unavailable: "协议服务暂时连不上，请稍后再试。", change_open: "你还有一条没办完的人员变动，办完再申请新的。",
@@ -204,7 +205,7 @@
     not_open: "这条记录已经处理过了。", accounts_unavailable: "账号服务暂时连不上，请稍后再试。",
     record_exists: "你已经有人员档案了，刷新一下页面。", possible_duplicate: "人员档案里已经有同名的人。为免重复建档，请联系人力资源部，把你的账号关联到已有档案。",
     record_unconfirmed: "你的档案还在等人力资源部确认，确认后才能办理。",
-    roles_not_on: "角色表还没有启用，现在还不能在这里授予角色或设代理。", duplicate: "这个人在同一范围已经有这个角色了。", last_org_admin: "不能撤销最后一位组织架构管理员。",
+    roles_not_on: "角色表还没有启用，现在还不能在这里授予角色或设代理。", duplicate: "这个人在同一范围已经有这个角色了。", last_org_admin: "不能撤销最后一位超级管理员。",
     files_not_ready: "文件地图还没有启用。", site_readers_unavailable: "站点只读服务暂时连不上，请稍后再试。",
   };
   const FIELD = {
@@ -311,7 +312,7 @@
     navEl.replaceChildren(...[
       el("div", { class: "nav-group" }, items.filter((n) => n[4] === 0).map(link)),
       admin.length ? el("div", { class: "nav-group" }, el("p", null, "管理"), admin.map(link)) : null,
-      HOME.roles.hr || HOME.roles.head ? el("div", { class: "nav-group" }, el("p", null, "其他"),
+      HOME.roles.hr || HOME.roles.hrRecruit || HOME.roles.hrPeople || HOME.roles.hrRoster || HOME.roles.head ? el("div", { class: "nav-group" }, el("p", null, "其他"),
         el("a", { href: "/hr/" }, icon("hr"), el("span", null, "人事工作台"), el("span", { class: "ext" }, icon("out")))) : null].filter(Boolean));
     navEl.hidden = false;
     document.getElementById("who").replaceChildren(el("b", null, HOME.name), el("span", null, HOME.email),
@@ -834,7 +835,7 @@
         : u.channel ? `${u.channel.type}频道，在「${byId.get(u.channel.host)?.name || ""}」的 Team 里${u.channel.made ? "" : "（等待建立）"}` : "不单独建群，成员在上级的 Team 里";
       const chg = el("div");
       const acts = u.canPropose.length ? el("div", { class: "actions" }, u.canPropose.map((k) => el("button", { class: `btn small${k === "停用" || k === "合并" ? " danger" : ""}`, type: "button", onclick: () => changeForm(k, u, chg) }, k)))
-        : el("p", { class: "muted small" }, "你不能调整这个单位。部门负责人可以在自己部门下增减、改名处；其他调整由组织架构管理员做。");
+        : el("p", { class: "muted small" }, "你不能调整这个单位。部门负责人可以在自己部门下增减、改名处；其他调整由超级管理员做。");
       const nRoles = roleData ? roleData.roles.filter((r) => r.deptId === u.id && r.status === "启用").length : 0;
       const rolesCard = roleData ? card(h2("岗位", nRoles, HOME?.roles?.hr ? el("a", { href: "/hr/#/roles" }, "在人事工作台打开") : null),
         AWDPIRoles.block(roleHelpers, roleData, u.id)) : null;
@@ -896,7 +897,7 @@
         if (f.ownTeam) payload.ownTeam = f.ownTeam.checked;
         if (payload.sort !== undefined) payload.sort = Number(payload.sort);
         return api("/v1/org/changes", { method: "POST", form: f, body: { kind, deptId: u && kind !== "新增部门" && kind !== "新增处" ? u.id : undefined, payload, effectiveDate: d.effectiveDate, decision: d.decision } });
-      }, { ok: (x) => (x.status === "待确认" ? "已提交，等组织架构管理员确认。" : x.status === "已执行" ? "已生效。Teams 会在 15 分钟内跟着调整。" : x.status === "待生效" ? "已登记，到生效日自动执行。" : `状态：${x.status}`) }) }, kind === "停用" || kind === "合并" ? `确认${kind}` : "提交");
+      }, { ok: (x) => (x.status === "待确认" ? "已提交，等超级管理员确认。" : x.status === "已执行" ? "已生效。Teams 会在 15 分钟内跟着调整。" : x.status === "待生效" ? "已登记，到生效日自动执行。" : `状态：${x.status}`) }) }, kind === "停用" || kind === "合并" ? `确认${kind}` : "提交");
       box.replaceChildren(el("div", { class: "chg" }, el("h3", null, kind === "新增部门" ? "新增部门、办公室或治理机构" : `${kind}${u ? `：${u.label}` : ""}`), impactBox, f,
         el("div", { class: "actions" }, go, el("button", { class: "btn", type: "button", onclick: () => box.replaceChildren() }, "取消"), m)));
       f.querySelector("input:not([type=hidden]),select")?.focus();
@@ -1098,9 +1099,12 @@
   // ------------------------------------------------------------ 角色与授权 (12-19)
   // What each role adds, for the grant form's preview. The backend's capsOf() is what counts.
   const ROLE_DESC = {
-    组织架构管理员: "分配角色、改组织架构、改岗位清单、发公告、看管理层看板、资产台账、全部操作记录和文件地图；进「管理层只读」",
+    超级管理员: "工作台的最高角色（不是微软的全局管理员）：分配角色、改组织架构、改岗位清单、发公告、看管理层看板、资产台账、全部操作记录和文件地图；进「管理层只读」",
     管理层成员: "看角色表、管理层看板、资产台账、全部操作记录和文件地图；进「管理层只读」（只读，不能改）",
-    人力资源: "管理全部人员、人员变动和招募，改岗位清单，发公告，看人事部分的操作记录",
+    "人事 · 全部": "管理全部人员、人员变动和招募，改岗位清单，发公告，看人事部分的操作记录",
+    "人事 · 档案与变动": "全机构人员档案（含联系方式）、本人建档确认、证明、人员变动的人力环节",
+    "人事 · 招募": "全部招募：岗位、申请、笔试面试、录用和开通账号；可以提议岗位",
+    "人事 · 名册": "全机构人员名册（只读，不含私人联系方式）",
     "IT 支持": "处理工单、执行申请、成员复查、租户概况、改资产台账、文件地图全部条目（选主体时只管那个主体的工单和租户）",
     财务管理员: "改资产与到期台账（选主体时只管那个主体）",
     传播管理员: "发公告（全体或各租户）",
@@ -1149,15 +1153,90 @@
     const m = msgLine();
     const deleg = x.kind === "代理" ? el("span", { class: "sub2" }, withRole ? x.caps.join("、") : `代 ${x.delegator} 办 ${x.caps.join("、")}`) : null;
     return { cells: [[x.name, el("span", { class: "sub2" }, x.email)], ...(withRole ? [[x.kind === "代理" ? `代理（代 ${x.delegator}）` : x.role, deleg]] : []),
-      withRole || !deleg ? x.scope : [x.scope, deleg], x.end || "—", [tag(x.status), x.groupState === "等移出" ? [" ", el("span", { class: "tag t-warn" }, "等移出组")] : null],
-      [x.basis ? el("span", { class: "sub2" }, `依据：${x.basis}`) : null, el("span", { class: "sub2" }, `授予：${x.grantedBy}${x.confirmedBy ? `；确认：${x.confirmedBy.replace(/（.*$/, "")}` : ""}`)],
+      withRole || !deleg ? x.scope : [x.scope, deleg], x.source === "规则" && x.status === "生效" ? el("span", { class: "muted small" }, "跟岗位走") : x.end || "—",
+      [tag(x.status), x.groupState === "等移出" ? [" ", el("span", { class: "tag t-warn" }, "等移出组")] : null],
+      [tag(x.source), " ", x.basis ? el("span", { class: "sub2" }, x.source === "规则" ? x.basis.replace(/^规则 #\d+：/, "") : `依据：${x.basis}`) : null,
+        x.source === "规则" ? null : el("span", { class: "sub2" }, `授予：${x.grantedBy}${x.confirmedBy ? `；确认：${x.confirmedBy.replace(/（.*$/, "")}` : ""}`)],
       [accessButtons(x, m), m]] };
   };
-  const GRANT_COLS = [["人", "id"], ["角色"], ["范围"], ["到期", "date", true], ["状态", "st"], ["依据", null, true], ["", "act"]];
+  const GRANT_COLS = [["人", "id"], ["角色"], ["范围"], ["到期", "date", true], ["状态", "st"], ["来源和依据", null, true], ["", "act"]];
   const GRANT_COLS_BY_ROLE = GRANT_COLS.filter(([h]) => h !== "角色");
 
+  // 自动规则 (12-19): rules give permissions by unit and position; 超级管理员 add, change and stop them here.
+  function rulesCard(rules, units) {
+    const MODE = { shadow: "自动规则在试运行：只计算会给谁、收回谁，还没有真正生效。", test: "自动规则在测试：只有测试部门的规则真正生效，其他规则只计算。", off: "自动规则还没有启用。" };
+    const askBasis = (what) => prompt(`${what}的依据（管理层决定、纪要或原因）`);
+    const ruleButtons = (x, m) => {
+      if (!rules.canEdit) return null;
+      const next = x.status === "启用" ? "停用" : "启用";
+      return el("button", { class: `btn small${next === "停用" ? " danger" : ""}`, type: "button", onclick: async (e) => {
+        const b = e.currentTarget;
+        let pv;
+        try { pv = await api("/v1/access/rules/preview", { method: "POST", body: { id: x.id, status: next } }); } catch (err) { m.say(err.message, true); return; }
+        const lines = [...pv.lose.map((t) => `失去：${t}`), ...pv.gain.map((t) => `得到：${t}`)];
+        if (!confirm(`${next}「${x.text}」？\n\n${lines.length ? lines.slice(0, 30).join("\n") + (lines.length > 30 ? `\n……共 ${lines.length} 项` : "") : "没有人的权限会变。"}`)) return;
+        const basis = askBasis(next); if (!basis) return;
+        return act(b, m, () => api(`/v1/access/rules/${x.id}`, { method: "POST", body: { action: next, basis } }), { ok: `已${next}。` });
+      } }, next);
+    };
+    const rows = rules.rules.map((x) => {
+      const m = msgLine();
+      return { cells: [
+        [x.pkg, el("span", { class: "sub2" }, x.text.replace(/ → .*$/, "")), x.notes ? el("span", { class: "sub2" }, x.notes) : null],
+        x.people.length ? el("details", null, el("summary", null, `${x.count} 人`), el("p", { class: "small" }, x.people.join("、"))) : `${x.count} 人`,
+        [tag(x.status), x.status === "启用" && !x.applied ? [" ", el("span", { class: "tag t-wait" }, "只计算")] : null],
+        el("span", { class: "sub2" }, x.basis),
+        [ruleButtons(x, m), m],
+      ] };
+    });
+    let form = null;
+    if (rules.canEdit) {
+      const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() });
+      const pkg = sel("pkg", rules.packages.map((p) => [p, p]));
+      const unit = sel("unitId", [["", "全部单位（要选岗位类型或岗位）"], ...units.map((u) => [u.id, u.label])]);
+      const kids = el("input", { type: "checkbox", name: "withChildren", checked: true });
+      const kind = sel("roleKind", [["", "任意岗位类型"], ...rules.kinds.map((k) => [k, `${k}类岗位`])]);
+      const posBox = el("div", { class: "wide-span" });
+      const scopeBox = el("div", { class: "wide-span" });
+      const out = el("div", { class: "note wide", hidden: true });
+      const drawPos = () => {
+        const under = new Set(unit.value ? [unit.value] : []);
+        if (unit.value && kids.checked) { let grew = true; while (grew) { grew = false; for (const u of units) if (under.has(u.parentId) && !under.has(u.id)) { under.add(u.id); grew = true; } } }
+        const list = [...under].flatMap((id) => (rules.positions[id] || []).map((p) => ({ ...p, unit: units.find((u) => u.id === id)?.label || "" })));
+        posBox.replaceChildren(list.length ? group("只给这些岗位（不选就是任意岗位）", el("div", { class: "checks scroll" }, list.map((p) => check(el("input", { type: "checkbox", name: "roleIds", value: p.id }), `${p.unit} · ${p.name}`)))) : "");
+      };
+      const drawScope = () => {
+        const sc = rules.scopes[pkg.value] || ["全机构"];
+        scopeBox.replaceChildren(sc.length > 1 ? field("范围", sel("scopeKind", sc.map((x) => [x, x === "主体" ? "某个主体" : x]))) : el("p", { class: "muted small" }, `范围：${sc[0]}${sc[0] === "本单位" ? "（命中的人所在的单位，含下级）" : ""}`),
+          sc.includes("主体") ? field("主体", sel("entity", rules.entities)) : "");
+        const sk = scopeBox.querySelector('[name="scopeKind"]'); const ent = scopeBox.querySelector('[name="entity"]');
+        if (sk && ent) { const sync = () => { ent.closest("label").hidden = sk.value !== "主体"; }; sk.addEventListener("change", sync); sync(); }
+      };
+      unit.addEventListener("change", drawPos); kids.addEventListener("change", drawPos); pkg.addEventListener("change", drawScope);
+      f.append(field("权限包", pkg), field("单位", unit), check(kids, "包括下级单位"), field("岗位类型", kind), posBox, scopeBox,
+        wide("依据", el("input", { name: "basis", maxlength: 500, placeholder: "管理层决定、纪要或原因" }), "必填，记进操作记录"),
+        wide("备注", el("input", { name: "notes", maxlength: 500 })), out);
+      drawPos(); drawScope();
+      const body = () => { const d = formData(f); return { pkg: d.pkg, unitId: d.unitId, withChildren: kids.checked, roleKind: d.roleKind, roleIds: checked(f, "roleIds"), scopeKind: d.scopeKind, entity: d.entity, basis: d.basis, notes: d.notes }; };
+      const m = msgLine();
+      const pv = el("button", { class: "btn", type: "button", onclick: () => act(pv, m, async () => {
+        const x = await api("/v1/access/rules/preview", { method: "POST", body: body(), form: f });
+        out.hidden = false;
+        out.replaceChildren(el("b", null, x.text), el("p", null, `会命中 ${x.count} 人。`),
+          x.gain.length ? el("p", null, `得到：${x.gain.join("；")}`) : el("p", null, "没有人会多出权限。"), ...(x.lose.length ? [el("p", null, `失去：${x.lose.join("；")}`)] : []));
+        return x;
+      }, { reload: false }) }, "预览");
+      const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, () => api("/v1/access/rules", { method: "POST", body: body(), form: f }),
+        { ok: (x) => `已加规则${x.result?.added ? `，${x.result.added} 人已得到权限` : ""}。` }) }, "加规则");
+      form = el("details", null, el("summary", null, "加一条规则"), f, el("div", { class: "actions" }, pv, go, m));
+    }
+    return card(h2("自动规则", rules.rules.length), MODE[rules.mode] ? el("p", { class: "note" }, MODE[rules.mode]) : null,
+      el("p", { class: "muted small" }, "按人员档案里的单位和岗位自动给权限，调岗、离任时自动收回。只认人力确认过的档案。规则只有超级管理员能改，每次改动记进操作记录。"),
+      rows.length ? tbl([["规则", "id"], ["命中"], ["状态", "st"], ["依据", null, true], ["", "act"]], rows) : empty("还没有规则。"), form);
+  }
+
   async function pageAccess() {
-    const r = await api("/v1/access");
+    const [r, rules] = await Promise.all([api("/v1/access"), api("/v1/access/rules").catch(() => null)]);
     const off = r.mode !== "on" ? el("p", { class: "note" }, r.mode === "shadow"
       ? "角色表在对照试运行：现在仍按 Entra 组、部门表和主体表判断权限，这里的记录和旧来源对照，有差别会记进日志。对照一致后切换为角色表生效。"
       : "角色表还没有启用：现在仍按 Entra 组、部门表和主体表判断权限。") : null;
@@ -1175,6 +1254,8 @@
     };
     q.addEventListener("input", drawList); drawList();
 
+    // Hand grants (12-19): 超级管理员, 管理层成员, 主体负责人 with a decision; anything else is a 临时例外 (a reason, at most 6 months).
+    const manual = r.manualRoles || [];
     let form = null;
     if (r.canGrant && r.grantable.length && r.mode === "on") {
       const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() });
@@ -1185,11 +1266,14 @@
         while (grew) { grew = false; for (const u of r.units) if (out.has(u.parentId) && !out.has(u.id)) { out.add(u.id); grew = true; } }
         return [...out];
       })();
-      const role = sel("role", r.grantable);
+      const role = sel("role", [...r.grantable.filter((n) => manual.includes(n)), ...r.grantable.filter((n) => !manual.includes(n))].map((n) => [n, manual.includes(n) ? n : `${n}（临时例外）`]));
       const scopeBox = el("div", { class: "wide-span" });
       const preview = el("p", { class: "note wide-span" });
+      const end = el("input", { name: "end", type: "date", min: addDays(r.today, 1) });
+      const endHint = el("small");
       const drawScope = () => {
         const c = r.catalogue.find((x) => x.name === role.value);
+        const exception = !manual.includes(c.name);
         const kids = [];
         if (c.scopes.length > 1) kids.push(field("范围", sel("scopeKind", c.scopes.map((s) => [s, s === "主体" ? "某个主体" : s]))));
         if (c.scopes.includes("主体")) kids.push(field("主体", sel("entity", r.entities)));
@@ -1197,12 +1281,15 @@
         scopeBox.replaceChildren(...kids);
         const sk = scopeBox.querySelector('[name="scopeKind"]'); const ent = scopeBox.querySelector('[name="entity"]');
         if (sk && ent) { const sync = () => { ent.closest("label").hidden = sk.value !== "主体"; }; sk.addEventListener("change", sync); sync(); }
-        preview.textContent = `授予后会多出：${ROLE_DESC[c.name] || ""}。${c.level === 4 ? "4 级角色要另一位组织架构管理员确认。" : ""}${c.group ? "确认后还要 IT 把这个人加进对应的 Entra 组才生效。" : ""}`;
+        end.max = exception ? r.exceptionEnd : r.maxEnd;
+        end.value = addDays(r.today, exception ? 30 : 365);
+        endHint.textContent = exception ? "临时例外最长 6 个月" : "最长 24 个月";
+        preview.textContent = `授予后会多出：${ROLE_DESC[c.name] || ""}。${exception ? "这是临时例外：平时这个权限由自动规则按单位和岗位给，手动给要写原因，最长 6 个月。" : ""}${c.level === 4 ? "4 级角色要另一位超级管理员确认。" : ""}${c.group ? "确认后还要 IT 把这个人加进对应的 Entra 组才生效。" : ""}`;
       };
       role.addEventListener("change", drawScope);
       f.append(group("人", who.el, el("small", null, "从名册里选，或者直接填工作邮箱")), field("角色", role), scopeBox,
-        field("到期日", el("input", { name: "end", type: "date", min: addDays(r.today, 1), max: r.maxEnd, value: addDays(r.today, 365) }), "最长 24 个月"),
-        wide("依据", el("input", { name: "basis", maxlength: 500, placeholder: "管理层决定的编号、日期或纪要链接" }), "组织架构管理员、管理层成员、人力资源、主体负责人必填"), preview);
+        el("label", null, "到期日", end, endHint),
+        wide("依据", el("input", { name: "basis", maxlength: 500, placeholder: "管理层决定的编号、日期或纪要链接；临时例外写清原因" }), "必填"), preview);
       drawScope();
       const m = msgLine();
       const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, () => {
@@ -1210,13 +1297,16 @@
         const body = { email: d.email, role: d.role, scopeKind: d.scopeKind, entity: d.entity, units: checked(f, "units"), withChildren: !!f.withChildren?.checked, end: d.end, basis: d.basis };
         if (!body.email) { markBad(f, ["email"]); throw Object.assign(new Error(FIELD.person), { fields: [] }); }
         return api("/v1/access", { method: "POST", body, form: f });
-      }, { ok: (x) => (x.status === "生效" ? "已授予，已生效。" : x.status === "待确认" ? "已提交，等另一位组织架构管理员确认。" : "已授予，等 IT 加进 Entra 组后生效。") }) }, HOME?.roles.orgAdmin ? "授予" : "提议协理");
-      form = card(h2(HOME?.roles.orgAdmin ? "授予角色" : "提议单位协理"), HOME?.roles.orgAdmin ? null : el("p", { class: "muted small" }, "你可以为自己负责的单位提议协理，组织架构管理员确认后生效。"), f, el("div", { class: "actions" }, go, m));
+      }, { ok: (x) => (x.status === "生效" ? "已授予，已生效。" : x.status === "待确认" ? "已提交，等另一位超级管理员确认。" : "已授予，等 IT 加进 Entra 组后生效。") }) }, HOME?.roles.orgAdmin ? "授予" : "提议协理");
+      form = card(h2(HOME?.roles.orgAdmin ? "手动授予" : "提议单位协理"),
+        el("p", { class: "muted small" }, HOME?.roles.orgAdmin ? "只用于超级管理员、管理层成员、主体负责人，以及有到期日的临时例外。其他权限请加自动规则。" : "你可以为自己负责的单位提议协理（临时例外，最长 6 个月），超级管理员确认后生效。"),
+        f, el("div", { class: "actions" }, go, m));
     }
     const heads = card(h2("单位负责人", r.heads.length), el("p", { class: "muted small" }, "来自部门表，不在角色表里。换负责人请走人员变动「新任负责人」。"),
       r.heads.length ? tbl([["单位", "id"], ["负责人"], ["邮箱", null, true]], r.heads.map((x) => ({ cells: [x.unit, x.name, x.email] }))) : empty("部门表里还没有填负责人。"));
-    show(head("角色与授权"), el("p", { class: "sub" }, "谁在工作台有哪些权限、管哪些单位、到什么时候、依据是什么。工作台的角色不对应微软的任何管理员角色。"), off,
+    show(head("角色与授权"), el("p", { class: "sub" }, "谁在工作台有哪些权限、从哪来、管哪些单位、依据是什么。权限有三种来源：部门表的负责人、按单位和岗位的自动规则、超级管理员的手动授予。工作台的角色不对应微软的任何管理员角色。"), off,
       pending.length ? card(h2("待处理", pending.length), tbl(GRANT_COLS, pending.map((x) => grantRow(x)))) : null,
+      rules ? rulesCard(rules, r.units) : null,
       el("div", { class: "grid" }, el("div", { class: form ? "s7" : "s12" }, card(h2("角色表", r.rows.length, q), box)), form ? el("div", { class: "s5" }, form) : null),
       heads);
   }
@@ -1229,7 +1319,9 @@
       kids.push(r.caps.length ? kv(r.caps.map((c) => [c.label, c.scope || "本人"]), "cols2") : el("p", { class: "muted" }, "你只有普通成员的权限：自己的信息、申请、工单。"));
       if (r.heads.length) kids.push(el("p", { class: "muted small" }, `你是 ${r.heads.join("、")} 的负责人（来自部门表）。`));
       if (r.grants.length) kids.push(el("h3", null, "我的角色"), el("ul", { class: "rows" }, r.grants.map((g) => el("li", null, el("div", { class: "l1" }, el("span", null, g.role), tag(g.status)),
-        el("div", { class: "l2" }, [g.scope, g.end ? `到 ${g.end}` : null, `授予：${g.grantedBy}`, g.basis ? `依据：${g.basis}` : null].filter(Boolean).join(" · "))))));
+        el("div", { class: "l2" }, (g.source === "规则"
+          ? [g.scope, `自动规则：${String(g.basis || "").replace(/^规则 #\d+：/, "")}`, "跟你的单位和岗位走"]
+          : [g.scope, g.source === "临时例外" ? "临时例外" : null, g.end ? `到 ${g.end}` : null, `授予：${g.grantedBy}`, g.basis ? `依据：${g.basis}` : null]).filter(Boolean).join(" · "))))));
       if (r.delegatedToMe.length) kids.push(el("h3", null, "别人委托给我的"), el("ul", { class: "rows" }, r.delegatedToMe.map((g) => el("li", null,
         el("div", { class: "l1" }, el("span", null, `代 ${g.delegator} 办：${g.caps.join("、")}`), tag(g.status)), el("div", { class: "l2" }, `${g.scope} · ${g.start} 到 ${g.end}`)))));
       if (r.delegatedByMe.length) kids.push(el("h3", null, "我设的代理"), el("ul", { class: "rows" }, r.delegatedByMe.map((g) => {
@@ -1253,7 +1345,7 @@
       }
       box.replaceChildren(...kids);
     }).catch((e) => { if (e !== STALE) box.replaceChildren(el("p", { class: "msg bad" }, e.message)); });
-    return section("我的权限", "你在工作台能做什么、谁给的、到什么时候。觉得给多了或不对，请联系组织架构管理员。", box);
+    return section("我的权限", "你在工作台能做什么、谁给的、到什么时候。觉得给多了或不对，请联系超级管理员。", box);
   }
 
   // ------------------------------------------------------------ 文件 (文件地图, 12-19)
