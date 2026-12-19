@@ -859,7 +859,7 @@
   const FIELD_ZH = {
     name: "岗位名称", departmentId: "部门", roleType: "岗位类型", description: "职位描述", requirements: "任职要求", probation: "考核期", deadline: "截止日期",
     screenMethod: "简历筛选方式", leadBy: "招募主导", interviewMethod: "面试方式", targetCount: "目标人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
-    assessorEmail: "部门笔试/面试负责人", entity: "隶属实体", termEnd: "任期结束日期", startDate: "开始日期", template: "邮件", accountMode: "工作账号", status: "状态",
+    assessorEmail: "部门笔试/面试负责人", entity: "隶属实体", termEnd: "任期结束日期", startDate: "开始日期", makeHead: "登记为负责人（单位已有负责人，或岗位不是负责人类）", template: "邮件", accountMode: "工作账号", status: "状态",
     personType: "人员类型", accountName: "账号用户名", type: "变动类型", effectiveDate: "生效日期", reason: "原因", toDeptId: "新部门",
     toRole: "新岗位", newTermEnd: "新任期结束日期", opinion: "意见", roleId: "岗位",
     legalNameZh: "中文法定姓名", givenNameEn: "英文名", familyNameEn: "英文姓", deptId: "部门", role: "岗位", note: "说明", no_change: "没有改动",
@@ -1377,19 +1377,38 @@
     const ch = opts.choices;
     const entity = choose(ch.entity, p.Entity); const type = choose(ch.personType, p.PersonType);
     const role = roleSelect(opts, p.deptId, p.RoleId || p.Role);
-    const dept = choose((opts.departments || []).map((x) => [x.id, x.name]), p.deptId); dept.addEventListener("change", () => role.refill(dept.value));
+    const dept = choose((opts.departments || []).map((x) => [x.id, x.name]), p.deptId);
+    // 「同时登记为本单位负责人」: shown for a 负责人-type role; ticked when the unit has no head yet. A unit with another head
+    // keeps it (换人 is a 新任负责人 change).
+    const headBox = el("input", { type: "checkbox" }); const headHint = el("small", {});
+    const headRow = el("label", { class: "check wide" }, headBox, el("span", {}, "同时登记为本单位负责人"), headHint);
+    const syncHead = () => {
+      const u = (opts.departments || []).find((x) => x.id === dept.value);
+      const r = ((opts.roles || {})[dept.value] || []).find((x) => x.id === role.value);
+      const cur = String(u?.head?.email || "").toLowerCase(); const me = String(p.WorkAccount || "").toLowerCase();
+      headRow.hidden = !(r && r.kind === "负责人" && u);
+      if (headRow.hidden) { headBox.checked = false; return; }
+      headBox.disabled = !!cur; headBox.checked = !cur;
+      headHint.textContent = cur === me ? `ta 已经是「${u.name}」的负责人。`
+        : cur ? `「${u.name}」已有负责人 ${u.head.name || u.head.email}。要换人，确认档案后走人员变动「新任负责人」。`
+        : `勾上后 ta 写进部门表，成为「${u.name}」的负责人：审批本单位的人员变动、提议单位协理，显示在组织架构里。岗位只管单位里的一块（比如某个团队负责人）的，请取消勾选。`;
+    };
+    dept.addEventListener("change", () => { role.refill(dept.value); syncHead(); });
+    role.addEventListener("change", syncHead);
+    syncHead();
     const start = el("input", { type: "date", value: day(p.StartDate) || today() }); const prob = choose(ch.probation, p.ProbationTerm, "不设考核期");
     const term = el("input", { type: "date", value: day(p.TermEnd) }); const note = el("input", { maxlength: 500, placeholder: "不予确认时写明原因" });
     const m = el("p", { class: "msg", role: "status" });
     const ok = el("button", { class: "btn primary", type: "button" }, "确认档案");
     ok.addEventListener("click", postThen(ok, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "confirm", entity: entity.value, personType: type.value,
-      deptId: dept.value, roleId: role.value, startDate: start.value, probation: prob.value, termEnd: term.value }), "已确认。账号会在几分钟内加进部门 Team。"));
+      deptId: dept.value, roleId: role.value, startDate: start.value, probation: prob.value, termEnd: term.value, makeHead: !headRow.hidden && !headBox.disabled && headBox.checked }),
+      (r) => (r.head ? "已确认，并登记为本单位负责人。账号会在几分钟内加进部门 Team。" : "已确认。账号会在几分钟内加进部门 Team。")));
     const no = el("button", { class: "btn danger", type: "button" }, "不予确认");
     no.addEventListener("click", (e) => { if (!note.value.trim()) { m.textContent = "不予确认要写明原因。"; m.className = "msg bad"; return; } if (confirm("不予确认后，本人会看到「没有通过确认」，不能再自己建档。继续？")) postThen(no, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "reject", note: note.value }), "已标记为不予确认。")(e); });
     return el("section", { class: "card accent" }, el("h2", {}, "本人建档，待确认"),
       el("p", { class: "muted small" }, `${p.name} 用 ${p.WorkAccount || "工作账号"} 在工作台自己建了档案。部门和岗位是本人填的，请核对；签约实体、人员类型和任期由人力填写。确认后进入名册，加入部门 Team，可以开证明。`),
       el("div", { class: "form" }, el("label", {}, "签约实体", entity), el("label", {}, "人员类型", type), el("label", {}, "部门", dept),
-        el("label", {}, "岗位", role, el("small", {}, "从部门的岗位清单里选，岗位类型跟着岗位。没有合适的，", el("a", { href: "#/roles" }, "先去岗位清单添加"), "。")), el("label", {}, "开始日期", start), el("label", {}, "考核期", prob), el("label", {}, "任期结束（可不填）", term),
+        el("label", {}, "岗位", role, el("small", {}, "从部门的岗位清单里选，岗位类型跟着岗位。没有合适的，", el("a", { href: "#/roles" }, "先去岗位清单添加"), "。")), headRow, el("label", {}, "开始日期", start), el("label", {}, "考核期", prob), el("label", {}, "任期结束（可不填）", term),
         el("label", { class: "wide" }, "不予确认的原因", note)),
       el("div", { class: "actions" }, ok, no, m));
   }
