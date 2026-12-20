@@ -220,8 +220,9 @@
     INFLIGHT.set(path, p);
     return p;
   }
-  const forget = () => { GEN++; CACHE.clear(); INFLIGHT.clear(); OPTIONS = null; };
-  async function api(path, { method = "GET", body, nocache } = {}) {
+  const forget = () => { GEN++; CACHE.clear(); INFLIGHT.clear(); };
+  // fresh: a copy older than FRESH is not used even while it is revalidated (the form lists, 12-20).
+  async function api(path, { method = "GET", body, nocache, fresh } = {}) {
     if (method !== "GET" || nocache) {
       if (method !== "GET") forget();
       try { return await call(path, { method, body }); } finally { if (method !== "GET") forget(); }
@@ -229,7 +230,7 @@
     const seq = SEQ; USED.add(path);
     const hit = CACHE.get(path); const age = hit ? Date.now() - hit.at : Infinity;
     let s;
-    if (age < KEEP) { s = hit.s; if (age > FRESH) revalidate(path, s); }
+    if (age < (fresh ? FRESH : KEEP)) { s = hit.s; if (age > FRESH) revalidate(path, s); }
     else { try { s = await load(path); } catch (e) { if (seq !== SEQ) throw STALE; throw e; } }
     if (seq !== SEQ) throw STALE;
     return JSON.parse(s);
@@ -244,8 +245,20 @@
   // ------------------------------------------------------------ shared state
   // ME (GET /v1/me, 12-19): isHR = 人事 · 招募 (the recruitment pages), hrPeople = 人事 · 档案与变动, hrRoster = 人事 · 名册,
   // hrAll = 人事 · 全部 (岗位清单 edits).
-  let ME = null; let OPTIONS = null;
-  const getOptions = async () => (OPTIONS ??= await api("/v1/options"));
+  let ME = null;
+  // Units and roles for the forms (12-20): at most FRESH old, so a role added in another tab is in the list.
+  const getOptions = () => api("/v1/options", { fresh: true });
+  // Role lists in an open form follow 岗位清单 (12-20): back on this tab, the roles are read again and each list is
+  // refilled, keeping what was picked, so a role added in another tab can be picked without leaving the form.
+  const ROLE_LISTS = new Set();
+  const followRoles = (opts, sel, refill) => ROLE_LISTS.add({ opts, sel, refill });
+  document.addEventListener("visibilitychange", async () => {
+    if (document.hidden) return;
+    for (const f of [...ROLE_LISTS]) if (!f.sel.isConnected) ROLE_LISTS.delete(f);
+    if (!ROLE_LISTS.size) return;
+    let o; try { o = await getOptions(); } catch { return; }
+    for (const f of ROLE_LISTS) { f.opts.roles = o.roles || {}; f.refill(); }
+  });
   let TITLE = "人事工作台";
 
   const STATUS_TONE = {
@@ -1017,7 +1030,7 @@
     const needLetter = el("input", { type: "checkbox", checked: !!s.needLetter });
     const msg = el("p", { class: "msg", role: "status" });
 
-    const roleField = fld("roleId", "岗位 *", roleSel); roleField.append(roleInfo); fillRoles();
+    const roleField = fld("roleId", "岗位 *", roleSel); roleField.append(roleInfo); fillRoles(); followRoles(opts, roleSel, fillRoles);
     const pub = el("section", { class: "card" }, el("h2", {}, "公开信息", el("small", {}, "官网申请页上看得到，不要写内部信息")),
       el("div", { class: "form" },
         code ? el("label", {}, "岗位编号", el("input", { value: j.code, disabled: true })) : el("label", {}, "岗位编号", el("input", { value: "保存时自动生成", disabled: true }), el("small", {}, "按部门的编号前缀顺序编号，例如 HR-101。")),
@@ -1073,7 +1086,6 @@
       try {
         const body = collect(status);
         const r = code ? await api(`/v1/jobs/${encodeURIComponent(code)}`, { method: "PATCH", body }) : await api("/v1/jobs", { method: "POST", body });
-        OPTIONS = null;
         msg.textContent = code ? "已保存。" : `已建好：${r.code}`; msg.className = "msg ok";
         setTimeout(() => { location.hash = `#/jobs/${encodeURIComponent(code || r.code)}`; if (code) route({ quiet: true }); }, 700);
       } catch (e) {
@@ -1362,12 +1374,14 @@
   function roleSelect(opts, unitId, current, blank = "请选择") {
     const s = el("select", {});
     s.refill = (id, keep = s.value, blankText = blank) => {
+      s.unit = id; s.blankText = blankText;
       const list = (opts.roles || {})[id] || [];
       fill(s, el("option", { value: "" }, !id ? "先选部门" : list.length ? blankText : "这个部门还没有岗位"), list.map((r) => el("option", { value: r.id }, r.name)));
       const byName = list.find((r) => r.name === keep);
       s.value = list.some((r) => r.id === keep) ? keep : byName ? byName.id : (list.length === 1 && blankText === "请选择" ? list[0].id : "");
     };
     s.refill(unitId, current);
+    followRoles(opts, s, () => { const was = s.value; s.refill(s.unit, was, s.blankText); if (s.value !== was) s.dispatchEvent(new Event("change")); });
     return s;
   }
   const legalLine = (x) => [x.zh, `${x.given || ""} ${x.family || ""}`.trim()].filter(Boolean).join(" / ") || "（空）";
