@@ -239,6 +239,23 @@
     const seq = SEQ;
     load(path).then((s) => { if (s !== old && seq === SEQ && !DIRTY && USED.has(path)) route({ quiet: true }); }).catch(() => {});
   }
+  // Records that arrive seconds after a change (12-20: the 笔试记录 and first 面试记录 from flow 人事-02, the test email):
+  // the page's data is read again every few seconds, up to FOLLOW_MAX times, and the page redrawn once it changes.
+  const FOLLOW_MAX = 40;
+  let FOLLOW = { key: "", n: 0 };
+  function followUp(path, ms = 3000) {
+    const key = location.hash;
+    if (FOLLOW.key !== key) FOLLOW = { key, n: 0 };
+    if (++FOLLOW.n > FOLLOW_MAX) return;
+    const old = CACHE.get(path)?.s;
+    setTimeout(() => {
+      if (location.hash !== key) return;
+      load(path).then((s) => {
+        if (location.hash !== key) return;
+        if (s !== old && !DIRTY) route({ quiet: true }); else followUp(path, ms);
+      }).catch(() => followUp(path, ms));
+    }, ms);
+  }
   const prefetch = (paths) => paths.forEach((p) => { const h = CACHE.get(p); if (!(h && Date.now() - h.at < FRESH)) load(p).catch(() => {}); });
   async function warm(paths) { for (const p of paths) { if (CACHE.has(p) || INFLIGHT.has(p)) continue; await load(p).catch(() => {}); } }
 
@@ -527,6 +544,7 @@
       : empty("没有找到简历文件。");
     const tests = testCard(a, d, s, answerFiles);
     const ivs = interviewCard(a, d, s);
+    if (waitingRound(a, d, s) || waitingTest(a, d, s)) followUp(`/v1/applications/${encodeURIComponent(id)}`);
 
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/apps" }, "申请"), " / ", a.Title || ""),
@@ -558,17 +576,22 @@
     );
   }
 
+  // What the page is still waiting for after a status change (12-20); see followUp.
+  const waitingRound = (a, d, s) => !!s?.hasInterview && a.RecruitStatus === "安排面试中" && !d.interviews.some((x) => x.JobCode === a.CurrentRole);
+  const waitingTest = (a, d, s) => !!s?.hasTest && a.RecruitStatus === "安排笔试中"
+    && (!d.tests.some((x) => x.TestRole === a.CurrentRole) || (!a.TestSent && s.testMaterialStatus === "已上传"));
+
   // ------------------------------------------------------------ written test of one application
   function testCard(a, d, s, answerFiles) {
     const reload = () => setTimeout(() => route({ quiet: true }), 600);
     const t = d.tests.filter((x) => x.TestRole === a.CurrentRole).pop() || d.tests[d.tests.length - 1];
     const parts = [];
     if (!t) {
-      parts.push(empty(s?.hasTest
-        ? "申请进入「安排笔试中」后，系统自动建笔试记录，并在题目上传后把题目发给申请人。"
-        : "这个岗位没有笔试。"));
+      parts.push(empty(!s?.hasTest ? "这个岗位没有笔试。"
+        : waitingTest(a, d, s) ? "正在建笔试记录，几秒后自动出现。"
+        : "申请进入「安排笔试中」后，系统自动建笔试记录，并在题目上传后把题目发给申请人。"));
     } else {
-      parts.push(kv([["笔试岗位", t.TestRole], ["发题日期", day(a.TestSent) || (a.RecruitStatus === "安排笔试中" ? "等待发送（题目上传后自动发）" : "")],
+      parts.push(kv([["笔试岗位", t.TestRole], ["发题日期", day(a.TestSent) || (a.RecruitStatus !== "安排笔试中" ? "" : s?.testMaterialStatus === "已上传" ? "正在发送，几秒后更新" : "等待发送（题目上传后自动发）")],
         ["交卷截止", day(a.TestDue)], ["交卷时间", fmtTime(t.SubmittedOn)], ["交卷说明", t.SubmitNote], ["答案", pre(t.Answer)],
         ["结果", t.TestResult], ["阅卷人", who(t.Marker)], ["阅卷截止", day(t.MarkDue)], ["技能点", pre(t.MarkSkills)], ["阅卷备注", pre(t.MarkNote)]]));
       if (answerFiles.length) parts.push(el("div", { class: "files" }, answerFiles.map((f) => fileButton(`答卷：${f.name}`, `/v1/applications/${a.id}/files/${f.id}`))));
@@ -770,8 +793,9 @@
     const rounds = d.interviews.filter((x) => x.JobCode === a.CurrentRole);
     const others = d.interviews.filter((x) => x.JobCode !== a.CurrentRole);
     const parts = [];
-    if (!rounds.length) parts.push(empty(s?.hasInterview
-      ? "申请进入「安排面试中」后，系统自动建第 1 轮面试记录，并提醒约面试的人。" : "这个岗位没有面试。"));
+    if (!rounds.length) parts.push(empty(!s?.hasInterview ? "这个岗位没有面试。"
+      : waitingRound(a, d, s) ? "正在建第 1 轮面试记录，几秒后自动出现。"
+      : "申请进入「安排面试中」后，系统自动建第 1 轮面试记录，并提醒约面试的人。"));
     rounds.forEach((r) => {
       const box = el("div", { class: "round" }, el("h3", {}, `第 ${r.Round || 1} 轮`, el("span", { class: "muted small" }, ` · 约面试的人：${who(r.Scheduler)}`)));
       // With booking, the time and Teams link are filled in by the system when the applicant chooses.
@@ -826,18 +850,24 @@
     (async () => {
       try {
         const { files } = await api(`/v1/jobs/${encodeURIComponent(j.code)}/materials`);
+        // One upload at a time (12-20); the card is redrawn once the last one is done.
+        let queue = Promise.resolve(); let pending = 0;
         const rows = ["笔试题目", "参考答案"].map((type) => {
           const f = files.find((x) => x.type === type);
           const m = msgLine();
           const input = el("input", { type: "file", accept: ".pdf,.docx" });
-          const b = el("button", { class: "btn", onclick: async () => {
+          const b = el("button", { class: "btn", onclick: () => {
             const file = input.files[0];
             if (!file) { m.say("请先选文件。", true); return; }
-            b.disabled = true;
-            try {
-              const r = await api(`/v1/jobs/${encodeURIComponent(j.code)}/materials`, { method: "POST", body: { type, file: { name: file.name, data: await fileToB64(file) } } });
-              m.say(r.ready ? "已上传。题目和答案都齐了，正在等题目的申请人会自动收到题目。" : "已上传。"); setTimeout(() => route({ quiet: true }), 900);
-            } catch (e) { m.say(e.message, true); b.disabled = false; }
+            b.disabled = true; pending++; m.say(pending > 1 ? "排队中，上一个文件传完就传……" : "正在上传……");
+            queue = queue.then(async () => {
+              try {
+                m.say("正在上传……");
+                const r = await api(`/v1/jobs/${encodeURIComponent(j.code)}/materials`, { method: "POST", body: { type, file: { name: file.name, data: await fileToB64(file) } } });
+                m.say(r.ready ? "已上传。题目和答案都齐了，正在等题目的申请人马上会收到题目。" : "已上传。");
+              } catch (e) { m.say(e.message, true); b.disabled = false; }
+              if (--pending === 0) setTimeout(() => route({ quiet: true }), 900);
+            });
           } }, f ? "替换" : "上传");
           return el("div", { class: "material" },
             el("h3", {}, type, type === "参考答案" ? el("small", { class: "muted" }, "　只有人力资源部和你能看到，不会发给申请人") : el("small", { class: "muted" }, "　会作为附件发给申请人")),
