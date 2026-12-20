@@ -189,7 +189,7 @@
     slot_range: "只能勾 24 小时以后、4 周以内的时间。", slot_overlap: "勾的时间有重叠。", already_booked: "申请人已经选好时间了，要改请先点「取消会议并重新勾时间」。",
     round_done: "这一轮已经有结果了。", no_scheduler: "这一轮还没有约面试的人。",
     certificate_unavailable: "证明服务暂时连不上，请稍后再试。", certificate_void: "这份证明已作废。",
-    not_pending: "这份档案已经确认或处理过了。", no_request: "没有待处理的姓名更正申请。", record_unconfirmed: "这份档案还没确认，确认后才能开证明。",
+    not_pending: "这份档案已经确认或处理过了。", nothing_to_cancel: "现在没有可以取消的补签。", no_request: "没有待处理的姓名更正申请。", record_unconfirmed: "这份档案还没确认，确认后才能开证明。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
 
@@ -902,7 +902,7 @@
   const FIELD_ZH = {
     name: "岗位名称", departmentId: "部门", roleType: "岗位类型", description: "职位描述", requirements: "任职要求", probation: "考核期", deadline: "截止日期",
     screenMethod: "简历筛选方式", leadBy: "招募主导", interviewMethod: "面试方式", targetCount: "目标人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
-    assessorEmail: "部门笔试/面试负责人", entity: "隶属实体", termEnd: "任期结束日期", startDate: "开始日期", makeHead: "登记为负责人（单位已有负责人，或岗位不是负责人类）", template: "邮件", accountMode: "工作账号", status: "状态",
+    assessorEmail: "部门笔试/面试负责人", start: "任期开始", end: "任期结束（要晚于开始）", entity: "隶属实体", termEnd: "任期结束日期", startDate: "开始日期", makeHead: "登记为负责人（单位已有负责人，或岗位不是负责人类）", template: "邮件", accountMode: "工作账号", status: "状态",
     personType: "人员类型", accountName: "账号用户名", type: "变动类型", effectiveDate: "生效日期", reason: "原因", toDeptId: "新部门",
     toRole: "新岗位", newTermEnd: "新任期结束日期", opinion: "意见", roleId: "岗位",
     legalNameZh: "中文法定姓名", givenNameEn: "英文名", familyNameEn: "英文姓", deptId: "部门", role: "岗位", note: "说明", no_change: "没有改动",
@@ -1446,7 +1446,8 @@
     const ok = el("button", { class: "btn primary", type: "button" }, "确认档案");
     ok.addEventListener("click", postThen(ok, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "confirm", entity: entity.value, personType: type.value,
       deptId: dept.value, roleId: role.value, startDate: start.value, probation: prob.value, termEnd: term.value, makeHead: !headRow.hidden && !headBox.disabled && headBox.checked }),
-      (r) => (r.head ? "已确认，并登记为本单位负责人。账号会在几分钟内加进部门 Team。" : "已确认。账号会在几分钟内加进部门 Team。")));
+      (r) => (r.head ? "已确认，并登记为本单位负责人。账号会在几分钟内加进部门 Team。" : "已确认。账号会在几分钟内加进部门 Team。")
+        + (r.lead?.state === "已发" ? "《负责人入职协议》的签署链接已发给本人。" : r.lead?.state === "待发" ? `《负责人入职协议》暂未发出：${r.lead.errorText || r.lead.error}，见「协议」。` : "")));
     const no = el("button", { class: "btn danger", type: "button" }, "不予确认");
     no.addEventListener("click", (e) => { if (!note.value.trim()) { m.textContent = "不予确认要写明原因。"; m.className = "msg bad"; return; } if (confirm("不予确认后，本人会看到「没有通过确认」，不能再自己建档。继续？")) postThen(no, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "reject", note: note.value }), "已标记为不予确认。")(e); });
     return el("section", { class: "card accent" }, el("h2", {}, "本人建档，待确认"),
@@ -1554,10 +1555,74 @@
           form),
         el("aside", { class: "stack" },
           el("section", { class: "card" }, h2c("人员变动", d.changes.length), d.changes.length ? d.changes.map((c) => changeItem({ ...c, mine: false }, false)) : empty("没有人员变动记录。")),
+          ME.hrPeople && !p.unconfirmed ? agreementCard(p) : null,
           ME.hrPeople && !p.unconfirmed ? certCard(p) : null,
           p.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), logList(p.OpLog)) : null)));
   }
   const t0 = today;
+
+  // 协议 (12-20): the person's signed agreements (from their application and 补签), and the lead agreement 《负责人入职协议》
+  // for someone who became a head after joining: sent automatically when a 新任负责人 change is approved or a 负责人-type
+  // record is confirmed; HR sends, resends (other dates) or cancels it here.
+  const SIGN_TONE = { 待发: "warn", 已发: "go", 已签: "ok", 已过期: "bad", 已取消: "stop" };
+  function agreementCard(p) {
+    const box = el("section", { class: "card" }, el("h2", {}, "协议"), el("span", { class: "sk sk-sub" }));
+    const g = p.signing;
+    const m = el("p", { class: "msg", role: "status" });
+    const lead = () => {
+      if (!g && p.RoleType !== "负责人") return null;
+      const rows = g ? [
+        ["状态", el("span", { class: `tag t-${SIGN_TONE[g.state] || "wait"}` }, g.state)],
+        ["职务", [g.unit, g.role].filter(Boolean).join(" ")], ["任期", g.start ? `${g.start} 至 ${g.end}` : ""], ["原因", g.reason],
+        ["发到", g.state === "已发" || g.state === "已签" ? g.email : ""], ["签署截止", g.state === "已发" ? fmtTime(g.due) : ""],
+        ["本人打开", g.state === "已发" && g.openedAt ? fmtTime(g.openedAt) : ""], ["已提醒", g.state === "已发" && g.remindedAt ? fmtTime(g.remindedAt) : ""],
+        ["签署时间", g.signedAt ? fmtTime(g.signedAt) : ""], ["PDF", g.state === "已签" ? (g.mailedAt ? `${fmtTime(g.mailedAt)} 已发到本人邮箱` : "正在生成，几分钟内发出") : ""],
+        ["编号", g.no],
+      ] : [];
+      const note = !g ? "岗位类型是负责人，还没有通过系统补签《负责人入职协议》（招聘时作为负责人录用的人，已在录用时签过）。"
+        : g.state === "待发" ? `暂未发出：${g.error}。系统每 6 小时自动重试；问题解决后也可以直接点「发送」。`
+        : g.state === "已过期" ? "本人没在期限内签署。需要的话重发签署链接。" : "";
+      const open = p.PersonStatus !== "离任";
+      const start = el("input", { type: "date", value: g?.start && g.state !== "已签" ? g.start : t0() });
+      const end = el("input", { type: "date", value: g?.end && g.state !== "已签" ? g.end : "" });
+      const label = !g || g.state === "已取消" ? "发送签署链接" : g.state === "已签" ? "再签一份" : g.state === "待发" ? "发送" : "重发签署链接";
+      const send = el("button", { class: "btn primary small", type: "button", onclick: async () => {
+        if (g?.state === "已签" && !confirm("此人已签过《负责人入职协议》。再发一份新的签署链接？")) return;
+        if (g?.state === "已发" && !confirm("重发后，之前那封邮件里的链接失效。继续？")) return;
+        send.disabled = true;
+        try {
+          const r = await api(`/v1/people/${p.id}/signing`, { method: "POST", body: { action: "send", start: start.value, end: end.value } });
+          m.textContent = r.state === "已发" ? "已发出签署链接。" : `暂未发出：${r.errorText || r.error}`; m.className = `msg ${r.state === "已发" ? "ok" : "bad"}`;
+          setTimeout(() => route({ quiet: true }), 1200);
+        } catch (e) { m.textContent = errText(e); m.className = "msg bad"; send.disabled = false; }
+      } }, label);
+      const cancel = g && ["待发", "已发", "已过期"].includes(g.state) ? el("button", { class: "btn small danger", type: "button", onclick: async (e) => {
+        if (!confirm("取消这次补签？签署链接会失效，系统也不再自动重试。")) return;
+        e.currentTarget.disabled = true;
+        try { await api(`/v1/people/${p.id}/signing`, { method: "POST", body: { action: "cancel" } }); route({ quiet: true }); } catch (er) { m.textContent = errText(er); m.className = "msg bad"; }
+      } }, "取消") : null;
+      return el("div", { class: "stack" },
+        el("h3", {}, "《负责人入职协议》补签"),
+        rows.length ? kv(rows, "cols2") : null,
+        note ? el("p", { class: `note${g?.state === "待发" || g?.state === "已过期" ? " bad" : ""}` }, note) : null,
+        open ? el("div", { class: "form" }, el("label", {}, "任期开始", start), el("label", {}, "任期结束", end, el("small", {}, "空着：开始日期起一年。"))) : null,
+        open ? el("div", { class: "actions" }, send, cancel, m) : null);
+    };
+    const load = async () => {
+      try {
+        const r = await api(`/v1/people/${p.id}/agreements`);
+        const pdf = r.files.filter((f) => /\.pdf$/i.test(f.name));
+        const shown = pdf.length ? pdf : r.files;
+        box.replaceChildren(h2c("协议", shown.length),
+          shown.length ? el("ul", { class: "rows" }, shown.map((f) => el("li", {},
+            el("div", { class: "l1" }, el("b", {}, f.type || f.name)), el("div", { class: "l2" }, [f.signedAt ? `${fmtTime(f.signedAt)} 签署` : "", f.version, f.method].filter(Boolean).join(" · ")),
+            el("div", { class: "actions" }, fileButton("打开", `/v1/people/${p.id}/agreements/${f.id}`, "small"))))) : empty("系统里还没有此人签署的协议。"),
+          lead());
+      } catch (er) { box.replaceChildren(el("h2", {}, "协议"), el("p", { class: "msg bad" }, er.message), lead()); }
+    };
+    load();
+    return box;
+  }
 
   // 在任证明 / 志愿服务证明 (workbench, 12-17): HR can also issue them for people who have left, and withdraw one.
   function certCard(p) {

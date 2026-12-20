@@ -64,7 +64,7 @@
       <div>
         <label class="lbl" for="sg-fullname">请输入您的全名</label>
         <input id="sg-fullname" name="fullname" autocomplete="name" maxlength="120" aria-describedby="sg-fullname-hint">
-        <p class="ap-hint" id="sg-fullname-hint">与申请时填写的姓名一致： <b data-sg-name-hint></b></p>
+        <p class="ap-hint" id="sg-fullname-hint"><span data-sg-for="app">与申请时填写的姓名一致：</span><span data-sg-for="record" hidden>与人事档案里的姓名一致：</span> <b data-sg-name-hint></b></p>
       </div>
       <p class="ap-hint">点击「我已阅读并同意」，即表示您以输入的全名签署上面勾选同意的全部协议，效力与手写签名相同。系统会记录签署时间、IP 地址、协议版本和文本哈希值。</p>
     </fieldset>
@@ -76,11 +76,12 @@
   </form>
   <div class="ap-done" data-sg-done hidden tabindex="-1">
     <h2 class="ap-h2">已签署</h2>
-    <p>谢谢您！签好的协议 PDF 几分钟内会发到您的邮箱。接下来几天您会收到工作账号或访客邀请的邮件，负责人也会联系您。有问题请写信到 <a href="mailto:recruit@hr.awdpi.org">recruit@hr.awdpi.org</a>。</p>
+    <p data-sg-for="app">谢谢您！签好的协议 PDF 几分钟内会发到您的邮箱。接下来几天您会收到工作账号或访客邀请的邮件，负责人也会联系您。有问题请写信到 <a href="mailto:recruit@hr.awdpi.org">recruit@hr.awdpi.org</a>。</p>
+    <p data-sg-for="record" hidden>谢谢您！签好的协议 PDF 几分钟内会发到您的邮箱，也会存入您的人事档案，以后在 <a href="https://awdpi.org/desk/">AWDPI 工作台</a>「我的协议」里能下载。有问题请写信到 <a href="mailto:recruit@hr.awdpi.org">recruit@hr.awdpi.org</a>。</p>
   </div>
 </div></section>
 <script type="application/json" id="sg-strings">{"agreeprefix":"我已阅读并同意","confirmprefix":"我已阅读并确认：","draft":"草稿","err":{"already_signed":"这些协议已经签署过了，PDF 已发到您的邮箱。","link_closed":"这个签署链接已经停用。如果仍想加入，请写信到 recruit@hr.awdpi.org。","link_expired":"签署链接已经过期。如果仍想加入，请写信到 recruit@hr.awdpi.org，我们会重发链接。","link_invalid":"这个链接已经不能用了。已经签过的，协议 PDF 在您的邮箱里；还没签的，请从录用邮件里重新点开，或写信到 recruit@hr.awdpi.org。","name_mismatch":"输入的姓名和申请时填写的不一致。请按上面显示的姓名输入；姓名有误的，请写信到 recruit@hr.awdpi.org。","name_missing":"请输入您的全名。","network":"网络连接失败，请检查网络后再试。","not_adult":"请确认您年满 18 周岁。未满 18 周岁的，请写信到 recruit@hr.awdpi.org。","not_agreed":"请勾选同意每一份协议。","not_confirmed":"请勾选每一项需要单独确认的条款。","rate_limited":"尝试次数太多了，请一小时后再试。","text_changed":"协议文本刚刚更新过。请刷新页面重新阅读后再签署；如果问题还在，请写信到 recruit@hr.awdpi.org。","unavailable":"暂时签署不了，请稍后再试。"},"sending":"正在签署，请不要关闭页面……","separate":"单独确认","version":"版本"}</script>
-<script src="../../../js/sign.js?v=d9aa70fa83" defer></script>
+<script src="../../../js/sign.js?v=039ae5d17c" defer></script>
 
 </main>
 <footer class="foot">

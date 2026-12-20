@@ -1,4 +1,6 @@
-// Signing page (layouts/join/sign.html). The personal code comes from ?c= in email 9. POST /v1/sign/open checks it
+// Signing page (layouts/join/sign.html). The personal code comes from ?c= in email 9, or in email 13 for someone
+// already on record who signs an agreement later (补签, code "r…", 12-20; the open answer then has record: true and the
+// page shows the wording for them: name as in the HR record, nothing about new accounts). POST /v1/sign/open checks it
 // and returns the agreement texts (HTML made by the backend from the HR site's templates, raw HTML in them escaped),
 // the clauses to confirm separately and one text hash per agreement. POST /v1/sign/submit sends the typed name, the
 // ticked boxes and those hashes back, so the server can check the person signed the text that was shown.
@@ -74,7 +76,7 @@
   }
 
   (async () => {
-    if (!/^[a-f0-9]{32}$/.test(code)) return fatal('link_invalid');
+    if (!/^r?[a-f0-9]{32}$/.test(code)) return fatal('link_invalid');
     const r = await post('/v1/sign/open', { code });
     if (r.error) return fatal(r.error);
     data = r;
@@ -83,6 +85,7 @@
     $('[data-sg-entity]').textContent = r.entityName || '—';
     $('[data-sg-due]').textContent = r.due ? new Intl.DateTimeFormat(pageEn ? 'en-GB' : 'zh-CN', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/London' }).format(new Date(r.due)) + (pageEn ? ' (London)' : '（伦敦时间）') : '—';
     $('[data-sg-test]').hidden = !r.test;
+    document.querySelectorAll('[data-sg-for]').forEach((n) => { n.hidden = n.dataset.sgFor !== (r.record ? 'record' : 'app'); });
     render();
     loading.hidden = true; form.hidden = false;
   })();
