@@ -191,3 +191,6 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 .filters .grow { flex: 1 1 280px; }
 .filters .grow input[type="search"] { width: 100%; min-width: 0; }
 @media (max-width: 640px) { .filters .grow, .filters > .btn { grid-column: 1 / -1; } }
+.notes { display: grid; gap: 8px; }
+.notes:not(:empty) { margin-bottom: 14px; }
+.notes p { margin: 0; }

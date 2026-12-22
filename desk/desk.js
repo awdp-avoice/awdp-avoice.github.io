@@ -1677,12 +1677,12 @@
       fPlace.replaceChildren(...sel("", [["", "全部部门"], ...xs.map((p) => [p.url, p.name])]).childNodes); fPlace.value = FILES.place;
     };
     drawPlaces();
-    const foot = el("div", { class: "actions", hidden: true }); const title = el("h2", null, "最近更新"); const notes = el("div"); const list = el("div", { "aria-live": "polite" });
+    const foot = el("div", { class: "actions", hidden: true }); const title = el("h2", null, "最近更新"); const notes = el("div", { class: "notes" }); const list = el("div", { "aria-live": "polite" });
     const more = el("button", { class: "btn", type: "button" }, "再看一些"); foot.append(more);
     let run = 0; let hits = []; let next = {}; let loading = false;
     const note = (t, code) => {
       const say = { absent: `你的账号不在${t.key}租户里，搜不到那边的文件。`, signin: `${t.key}租户要再登录一次。`, consent: `${t.key}租户还没同意这个应用，请联系 IT。`, busy: `${t.key}租户现在太忙，请过一分钟再搜。` }[code] || `${t.key}租户暂时搜不了，请稍后再试。`;
-      return el("p", { class: "note" }, say, code === "signin" ? [" ", el("button", { class: "btn small", type: "button", onclick: () => connect(t) }, "登录")] : null);
+      return el("p", { class: code === "absent" ? "muted small" : "note" }, say, code === "signin" ? [" ", el("button", { class: "btn small", type: "button", onclick: () => connect(t) }, "登录")] : null);
     };
     const row = (h) => {
       const w = S.where(h, r.places);
