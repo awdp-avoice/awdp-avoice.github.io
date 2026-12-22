@@ -112,3 +112,18 @@
 code.small { font-size: 12px; overflow-wrap: anywhere; }
 .form .checks label.check { align-self: auto; padding-bottom: 0; }
 .form .unit-pick + .check, .form .wide-span > .check { align-self: start; }
+
+/* 审批 (12-22): two columns of short fields, the steps, the editor's rows. */
+.rows + p.muted { margin-top: 12px; }
+.back { margin: 0; font-size: 13px; }
+.back a { color: var(--muted); text-decoration: none; }
+.back a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+@container (min-width: 520px) { .form.cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.flow li.on .l1 > :first-child { font-weight: 700; }
+.kv dd .actions { margin: 0; }
+.flow p { margin: 4px 0 0; font-size: 13px; }
+.edit-row { position: relative; margin: 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--rule); min-width: 0; }
+.edit-row + .edit-row { margin-top: 18px; }
+.edit-row legend { float: left; padding: 0; font-weight: 700; }
+.edit-row .tools { display: flex; justify-content: flex-end; }
+.edit-row .form { clear: both; margin-top: 8px; }

@@ -42,6 +42,7 @@
     news: ["M4 9.5v5h3l7 4.5v-14L7 9.5H4Z", "M17.5 9a4.5 4.5 0 0 1 0 6"],
     hr: ["M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z", "M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7", "M3 12.5h18"],
     out: ["M7 17 17 7", "M8.5 7H17v8.5"],
+    go: ["m9.5 5.5 6.5 6.5-6.5 6.5"],
     files: ["M3.5 7.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-7l-2-2.5h-4a2 2 0 0 0-2 2.5Z"],
     access: ["M14.5 9.5a4 4 0 1 0-3.6 4L5 19.5V21h3v-2h2v-2h2l1.2-1.2", "M16 8h.01"],
     audit: ["M12 7v5l3 2", "M12 21a9 9 0 1 0-9-9", "M3 12v-4M3 12h4"],
@@ -110,7 +111,8 @@
     在职: "ok", 休假: "warn", 离任: "stop", 发布: "ok", 已撤下: "stop", 置顶: "new", 紧急: "warn",
     治理机构: "stop", 部门: "go", 办公室: "new", 处: "wait",
     "等 IT 加组": "warn", 生效: "ok", 已到期: "stop", 已撤销: "stop", 代理: "new", 已由规则接替: "stop", 规则: "go", 手动: "new", 临时例外: "warn",
-    启用: "ok", 停用: "stop",
+    启用: "ok", 停用: "stop", 待启用: "warn",
+    审批中: "go", 待办理: "warn", 已办结: "ok", 已退回: "warn", 进行中: "warn", 没到: "wait", 同意: "ok", 拒绝: "bad", 退回: "warn", 跳过: "stop", 已付款: "ok", 已盖章或签字: "ok", 已发出: "ok",
     已在微软: "ok", 待迁移: "warn", 迁移中: "go", 不迁: "stop", L1: "ok", L2: "go", L3: "warn", L4: "bad",
     未接入: "warn", 已授权应用: "go", 已加只读组: "ok", 出错: "bad",
   };
@@ -212,12 +214,14 @@
     record_unconfirmed: "你的档案还在等人力资源部确认，确认后才能办理。",
     roles_not_on: "角色表还没有启用，现在还不能在这里授予角色或设代理。", duplicate: "这个人在同一范围已经有这个角色了。", last_org_admin: "不能撤销最后一位超级管理员。",
     mgmt_admin_only: "「管理层」岗位会自动得到管理层权限，只有超级管理员能新增、改类型和确认任职。",
-    files_not_ready: "文件地图还没有启用。", site_readers_unavailable: "站点只读服务暂时连不上，请稍后再试。",
+    files_not_ready: "文件地图还没有启用。", approvals_not_ready: "审批还没有启用。",
+    file_too_large: "文件超过 4 MB，请压缩或拆开再传。", file_type: "只能传 PDF、JPG、PNG、Word、Excel 或 PPT。", too_many_files: "文件太多了，一个申请最多 10 个。", file_gone: "有附件过期了，请去掉后重新上传。", site_readers_unavailable: "站点只读服务暂时连不上，请稍后再试。",
   };
   const FIELD = {
     name_taken: "同一个上级下已经有这个名字。", parentId: "上级不合适（不能放到自己下面，处不能直接挂在治理机构下）。", decision: "这类改动要填决议依据（会议、日期）。",
     no_change: "没有改动任何内容。", intoId: "合并目标不合适。", effectiveDate: "生效日期不能早于今天。", already: "已经是这个状态。", parent_inactive: "上级单位已停用，要先恢复上级。",
     no_owner: "这个资源还没有登记负责人，请联系 IT。", other_tenant: "这个共享邮箱在别的租户，你的账号打不开。", team_unit_name: "这是部门的名字。部门 Team 由系统统一建，请换个名字。", until: "到期日不对（要晚于今天，且不超过这个资源允许的最长期限）。", acknowledged: "请勾选确认离任须知。",
+    steps_all_when: "至少要有一步是每次都要的。", need_entity: "用「主体负责人」要先在表单里加一项「主体」。", form_name_taken: "已经有同名的表单。", ownerUnit: "只能选你负责的单位。", fields: "至少要有一项。", steps: "至少要有一步。",
     legalNameZh: "中文法定姓名不能有数字或符号。", givenNameEn: "英文名没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。",
     familyNameEn: "英文姓没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。", deptId: "请选部门。", role: "请从列表里选岗位。", startDate: "开始日期不能晚于今天。",
     location: "所在地请从列表里选国家和城市。", phone: "电话请选国家或地区，再填正确位数的手机号。",
@@ -302,7 +306,7 @@
     ["files", "#/files", "文件", "files", 0, (h) => h.roles.open, ["files", "files_it"]],
     ["org", "#/org", "组织架构", "org", 0, () => true, ["org", "roles"]],
     ["it", "#/it", "找 IT", "it", 0, (h) => h.roles.open, ["tickets", "my_tickets"]],
-    ["requests", "#/requests", "申请审批", "requests", 0, (h) => h.roles.open, ["requests", "it_requests"]],
+    ["requests", "#/requests", "申请审批", "requests", 0, (h) => h.roles.open, ["requests", "it_requests", "approvals"]],
     ["access", "#/access", "角色与授权", "access", 1, (h) => h.roles.open && h.roles.access, ["access"]],
     ["reviews", "#/reviews", "成员复查", "reviews", 1, (h) => h.roles.open && (h.roles.reviews ?? (h.roles.head || h.roles.it)), ["reviews"]],
     ["tenants", "#/tenants", "租户概况", "tenants", 1, (h) => h.roles.open && (h.roles.it || h.roles.entity.length > 0)],
@@ -356,7 +360,7 @@
   // Pointing at a menu item starts reading that page.
   const PAGE_DATA = {
     home: ["/v1/desk/home"], me: ["/v1/desk/me"], people: ["/v1/desk/directory"], org: ["/v1/org"], it: ["/v1/desk/tickets"],
-    requests: ["/v1/desk/requests", "/v1/desk/requests/options"], reviews: ["/v1/desk/reviews"], tenants: ["/v1/desk/tenants?basic=1", "/v1/desk/tenants"], news: ["/v1/desk/announcements"],
+    requests: ["/v1/desk/requests", "/v1/desk/requests/options", "/v1/desk/approvals"], reviews: ["/v1/desk/reviews"], tenants: ["/v1/desk/tenants?basic=1", "/v1/desk/tenants"], news: ["/v1/desk/announcements"],
     files: ["/v1/files"], access: ["/v1/access"],
   };
   const hover = (e) => { const a = e.target.closest && e.target.closest("a[data-nav]"); if (a && HOME?.roles.open) prefetch(PAGE_DATA[a.dataset.nav] || []); };
@@ -1017,7 +1021,9 @@
 
   // ------------------------------------------------------------ 申请审批
   async function pageRequests() {
-    const [r, o] = await Promise.all([api("/v1/desk/requests"), api("/v1/desk/requests/options")]);
+    // 审批 (报销、用印、发文) and the requests to IT (权限、访客、Team) are two back ends and one page. Without the first the
+    // second still works.
+    const [r, o, v] = await Promise.all([api("/v1/desk/requests"), api("/v1/desk/requests/options"), api(APV).catch((e) => { if (e === STALE) throw e; return null; })]);
     const detailOf = (x) => { const d = x.details || {}; return [x.resource, d.guestName ? `${d.guestName}（${d.guestEmail}${d.organisation ? `，${d.organisation}` : ""}）` : null, d.name ? `Team：${d.name}，共同所有者 ${d.coOwner}，${d.tenant}` : null, d.what].filter(Boolean).join("；"); };
     const byHand = (x) => !["受限站点", "外部访客"].includes(x.type);
     const btns = (x, m, only) => x.actions.filter((a) => !only || only.includes(a)).map((a) => el("button", { class: `btn small${a === "同意" || a === "已执行" ? " primary" : ""}`, type: "button", onclick: (e) => {
@@ -1031,7 +1037,10 @@
       return { cells: [[x.type, el("span", { class: "sub2" }, detailOf(x)), el("span", { class: "sub2" }, `理由：${x.reason}`), x.error ? el("span", { class: "sub2 msg bad" }, x.error) : null],
         [x.requester, el("span", { class: "sub2" }, x.requesterEmail)], x.until || "—", tag(x.status), [btns(x, m), m]] };
     }));
-    const mine = r.mine.length ? el("ul", { class: "rows" }, r.mine.map((x) => {
+    const aRow = (x, who) => el("li", null, el("a", { class: "l1", href: `#/approvals/${x.id}` }, el("span", null, x.title), tag(x.status)),
+      el("div", { class: "l2" }, [who ? `${x.requester}${x.dept ? `（${x.dept}）` : ""}` : null, x.for ? `代 ${x.for}` : null, fmtDay(x.created), x.no].filter(Boolean).join(" · ")));
+    const aMine = (v?.mine || []).map((x) => aRow(x));
+    const mine = r.mine.length || aMine.length ? el("ul", { class: "rows" }, aMine, r.mine.map((x) => {
       const m = msgLine();
       return el("li", null, el("div", { class: "l1" }, el("span", null, x.type), tag(x.status)),
         el("div", { class: "l2" }, [detailOf(x), x.until ? `用到 ${x.until}` : null].filter(Boolean).join(" · ")),
@@ -1074,13 +1083,211 @@
     const active = r.active || [];
     const waiting = r.toApprove.filter((x) => x.status === "待审批");
     const past = r.toApprove.filter((x) => x.status !== "待审批" && !r.queue.some((y) => y.id === x.id));
-    show(head("申请审批"),
-      el("p", { class: "sub" }, "受限站点、外部访客、新 Team、共享邮箱、许可或软件。先由负责人审批，能自动办的系统直接办，其余交 IT。"),
-      waiting.length ? card(h2("等我审批", waiting.length), table(waiting)) : null,
+    const aTodo = v?.todo || []; const aPast = v?.past || []; const nPast = past.length + aPast.length;
+    show(head("申请审批", v?.canManage ? el("a", { class: "btn", href: "#/approvals/forms" }, "管理表单") : null),
+      el("p", { class: "sub" }, "报销、用印、对外发文，以及开权限、加访客、建 Team，都在这里申请。"),
+      aTodo.length || waiting.length ? card(h2("等我处理", aTodo.length + waiting.length), aTodo.length ? el("ul", { class: "rows" }, aTodo.map((x) => aRow(x, true))) : null, waiting.length ? table(waiting) : null) : null,
       r.it ? card(h2("IT 队列", r.queue.length), r.queue.length ? table(r.queue) : empty("IT 队列是空的。"),
         active.length ? el("details", null, el("summary", null, `生效中（${active.length}）`), table(active)) : null) : null,
-      past.length ? card(el("details", null, el("summary", null, `我审批过的（${past.length}）`), table(past))) : null,
-      el("div", { class: "grid" }, el("div", { class: "s7" }, card(h2("新申请"), f, el("div", { class: "actions" }, go, m))), el("div", { class: "s5" }, card(h2("我的申请", r.mine.length), mine))));
+      el("div", { class: "grid" }, stack("s7", v?.forms.length ? card(h2("发起审批"), el("ul", { class: "links" }, v.forms.map((x) => el("li", null, el("a", { href: `#/approvals/new/${x.id}` }, el("b", null, x.name), el("small", null, x.intro.split(/[。\n]/)[0]), icon("go")))))) : null,
+        card(h2("账号、权限和 Team"), el("p", { class: "muted" }, "先由负责人审批，能自动办的系统直接办，其余交 IT。"), f, el("div", { class: "actions" }, go, m))),
+      el("div", { class: "s5" }, card(h2("我的申请", r.mine.length + aMine.length), mine))),
+      nPast ? card(el("details", null, el("summary", null, `我处理过的（${nPast}）`), aPast.length ? el("ul", { class: "rows" }, aPast.map((x) => aRow(x, true))) : null, past.length ? table(past) : null)) : null);
+  }
+
+  // ------------------------------------------------------------ 审批：填单、进度、处理、管理表单 (12-22)
+  // Forms and steps are data (tools/hr-desk/src/approvals.mjs); this only draws what it is given.
+  const APV = "/v1/desk/approvals";
+  // A photo of a receipt is often 5 MB: made smaller here, before it is sent. PDF and Office files go as they are.
+  async function readUpload(file) {
+    let blob = file; let name = file.name || "附件";
+    if (/^image\//.test(file.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(name)) {
+      const plain = /^image\/(jpeg|png)$/.test(file.type);
+      if (!plain || file.size > 1.2e6) {
+        try {
+          const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+          const k = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+          const c = el("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+          const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+          blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.85));
+          name = name.replace(/\.\w+$/, "") + ".jpg";
+        } catch { if (!plain) throw new Error("这种图片打不开，请换成 JPG、PNG 或 PDF。"); }
+      }
+    }
+    if (blob.size > 4 * 1024 * 1024) throw new Error("文件超过 4 MB，请压缩或拆开再传。");
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, "")); r.onerror = () => no(new Error("读不了这个文件。")); r.readAsDataURL(blob); });
+    return { name, data };
+  }
+  // A file field: each file is sent as soon as it is picked; the form then only names them.
+  function fileField(f, had) {
+    let list = had.map((x) => ({ ...x }));
+    const ul = el("ul", { class: "rows" }); const m = msgLine();
+    const input = el("input", { type: "file", multiple: true, name: f.key, id: `up-${f.key}`, accept: ".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.xlsx,.pptx" });
+    const draw = () => ul.replaceChildren(...list.map((x) => el("li", null, el("div", { class: "l1" }, el("span", null, x.name),
+      el("button", { class: "btn small text", type: "button", "aria-label": `去掉 ${x.name}`, onclick: () => { list = list.filter((y) => y !== x); draw(); } }, "去掉")))));
+    let busy = Promise.resolve();
+    input.addEventListener("change", () => {
+      const picked = [...input.files]; input.value = "";
+      busy = busy.then(async () => {
+        const bad = [];
+        for (const file of picked) {
+          m.say(`正在上传 ${file.name}……`);
+          try { const up = await readUpload(file); const r = await call(`${APV}/files`, { method: "POST", body: up }); list.push({ id: r.id, name: r.name }); draw(); }
+          catch (e) { bad.push(`${file.name}：${e.message}`); }
+        }
+        m.say(bad.join(" "), bad.length > 0);
+      });
+    });
+    draw();
+    const box = el("div", { class: "field wide" }, el("label", { for: `up-${f.key}` }, f.label, f.required ? "" : "（选填）"), input,
+      el("small", null, `${f.help ? `${f.help} ` : ""}PDF、照片、Word、Excel 或 PPT，每个最大 4 MB，最多 10 个。`), ul, m);
+    return { box, value: async () => { await busy; return list.map((x) => x.id); } };
+  }
+  // Draws the fields of a form. value() gives { key: value } once the uploads are done.
+  function formFields(fields, entities, old = {}) {
+    const f = el("form", { class: "form cols", onsubmit: (e) => e.preventDefault() }); const files = [];
+    for (const x of fields) {
+      const label = x.required ? x.label : `${x.label}（选填）`; const v = old[x.key] ?? "";
+      if (x.type === "file") { const w = fileField(x, Array.isArray(v) ? v : []); files.push([x.key, w]); f.append(w.box); continue; }
+      if (x.type === "long") { f.append(wide(label, el("textarea", { name: x.key, rows: 3, maxlength: 4000 }, v), x.help)); continue; }
+      const input = x.type === "select" || x.type === "entity" ? sel(x.key, [["", "请选择"], ...(x.type === "entity" ? entities : x.options)], v)
+        : x.type === "date" ? el("input", { name: x.key, type: "date", value: v })
+        : x.type === "amount" || x.type === "number" ? el("input", { name: x.key, inputmode: "decimal", autocomplete: "off", value: String(v) })
+        : el("input", { name: x.key, maxlength: 200, value: v });
+      f.append(field(label, input, x.help));
+    }
+    return { form: f, value: async () => { const d = formData(f); for (const [k, w] of files) d[k] = await w.value(); return d; } };
+  }
+  const stepLine = (s, i) => el("li", { class: s.result === "进行中" ? "on" : null }, el("div", { class: "l1" }, el("span", null, `${i + 1}. `, s.name), s.result ? tag(s.result) : null),
+    el("div", { class: "l2" }, s.who, s.when ? `；${s.when} 时才要` : null),
+    s.people?.length ? el("div", { class: "l2" }, `等：${s.people.join("、")}`, s.fallback ? "（这一步还没登记人，先由超级管理员处理）" : null) : null,
+    s.by ? el("div", { class: "l2" }, [s.by, s.for ? `代 ${s.for}` : null, fmtTime(s.at)].filter(Boolean).join(" · ")) : null,
+    s.note ? el("p", { class: "pre-line" }, s.note) : null);
+
+  async function pageApprovals(id, sub) {
+    if (id === "new") return approvalNew(sub);
+    if (id === "forms") return approvalForms(sub);
+    return approvalDetail(id);
+  }
+  const back = (label = "返回申请审批", href = "#/requests") => el("p", { class: "back" }, el("a", { href }, "← ", el("span", null, label)));
+
+  async function approvalNew(fid) {
+    const f = await api(`${APV}/forms/${fid}`);
+    const w = formFields(f.fields, f.entities); const m = msgLine();
+    const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, async () => {
+      const values = await w.value();
+      const r = await api(APV, { method: "POST", form: w.form, body: { formId: f.id, values } });
+      location.hash = `#/approvals/${r.id}`;
+      return r;
+    }, { reload: false, ok: "已提交。" }) }, "提交");
+    show(back(), head(f.name), f.intro ? el("p", { class: "sub pre-line" }, f.intro) : null,
+      el("div", { class: "grid" }, el("div", { class: "s8" }, card(null, w.form, el("div", { class: "actions" }, go, m))),
+        el("div", { class: "s4" }, card(h2("会经过谁"), el("ul", { class: "rows flow" }, f.steps.map(stepLine)), el("p", { class: "muted" }, "谁也不能批自己的申请，会自动交给上一级。")))));
+  }
+
+  async function approvalDetail(id) {
+    const d = await api(`${APV}/${id}`);
+    const show1 = (f) => (f.type === "file" ? (f.value.length ? el("div", { class: "actions" }, f.value.map((x) => fileBtn(x.name || "附件", `${APV}/${d.id}/files/${x.id}`, "small"))) : d.filesDeleted ? "已按规定删除" : "")
+      : f.type === "long" ? el("span", { class: "pre-line" }, f.value) : f.type === "amount" && f.value !== "" ? Number(f.value).toFixed(2) : f.value === "" ? "" : String(f.value));
+    const m = msgLine(); const note = el("textarea", { name: "note", rows: 2, maxlength: 1000 });
+    const NEED = ["退回", "拒绝"];
+    const send = (a, extra = {}) => (e) => {
+      if (NEED.includes(a) && !note.value.trim()) { note.classList.add("bad-field"); note.focus(); return m.say(`${a === "退回" ? "请写明要改什么。" : "请写明原因。"}`, true); }
+      if (a === "撤回" && !confirm("撤回这个申请？撤回后要重新填。")) return null;
+      return act(e.currentTarget, m, () => api(`${APV}/${d.id}`, { method: "POST", body: { action: a, step: d.step, note: note.value.trim(), ...extra } }), { ok: (r) => `状态：${r.status}` });
+    };
+    const has = (a) => d.actions.includes(a);
+    const decide = has("同意") || has("办好") ? card(h2(has("办好") ? "等你办理" : "等你审批"),
+      el("div", { class: "form" }, wide("说明", note, has("办好") ? "可以留空。退回时必填。" : "同意时可以留空，退回和拒绝时必填。")),
+      el("div", { class: "actions" }, has("同意") ? el("button", { class: "btn primary", type: "button", onclick: send("同意") }, "同意") : null,
+        has("办好") ? el("button", { class: "btn primary", type: "button", onclick: send("办好") }, d.doneLabel) : null,
+        has("退回") ? el("button", { class: "btn", type: "button", onclick: send("退回") }, "退回修改") : null,
+        has("拒绝") ? el("button", { class: "btn danger", type: "button", onclick: send("拒绝") }, "拒绝") : null, m)) : null;
+    let edit = null;
+    if (has("重新提交")) {
+      const w = formFields(d.fields, ["英国", "美国", "比利时", "澳洲"], Object.fromEntries(d.fields.map((f) => [f.key, f.value]))); const m2 = msgLine();
+      const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m2, async () => { const values = await w.value(); return api(`${APV}/${d.id}`, { method: "POST", form: w.form, body: { action: "重新提交", values } }); }, { ok: "已重新提交。" }) }, "重新提交");
+      edit = card(h2("修改后重新提交"), d.returned ? el("p", { class: "note" }, `${d.returned.name}（${d.returned.stage}）：${d.returned.note}`) : null, w.form, el("div", { class: "actions" }, go, m2));
+    }
+    const undo = has("撤回") ? el("button", { class: "btn small", type: "button", onclick: send("撤回") }, "撤回申请") : null;
+    show(back(), head(d.title, tag(d.status)), el("p", { class: "sub" }, [d.no, `${d.requester}${d.dept ? `（${d.dept}）` : ""}`, fmtTime(d.created)].filter(Boolean).join(" · ")),
+      el("div", { class: "grid" }, stack("s8", decide, edit, card(h2("内容"), kv(d.fields.map((f) => [f.label, show1(f)])), undo ? el("div", { class: "actions" }, undo, decide ? null : m) : null)),
+        stack("s4", card(h2("进度"), el("ul", { class: "rows flow" }, d.steps.map(stepLine))),
+          d.log ? card(null, el("details", null, el("summary", null, "操作记录"), el("p", { class: "pre-line muted" }, d.log))) : null)));
+  }
+
+  // 管理表单: everything about a form is edited here; what is already under way keeps the form it started with.
+  const TYPE_NAME = [["text", "单行文字"], ["long", "多行文字"], ["amount", "金额"], ["number", "数字"], ["select", "单选"], ["date", "日期"], ["entity", "主体"], ["file", "附件"]];
+  const WHO_NAME = [["head", "申请人所在单位的负责人"], ["upper", "申请人上一级单位的负责人"], ["unit", "指定单位的负责人"], ["role", "按角色"], ["people", "指定的人"]];
+  const OP_NAME = [[">", "超过"], [">=", "不低于"], ["<", "低于"], ["<=", "不超过"], ["=", "是"], ["!=", "不是"]];
+  async function approvalForms(fid) {
+    const r = await api("/v1/desk/approval-forms");
+    const f = fid === "new" ? null : r.forms.find((x) => x.id === fid);
+    if (fid === "new" || f) return approvalFormEdit(r, f);
+    const rows = r.forms.map((x) => {
+      const m = msgLine(); const next = x.status === "启用" ? "停用" : "启用"; const may = x.status !== "待启用" || r.admin;
+      return { cells: [[el("a", { href: `#/approvals/forms/${x.id}` }, x.name), el("span", { class: "sub2" }, `${x.fields.length} 个填写项，${x.steps.length} 步审批`)], x.ownerName || "超级管理员", tag(x.status),
+        [may ? el("button", { class: "btn small", type: "button", onclick: (e) => act(e.currentTarget, m, () => api(`/v1/desk/approval-forms/${x.id}`, { method: "POST", body: { status: next } }), { ok: `已${next}` }) }, next) : null, m]] };
+    });
+    show(back(), head("管理表单", el("a", { class: "btn primary", href: "#/approvals/forms/new" }, "新建表单")),
+      el("p", { class: "sub" }, r.admin ? "填什么、谁来批，都在这里改，保存后马上生效。正在审批的不受影响。" : "你负责的单位维护的表单。改动马上生效；新建的表单要超级管理员启用。"),
+      card(h2("表单", rows.length), rows.length ? tbl([["表单", "id"], ["维护单位", null, true], ["状态", "st"], ["", "act"]], rows) : empty("还没有表单。")));
+  }
+  function approvalFormEdit(r, old) {
+    const F = old ? JSON.parse(JSON.stringify(old)) : { name: "", intro: "", ownerUnit: r.mine?.[0] || "", fields: [{ key: "f1", label: "", type: "text", required: true }], steps: [{ name: "单位负责人", who: { kind: "head" } }], finish: null, sort: 50 };
+    const units = r.mine ? r.units.filter((u) => r.mine.includes(u.id)) : r.units;
+    const on = (node, fn, ev = "input") => { node.addEventListener(ev, () => fn(node.type === "checkbox" ? node.checked : node.value)); return node; };
+    const move = (list, i, d) => { const [x] = list.splice(i, 1); list.splice(i + d, 0, x); draw(); };
+    const tools = (list, i, what) => el("span", { class: "tools" },
+      el("button", { class: "btn small text", type: "button", disabled: i === 0, "aria-label": `${what}上移`, onclick: () => move(list, i, -1) }, "上移"),
+      el("button", { class: "btn small text", type: "button", disabled: list.length < 2, "aria-label": `去掉${what}`, onclick: () => { list.splice(i, 1); draw(); } }, "去掉"));
+    const fieldBox = el("div"); const stepBox = el("div"); const endBox = el("div"); const m = msgLine();
+    let n = F.fields.length;
+    const newKey = () => { do n++; while (F.fields.some((x) => x.key === `f${n}`)); return `f${n}`; };
+    // Who: the kind, then what it needs.
+    const whoInputs = (w, set, extra) => {
+      const kinds = extra ? [["requester", "申请人本人"], ...WHO_NAME] : WHO_NAME;
+      const out = [field("谁来办", on(sel("", kinds, w.kind), (v) => { set(v === "role" ? { kind: v, role: r.roles[0] } : v === "unit" ? { kind: v, unit: r.units[0]?.id } : { kind: v }); draw(); }, "change"))];
+      if (w.kind === "unit") out.push(field("单位", on(sel("", r.units.map((u) => [u.id, u.name]), w.unit), (v) => { w.unit = v; }, "change")));
+      if (w.kind === "role") out.push(field("角色", on(sel("", r.roles, w.role), (v) => { w.role = v; }, "change"), "主体负责人和财务按表单里选的主体找人。"));
+      if (w.kind === "people") out.push(field("工作邮箱", on(el("input", { value: (w.emails || []).join(", ") }), (v) => { w.emails = v.split(/[;,，；\s]+/).filter(Boolean); }), "多个人用逗号隔开，一个人批就行。"));
+      return out;
+    };
+    function draw() {
+      fieldBox.replaceChildren(...F.fields.map((x, i) => el("fieldset", { class: "edit-row" }, el("legend", null, `第 ${i + 1} 项`), tools(F.fields, i, `第 ${i + 1} 项`),
+        el("div", { class: "form cols" }, field("名称", on(el("input", { name: `fields.${i}`, maxlength: 40, value: x.label || "" }), (v) => { x.label = v; })),
+          field("类型", on(sel("", TYPE_NAME, x.type), (v) => { x.type = v; draw(); }, "change")),
+          x.type === "select" ? wide("选项", on(el("textarea", { rows: 3 }, (x.options || []).join("\n")), (v) => { x.options = v.split("\n").map((t) => t.trim()).filter(Boolean); }), "一行一个。") : null,
+          field("提示（选填）", on(el("input", { maxlength: 200, value: x.help || "" }), (v) => { x.help = v; })),
+          check(on(el("input", { type: "checkbox", checked: !!x.required }), (v) => { x.required = v; }, "change"), "必填")))));
+      const conds = F.fields.filter((x) => ["amount", "number", "select", "entity"].includes(x.type) && x.label);
+      stepBox.replaceChildren(...F.steps.map((s, i) => {
+        const w = s.when; const cf = w && conds.find((x) => x.key === w.field); const num = cf && ["amount", "number"].includes(cf.type);
+        const choices = cf && !num ? (cf.type === "entity" ? ["英国", "美国", "比利时", "澳洲"] : cf.options || []) : null;
+        return el("fieldset", { class: "edit-row" }, el("legend", null, `第 ${i + 1} 步`), tools(F.steps, i, `第 ${i + 1} 步`),
+          el("div", { class: "form cols" }, field("名称", on(el("input", { name: `steps.${i}`, maxlength: 40, value: s.name || "" }), (v) => { s.name = v; })), ...whoInputs(s.who, (v) => { s.who = v; }),
+            field("什么时候要这一步", on(sel("", [["", "每次都要"], ...conds.map((x) => [x.key, `看「${x.label}」`])], cf ? w.field : ""), (v) => { const c = conds.find((x) => x.key === v); s.when = c ? { field: v, op: ["amount", "number"].includes(c.type) ? ">" : "=", value: "" } : null; draw(); }, "change")),
+            cf ? field("条件", on(sel("", num ? OP_NAME : OP_NAME.slice(4), w.op), (v) => { w.op = v; }, "change")) : null,
+            cf ? field("值", choices ? on(sel("", [["", "请选择"], ...choices], w.value), (v) => { w.value = v; }, "change") : on(el("input", { inputmode: "decimal", value: String(w.value ?? "") }), (v) => { w.value = v; })) : null));
+      }));
+      endBox.replaceChildren(check(on(el("input", { type: "checkbox", checked: !!F.finish }), (v) => { F.finish = v ? { name: "办理", done: "已办理", who: { kind: "requester" } } : null; draw(); }, "change"), "批准后还要有人去办（比如付款、盖章），办好才算办结"),
+        ...(F.finish ? [el("div", { class: "form cols" }, field("这一步叫什么", on(el("input", { name: "finish", maxlength: 20, value: F.finish.name }), (v) => { F.finish.name = v; })), field("办好后的按钮", on(el("input", { maxlength: 20, value: F.finish.done }), (v) => { F.finish.done = v; })),
+          ...whoInputs(F.finish.who, (v) => { F.finish.who = v; }, true))] : []));
+    }
+    draw();
+    const top = el("div", { class: "form cols" }, field("表单名称", on(el("input", { name: "name", maxlength: 60, value: F.name }), (v) => { F.name = v; })),
+      field("由哪个单位维护", on(sel("ownerUnit", [...(r.mine ? [] : [["", "只有超级管理员"]]), ...units.map((u) => [u.id, u.name])], F.ownerUnit), (v) => { F.ownerUnit = v; }, "change"), "这个单位的负责人也能改这张表单。"),
+      wide("给申请人的说明", on(el("textarea", { rows: 3, maxlength: 1000 }, F.intro), (v) => { F.intro = v; }), "不要让人填银行账号、证件号、健康情况或求助者的信息。"));
+    const all = el("form", { onsubmit: (e) => e.preventDefault() }, card(h2("基本"), top),
+      card(h2("填什么"), fieldBox, el("div", { class: "actions" }, el("button", { class: "btn small", type: "button", onclick: () => { F.fields.push({ key: newKey(), label: "", type: "text", required: false }); draw(); } }, "加一项"))),
+      card(h2("谁来批"), stepBox, el("div", { class: "actions" }, el("button", { class: "btn small", type: "button", onclick: () => { F.steps.push({ name: "", who: { kind: "head" } }); draw(); } }, "加一步"))),
+      card(h2("批准之后"), endBox));
+    all.classList.add("stack");
+    const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, async () => {
+      const x = await api(old ? `/v1/desk/approval-forms/${old.id}` : "/v1/desk/approval-forms", { method: "POST", form: all, body: F });
+      setTimeout(() => { location.hash = "#/approvals/forms"; }, 700); return x;
+    }, { reload: false, ok: (x) => (x.status === "待启用" ? "已保存，等超级管理员启用。" : "已保存。") }) }, "保存");
+    show(back("返回管理表单", "#/approvals/forms"), head(old ? old.name : "新建表单"), all, el("div", { class: "actions" }, go, m));
   }
 
   // ------------------------------------------------------------ 成员复查
@@ -1670,7 +1877,7 @@
   }
 
   // ------------------------------------------------------------ router
-  const PAGES = { "": pageHome, me: pageMe, people: pagePeople, org: pageOrg, it: pageIT, requests: pageRequests, reviews: pageReviews, tenants: pageTenants, news: pageNews,
+  const PAGES = { "": pageHome, me: pageMe, people: pagePeople, org: pageOrg, it: pageIT, requests: pageRequests, approvals: pageApprovals, reviews: pageReviews, tenants: pageTenants, news: pageNews,
     files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
   let WARMED = false;
   async function route(opt = {}) {
@@ -1678,7 +1885,7 @@
     closeMenu();
     const [path] = (location.hash.replace(/^#/, "") || "/").split("?");
     const parts = path.split("/").filter(Boolean);
-    const key = parts[0] || "home";
+    const key = parts[0] === "approvals" ? "requests" : parts[0] || "home";
     setNav(key);
     view.className = key === "home" ? "page narrow" : "page";
     const page = PAGES[parts[0] || ""];
@@ -1686,9 +1893,9 @@
     try {
       if (!page) return show(head("找不到这个页面"), card(null, el("p", null, "地址可能写错了，或者这一页已经搬走。"), el("a", { class: "btn", href: "#/" }, "回首页")));
       if (!HOME && parts[0]) { prefetch(PAGE_DATA[key] || []); HOME = await api("/v1/desk/home"); drawShell(); }
-      await page(parts[1]);
+      await page(parts[1], parts[2]);
       // After the first page, the pages most people open next are read one at a time in the background.
-      if (!WARMED && HOME?.roles.open) { WARMED = true; setTimeout(() => warm(["/v1/desk/me", "/v1/org", "/v1/desk/tickets", "/v1/desk/requests", "/v1/desk/requests/options", "/v1/desk/directory"]), 800); }
+      if (!WARMED && HOME?.roles.open) { WARMED = true; setTimeout(() => warm(["/v1/desk/me", "/v1/org", "/v1/desk/tickets", "/v1/desk/requests", "/v1/desk/requests/options", "/v1/desk/approvals", "/v1/desk/directory"]), 800); }
     } catch (e) {
       if (e !== STALE) fail(e);
     } finally { clearTimeout(timer); QUIET = false; }
