@@ -1536,7 +1536,7 @@
     deptSel.addEventListener("change", () => {
       const list = o.roles[deptSel.value] || [];
       roleSel.replaceChildren(...(list.length === 1 ? [] : [el("option", { value: "" }, list.length ? "请选择" : "先选部门")]),
-        ...list.map((x) => el("option", { value: x.id }, x.kind === "负责人" ? `${x.name}（负责人）` : x.name)));
+        ...list.map((x) => el("option", { value: x.id }, x.kind === "负责人" && !x.name.includes("负责人") ? `${x.name}（负责人）` : x.name)));
       roleSel.disabled = !list.length;
     });
     const psych = el("input", { type: "checkbox", name: "psych", value: "1" });
@@ -1628,7 +1628,7 @@
         const m2 = msgLine();
         const go = el("button", { class: "btn primary", type: "button", onclick: () => submit(go, m2) }, "确认，建档并发协议");
         show(head("核对入职信息"), el("p", { class: "sub" }, "最后一步。提交后马上给本人发邮件。"), card(h2(pv.title),
-          kv([["部门", pv.unit], ["岗位", pv.roleKind === "负责人" ? `${pv.role}（负责人）` : pv.role], ["签约实体", pv.entity], ["人员类型", pv.personType],
+          kv([["部门", pv.unit], ["岗位", pv.roleKind === "负责人" && !pv.role.includes("负责人") ? `${pv.role}（负责人）` : pv.role], ["签约实体", pv.entity], ["人员类型", pv.personType],
             ["账号", pv.account], ["要签的协议", pv.agreements.map((k) => `《${k}》`).join("")],
             ["临时版本", pv.interim.length ? `${pv.interim.map((k) => `《${k}》`).join("")}还没有生效版本，先用当前草稿，协议上会标「临时版本」` : ""],
             ["待定的值", pv.pending.length ? `${pv.pending.join("、")}（协议上写「待定」）` : ""]]),
