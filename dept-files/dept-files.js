@@ -14,7 +14,7 @@
   let units = [];
   function draw() {
     const s = q.value.trim().toLowerCase();
-    const list = units.filter((u) => (!only || u.id === only) && (!s || `${u.name} ${u.nameEn}`.toLowerCase().includes(s)));
+    const list = units.filter((u) => (only ? u.id === only : !/测试/.test(u.name)) && (!s || `${u.name} ${u.nameEn}`.toLowerCase().includes(s)));
     if (!list.length) { out.replaceChildren(el("p", { class: "muted" }, only ? "没有找到这个部门。" : "没有符合的部门。")); return; }
     out.replaceChildren(...list.map((u) => el("div", { class: `unit${only ? " hit" : ""}` },
       el("h2", {}, u.name, u.nameEn ? el("small", {}, u.nameEn) : null),
