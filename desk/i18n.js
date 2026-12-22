@@ -16,7 +16,8 @@
   } catch { /* storage blocked: Chinese */ }
   document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
 
-  const CJK = /[\u3400-\u9fff]/;
+  const CJK = /[\u3000-\u303f\u3400-\u9fff\uff01-\uff5e]/; // Chinese text, punctuation included
+  const HAN = /[\u3400-\u9fff]/;
   const exact = new Map();
   const cache = new Map();
   const patterns = []; // { re, parts, map }
@@ -67,7 +68,7 @@
       if (!zh.includes("${")) { exact.set(zh.trim(), en); continue; }
       // A template: its fixed text must hold some Chinese, else it would match anything.
       const fixed = zh.split(PH).filter((_, i) => i % 2 === 0);
-      if (!CJK.test(fixed.join(""))) continue;
+      if (!HAN.test(fixed.join(""))) continue;
       const names = [...zh.matchAll(PH)].map((m) => m[1]);
       let src = "^"; let i = 0;
       for (const m of zh.trim().matchAll(new RegExp(PH.source, "g"))) { src += esc(zh.trim().slice(i, m.index)) + "([\\s\\S]*?)"; i = m.index + m[0].length; }
