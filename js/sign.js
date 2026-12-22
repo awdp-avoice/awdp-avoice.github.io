@@ -67,7 +67,7 @@
         el('span', {}, el('b', {}, el('span', { class: 'sg-badge' }, S.separate), ' ', S.confirmPrefix, (pageEn && c.label.English) || c.label['中文'] || Object.values(c.label)[0]))));
       box.append(el('section', { class: 'ap-card sg-doc', 'data-doc': d.key },
         el('h2', { class: 'sg-h', 'data-title': true }, d.key),
-        el('p', { class: 'ap-hint' }, `${S.version}${pageEn ? ': ' : '：'}${d.version || '—'}`, d.draft ? el('span', { class: 'sg-badge sg-badge--draft' }, S.draft) : null),
+        el('p', { class: 'ap-hint' }, `${S.version}${pageEn ? ': ' : '：'}${d.version || '—'}`, d.draft ? el('span', { class: 'sg-badge sg-badge--draft' }, S.draft) : null, d.interim ? el('span', { class: 'sg-badge sg-badge--draft' }, S.interim || 'Interim') : null),
         el('div', { class: 'sg-text', tabindex: '0', role: 'document' }, texts),
         confirms,
         el('label', { class: 'ap-check' }, el('input', { type: 'checkbox', 'data-agree': d.key }), el('span', {}, el('b', {}, S.agreePrefix, name())))));

@@ -225,9 +225,11 @@
   };
   class ApiError extends Error {
     constructor(status, code, fields) {
-      const extra = (fields || []).map((f) => FIELD[f]).filter(Boolean);
+      const list = Array.isArray(fields) ? fields : [];
+      const extra = list.map((f) => FIELD[f]).filter(Boolean);
       super([ERR[code] || code, ...extra].join(" "));
-      this.status = status; this.code = code; this.fields = fields || [];
+      // fields: the field names to mark; data: anything else the API sent there (e.g. the possible duplicates).
+      this.status = status; this.code = code; this.fields = list; this.data = Array.isArray(fields) ? null : fields || null;
     }
   }
   async function call(path, { method = "GET", body } = {}) {
@@ -300,6 +302,7 @@
     ["tenants", "#/tenants", "租户概况", "tenants", 1, (h) => h.roles.open && (h.roles.it || h.roles.entity.length > 0)],
     ["news", "#/news", "发公告", "news", 1, (h) => h.roles.open && (h.roles.post ?? (h.roles.hr || h.roles.orgAdmin || h.roles.it))],
     ["audit", "#/audit", "操作记录", "audit", 1, (h) => h.roles.open && h.roles.audit],
+    ["onboard", "#/onboard", "直接入职", "people", 1, (h) => h.roles.open && (h.roles.hr || h.roles.hrPeople || h.roles.it)],
   ];
   const navEl = document.getElementById("nav");
   function drawShell() {
@@ -1503,9 +1506,155 @@
       card(null, el("div", { class: "filters" }, el("label", null, "从", s), el("label", null, "模块", m), el("label", null, "搜索", q)), box));
   }
 
+  // ------------------------------------------------------------ 直接入职 (12-22)
+  // HR (人事 · 全部 / 档案与变动) and IT put someone on record without an application. No second approval: the
+  // onboarding agreements go out at once, and the account opens by itself once the person has signed.
+  const OB_FIELD = {
+    personalEmail: "私人邮箱格式不对。", entity: "请选签约实体。", personType: "请选人员类型。", probation: "请选适应期。", accountMode: "请选账号方式。",
+    alias: "账号名格式不对：小写字母开头，可以有数字、点和连字符，例如 fangru.zhou。", domain: "这个域名不能用于所选租户。",
+    startDate: "开始日期不对（最早 30 天前）。", termEnd: "任期结束要晚于开始日期。", deptId: "请选部门。", roleId: "请从岗位清单里选岗位。",
+  };
+  const OB_ERR = {
+    alias_taken: "这个账号名已经有人用了，换一个。", formal_not_allowed: "正式账号只开给带薪人员和不领薪高层（微软公益授权的规定），其他人员请选英国访客。",
+    no_tenant: "澳洲还没有自己的租户，只能开英国访客。", tenant_not_ready: "所选租户暂时连不上开号服务，请联系 IT。", account_check_failed: "账号名没能核对，请稍后再试。",
+    no_free_license: "所选租户没有空余授权了，请联系 IT 释放或增加授权。",
+  };
+  const obMessage = (e) => [OB_ERR[e.code] || (e.code === "invalid" ? ERR.invalid : e.message), ...e.fields.map((f) => OB_FIELD[f] || FIELD[f]).filter(Boolean)].join(" ");
+
+  async function pageOnboard() {
+    const r = HOME.roles;
+    if (!(r.hr || r.hrPeople || r.it)) return show(head("直接入职"), card(null, el("p", null, ERR.forbidden)));
+    const o = await api("/v1/desk/onboard/options");
+    const C = o.choices;
+    const fa = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+      wide("中文法定姓名", el("input", { name: "legalNameZh", maxlength: 40 }), "和身份证件一致。没有中文名可以不填。"),
+      field("英文名（Given name）", el("input", { name: "givenNameEn", maxlength: 60 }), "和护照一致，例如 Fangru"),
+      field("英文姓（Family name）", el("input", { name: "familyNameEn", maxlength: 60 }), "例如 Zhou"),
+      wide("私人邮箱", el("input", { name: "personalEmail", type: "email", maxlength: 200 }), "入职协议、签署链接和初始密码都发到这里"));
+    const roleSel = sel("roleId", [["", "先选部门"]]); roleSel.disabled = true;
+    const deptSel = sel("deptId", [["", "请选择"], ...o.departments.filter((d) => (o.roles[d.id] || []).length).map((d) => [d.id, d.name])]);
+    deptSel.addEventListener("change", () => {
+      const list = o.roles[deptSel.value] || [];
+      roleSel.replaceChildren(...(list.length === 1 ? [] : [el("option", { value: "" }, list.length ? "请选择" : "先选部门")]),
+        ...list.map((x) => el("option", { value: x.id }, x.kind === "负责人" ? `${x.name}（负责人）` : x.name)));
+      roleSel.disabled = !list.length;
+    });
+    const psych = el("input", { type: "checkbox", name: "psych", value: "1" });
+    const qual = wide("专业资质", el("input", { name: "qualification", maxlength: 250 }), "心理支持岗写进协议，例如执照名称和编号；没有可写「无」");
+    qual.hidden = true;
+    psych.addEventListener("change", () => { qual.hidden = !psych.checked; });
+    const entitySel = sel("entity", [["", "请选择"], ...C.entity]);
+    const typeSel = sel("personType", [["", "请选择"], ...C.personType]);
+    const fb = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+      field("部门", deptSel), field("岗位", roleSel, "岗位从部门的岗位清单里选；负责人岗位会多签一份《负责人入职协议》"),
+      field("签约实体", entitySel), field("人员类型", typeSel),
+      field("开始日期", el("input", { name: "startDate", type: "date", value: today(), min: addDays(today(), -30) })),
+      field("适应期", sel("probation", C.probation, "三个月")),
+      field("任期结束", el("input", { name: "termEnd", type: "date" }), "可留空：协议写一年"),
+      el("div", { class: "wide" }, check(psych, "心理支持岗（多签一份《心理支持志愿者服务协议》）")), qual);
+    // The account: a formal one (paid staff and unpaid senior leaders, in UK/US/BE) or a UK guest invitation.
+    const modeSel = sel("accountMode", [["开正式账号", "正式账号"], ["访客", "英国访客邀请"]]);
+    const alias = el("input", { name: "alias", maxlength: 40, autocomplete: "off", spellcheck: "false" });
+    const domainSel = sel("domain", [["", "默认域名"]]);
+    const aliasF = field("账号名", alias, "@ 前面的部分，小写，例如 fangru.zhou");
+    const domainF = field("域名", domainSel, "总部人员在美国租户可以用 hq.awdpi.org");
+    const quota = el("p", { class: "muted small wide" });
+    const fc = el("form", { class: "form", onsubmit: (e) => e.preventDefault() }, field("账号方式", modeSel), aliasF, domainF, quota,
+      wide("依据（可留空）", el("textarea", { name: "basis", rows: 2, maxlength: 300 }), "例如管理层决定、邮件或会议纪要。会记在人员档案和操作记录里。"));
+    let aliasTouched = false;
+    alias.addEventListener("input", () => { aliasTouched = true; });
+    const suggest = () => {
+      if (aliasTouched) return;
+      const d = formData(fa);
+      const g = (d.givenNameEn || "").toLowerCase().replace(/[^a-z]/g, ""); const f = (d.familyNameEn || "").toLowerCase().replace(/[^a-z]/g, "");
+      alias.value = g && f ? `${g}.${f}` : "";
+    };
+    fa.addEventListener("input", suggest);
+    const sync = () => {
+      const formalOk = C.formalTypes.includes(typeSel.value) && C.accountTenants.includes(entitySel.value);
+      if (!formalOk && modeSel.value === "开正式账号" && typeSel.value && entitySel.value) modeSel.value = "访客";
+      modeSel.querySelector('option[value="开正式账号"]').disabled = !!(typeSel.value && entitySel.value) && !formalOk;
+      const formal = modeSel.value === "开正式账号";
+      aliasF.hidden = !formal;
+      const doms = C.domains[entitySel.value] || [];
+      domainSel.replaceChildren(el("option", { value: "" }, "默认域名"), ...doms.map((x) => el("option", { value: x }, x)));
+      domainF.hidden = !formal || !doms.length;
+      const q = o.quota[entitySel.value];
+      quota.textContent = formal ? (q ? (q.ok ? `${entitySel.value}租户还有 ${q.free} 个空余授权。` : `${entitySel.value}租户暂时读不到授权数。`) : "正式账号只能开在英国、美国、比利时租户。")
+        : "访客：本人会收到微软的邀请邮件，用私人邮箱登录。";
+    };
+    [typeSel, entitySel, modeSel].forEach((x) => x.addEventListener("change", sync));
+    sync();
+    const forms = [fa, fb, fc];
+    const m = msgLine();
+    const body = (extra) => {
+      const d = Object.assign({}, ...forms.map(formData));
+      return { ...d, psych: psych.checked, qualification: psych.checked ? d.qualification : "", termEnd: d.termEnd || "", ...extra };
+    };
+    const page = [
+      head("直接入职"),
+      el("p", { class: "sub" }, "不经过招募、直接给一个人建档开号。填好下面的信息即可，不需要其他人确认：提交后，入职协议马上发到本人私人邮箱，本人签署后系统自动开通账号，初始密码直接发给本人。"),
+      section("姓名和邮箱", "用在协议和证明上，请照证件填写。", fa),
+      section("岗位", "签约实体决定协议的国家附录；人员类型决定能不能开正式账号。", fb),
+      section("账号", "签署后自动开通。", fc),
+    ];
+    let next; let dupOk = false;
+    const back = () => { dupOk = false; show(...page, el("div", { class: "actions end" }, next, m)); };
+    const submit = async (btn, mm) => {
+      btn.disabled = true; mm.say("正在建档并发送协议…");
+      try {
+        const x = await api("/v1/desk/onboard", { method: "POST", body: body({ duplicateOk: dupOk }) });
+        done(x);
+      } catch (e) { btn.disabled = false; markForms(forms, e.fields); mm.say(obMessage(e), true); }
+    };
+    function done(x) {
+      const sg = x.signing || {};
+      const sent = sg.state === "已发";
+      show(head("直接入职"), card(sent ? "已建档，入职协议已发出" : "已建档，协议暂未发出",
+        kv([["姓名", x.title], ["NetID", x.netId || "—"], ["账号", x.account ? `${x.account}（签署后开通）` : "英国访客邀请（签署后发出）"],
+          ["协议", (sg.keys || []).map((k) => `《${k}》`).join("")], ["签署截止", sent ? fmtDay(sg.due) : ""],
+          ["临时版本", (sg.interim || []).length ? (sg.interim || []).map((k) => `《${k}》`).join("") : ""],
+          ["待定的值", (sg.pending || []).join("、")]]),
+        sent ? el("p", null, "本人签署后几分钟内自动开号，你和 IT 会收到邮件。14 天内没签，签署链接失效，人力资源部会收到通知。")
+          : el("p", { class: "note" }, `${sg.error || "协议暂未发出"}。系统每 6 小时自动重试，发出后照常签署、开号。`),
+        el("div", { class: "actions" }, r.hr || r.hrPeople ? el("a", { class: "btn", href: `/hr/#/people/${x.personId}` }, "打开人员档案") : null,
+          el("a", { class: "btn primary", href: "#/onboard", onclick: () => setTimeout(() => route(), 0) }, "再办一位"))));
+    }
+    const preview = async () => {
+      m.say(""); next.disabled = true;
+      try {
+        const pv = await api("/v1/desk/onboard", { method: "POST", body: body({ preview: true, duplicateOk: dupOk }) });
+        markForms(forms, []);
+        const m2 = msgLine();
+        const go = el("button", { class: "btn primary", type: "button", onclick: () => submit(go, m2) }, "确认，建档并发协议");
+        show(head("核对入职信息"), el("p", { class: "sub" }, "最后一步。提交后马上给本人发邮件。"), card(h2(pv.title),
+          kv([["部门", pv.unit], ["岗位", pv.roleKind === "负责人" ? `${pv.role}（负责人）` : pv.role], ["签约实体", pv.entity], ["人员类型", pv.personType],
+            ["账号", pv.account], ["要签的协议", pv.agreements.map((k) => `《${k}》`).join("")],
+            ["临时版本", pv.interim.length ? `${pv.interim.map((k) => `《${k}》`).join("")}还没有生效版本，先用当前草稿，协议上会标「临时版本」` : ""],
+            ["待定的值", pv.pending.length ? `${pv.pending.join("、")}（协议上写「待定」）` : ""]]),
+          pv.textsOk ? null : el("p", { class: "note" }, `协议文本有问题（${pv.textsError}），提交后会先建档，协议等文本好了自动发出。`),
+          el("div", { class: "actions" }, go, el("button", { class: "btn", type: "button", onclick: back }, "返回修改"), m2)));
+      } catch (e) {
+        next.disabled = false;
+        if (e.code === "possible_duplicate") {
+          const ppl = e.data?.people || [];
+          const m3 = msgLine();
+          const go = el("button", { class: "btn", type: "button", onclick: () => { dupOk = true; preview(); } }, "不是同一个人，继续");
+          return show(head("可能重复"), card("人员档案里已经有相似的人",
+            el("p", null, "姓名或私人邮箱和下面在职的人一样。是同一个人的话，不要重复建档，在人事工作台处理他的已有档案。"),
+            el("ul", null, ppl.map((x) => el("li", null, `${x.name}（${[x.unit, x.role].filter(Boolean).join(" ")}）`))),
+            el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: back }, "返回修改"), go, m3)));
+        }
+        markForms(forms, e.fields); m.say(obMessage(e), true);
+      } finally { next.disabled = false; }
+    };
+    next = el("button", { class: "btn primary", type: "button", onclick: preview }, "下一步：核对");
+    back();
+  }
+
   // ------------------------------------------------------------ router
   const PAGES = { "": pageHome, me: pageMe, people: pagePeople, org: pageOrg, it: pageIT, requests: pageRequests, reviews: pageReviews, tenants: pageTenants, news: pageNews,
-    files: pageFiles, access: pageAccess, audit: pageAudit };
+    files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
   let WARMED = false;
   async function route(opt = {}) {
     const seq = ++SEQ; USED = new Set(); QUIET = !!opt.quiet;
