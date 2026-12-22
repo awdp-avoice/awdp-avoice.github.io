@@ -126,15 +126,18 @@
   // Runs an API action from a button, with a status line; refreshes the page on success unless told otherwise.
   async function act(btn, msg, fn, { reload = true, ok } = {}) {
     btn.disabled = true;
+    msg.say("");
+    const slow = setTimeout(() => msg.say("正在办理，请稍等……"), 1500); // Teams and Entra take up to half a minute
     try {
       const r = await fn();
       if (ok) msg.say(typeof ok === "function" ? ok(r) : ok);
       if (reload) setTimeout(() => route({ quiet: true }), ok ? 900 : 0);
       return r;
     } catch (e) {
+      clearTimeout(slow);
       msg.say(e.message, true);
       if (e.form) markBad(e.form, e.fields);
-    } finally { btn.disabled = false; }
+    } finally { clearTimeout(slow); btn.disabled = false; }
   }
   const formData = (form) => Object.fromEntries([...new FormData(form).entries()].map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]));
   function fileBtn(label, path, cls) {
@@ -213,7 +216,7 @@
   const FIELD = {
     name_taken: "同一个上级下已经有这个名字。", parentId: "上级不合适（不能放到自己下面，处不能直接挂在治理机构下）。", decision: "这类改动要填决议依据（会议、日期）。",
     no_change: "没有改动任何内容。", intoId: "合并目标不合适。", effectiveDate: "生效日期不能早于今天。", already: "已经是这个状态。", parent_inactive: "上级单位已停用，要先恢复上级。",
-    no_owner: "这个资源还没有登记负责人，请联系 IT。", until: "到期日不对（要晚于今天，且不超过这个资源允许的最长期限）。", acknowledged: "请勾选确认离任须知。",
+    no_owner: "这个资源还没有登记负责人，请联系 IT。", other_tenant: "这个共享邮箱在别的租户，你的账号打不开。", team_unit_name: "这是部门的名字。部门 Team 由系统统一建，请换个名字。", until: "到期日不对（要晚于今天，且不超过这个资源允许的最长期限）。", acknowledged: "请勾选确认离任须知。",
     legalNameZh: "中文法定姓名不能有数字或符号。", givenNameEn: "英文名没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。",
     familyNameEn: "英文姓没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。", deptId: "请选部门。", role: "请从列表里选岗位。", startDate: "开始日期不能晚于今天。",
     location: "所在地请从列表里选国家和城市。", phone: "电话请选国家或地区，再填正确位数的手机号。",
@@ -1015,10 +1018,12 @@
   async function pageRequests() {
     const [r, o] = await Promise.all([api("/v1/desk/requests"), api("/v1/desk/requests/options")]);
     const detailOf = (x) => { const d = x.details || {}; return [x.resource, d.guestName ? `${d.guestName}（${d.guestEmail}${d.organisation ? `，${d.organisation}` : ""}）` : null, d.name ? `Team：${d.name}，共同所有者 ${d.coOwner}，${d.tenant}` : null, d.what].filter(Boolean).join("；"); };
-    const btns = (x, m) => x.actions.map((a) => el("button", { class: `btn small${a === "同意" || a === "已执行" ? " primary" : ""}`, type: "button", onclick: (e) => {
-      const note = ["拒绝", "收回", "已执行"].includes(a) ? prompt(`${a}的说明（可留空）`) : "";
+    const byHand = (x) => !["受限站点", "外部访客"].includes(x.type);
+    const btns = (x, m, only) => x.actions.filter((a) => !only || only.includes(a)).map((a) => el("button", { class: `btn small${a === "同意" || a === "已执行" ? " primary" : ""}`, type: "button", onclick: (e) => {
+      const note = a === "收回" && r.it && byHand(x) ? prompt("请先在微软后台收回权限，再点确定。说明（可留空）")
+        : ["拒绝", "收回", "已执行"].includes(a) ? prompt(`${a}的说明（可留空）`) : "";
       if (note === null) return;
-      act(e.currentTarget, m, () => api(`/v1/desk/requests/${x.id}/decision`, { method: "POST", body: { action: a, note } }), { ok: (y) => `状态：${y.status}` });
+      act(e.currentTarget, m, () => api(`/v1/desk/requests/${x.id}/decision`, { method: "POST", body: { action: a, note } }), { ok: (y) => (y.kept ? "已结束这一条。这个人还有另一条没到期的申请，权限保留。" : y.waiting ? "已交给 IT 收回。" : `状态：${y.status}`) });
     } }, a));
     const table = (list) => tbl([["申请", "id"], ["申请人"], ["到期", "date", true], ["状态", "st"], ["", "act"]], list.map((x) => {
       const m = msgLine();
@@ -1029,7 +1034,7 @@
       const m = msgLine();
       return el("li", null, el("div", { class: "l1" }, el("span", null, x.type), tag(x.status)),
         el("div", { class: "l2" }, [detailOf(x), x.until ? `用到 ${x.until}` : null].filter(Boolean).join(" · ")),
-        x.error ? el("p", { class: "msg bad" }, x.error) : null, x.actions.length ? el("div", { class: "actions" }, btns(x, m), m) : null);
+        x.error ? el("p", { class: "msg bad" }, x.error) : null, x.actions.includes("撤回") ? el("div", { class: "actions" }, btns(x, m, ["撤回"]), m) : null);
     })) : empty("你还没有提过申请。");
 
     const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() });
@@ -1041,7 +1046,9 @@
       const kids = [];
       if (t === "受限站点" || t === "共享邮箱") {
         const opts = resOpts(t === "受限站点" ? "受限站点" : "共享邮箱");
-        kids.push(field(t === "受限站点" ? "站点" : "邮箱", opts.length ? sel("resourceId", opts) : el("input", { disabled: true, value: "IT 还没有登记可申请的资源" })));
+        kids.push(field(t === "受限站点" ? "站点" : "邮箱", opts.length ? sel("resourceId", opts) : el("input", { disabled: true, value: t === "受限站点" ? "IT 还没有登记可申请的站点" : "你的账号所在租户没有可申请的共享邮箱" })));
+        const note = el("small", null); const pick = kids[0].querySelector("select");
+        if (pick) { const say = () => { note.textContent = o.resources.find((x) => x.id === pick.value)?.notes || ""; }; pick.addEventListener("change", say); say(); kids[0].append(note); }
       } else if (t === "外部访客") {
         kids.push(field("访客姓名", el("input", { name: "guestName", maxlength: 100 })), field("访客邮箱", el("input", { name: "guestEmail", type: "email", maxlength: 200 })), field("所在机构", el("input", { name: "organisation", maxlength: 200 })),
           field("加入哪个 Team", o.teams.length ? sel("unitId", o.teams.map((x) => [x.unitId, x.name])) : el("input", { disabled: true, value: "你所在的部门还没有 Team" })));
@@ -1051,7 +1058,7 @@
       } else {
         kids.push(wide("具体需要什么", el("textarea", { name: "what", rows: 2, maxlength: 1000 })));
       }
-      if (t !== "新建 Team" && t !== "新共享邮箱") kids.push(field("用到哪天", el("input", { name: "until", type: "date", min: addDays(o.today, 1) }), "到期自动收回，到期前 14 天提醒"));
+      if (t !== "新建 Team" && t !== "新共享邮箱") kids.push(field("用到哪天", el("input", { name: "until", type: "date", min: addDays(o.today, 1) }), "到期自动收回，到期前会提醒"));
       extra.replaceChildren(...kids);
     };
     type.addEventListener("change", drawExtra); drawExtra();
@@ -1062,10 +1069,16 @@
       const { type: t, reason, until, resourceId, ...details } = d;
       return api("/v1/desk/requests", { method: "POST", form: f, body: { type: t, reason, until, resourceId, details } });
     }, { ok: "已提交。" }) }, "提交申请");
+    // Waiting for my yes or no; what I decided before is below, folded (IT finds the open ones in its queue).
+    const active = r.active || [];
+    const waiting = r.toApprove.filter((x) => x.status === "待审批");
+    const past = r.toApprove.filter((x) => x.status !== "待审批" && !r.queue.some((y) => y.id === x.id));
     show(head("申请审批"),
       el("p", { class: "sub" }, "受限站点、外部访客、新 Team、共享邮箱、许可或软件。先由负责人审批，能自动办的系统直接办，其余交 IT。"),
-      r.toApprove.length ? card(h2("等我审批", r.toApprove.filter((x) => x.actions.length).length), table(r.toApprove)) : null,
-      r.it ? card(h2("IT 队列", r.queue.length), r.queue.length ? table(r.queue) : empty("IT 队列是空的。")) : null,
+      waiting.length ? card(h2("等我审批", waiting.length), table(waiting)) : null,
+      r.it ? card(h2("IT 队列", r.queue.length), r.queue.length ? table(r.queue) : empty("IT 队列是空的。"),
+        active.length ? el("details", null, el("summary", null, `生效中（${active.length}）`), table(active)) : null) : null,
+      past.length ? card(el("details", null, el("summary", null, `我审批过的（${past.length}）`), table(past))) : null,
       el("div", { class: "grid" }, el("div", { class: "s7" }, card(h2("新申请"), f, el("div", { class: "actions" }, go, m))), el("div", { class: "s5" }, card(h2("我的申请", r.mine.length), mine))));
   }
 
