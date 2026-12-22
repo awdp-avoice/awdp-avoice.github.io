@@ -17,7 +17,7 @@
     const list = units.filter((u) => (only ? u.id === only : !/测试/.test(u.name)) && (!s || `${u.name} ${u.nameEn}`.toLowerCase().includes(s)));
     if (!list.length) { out.replaceChildren(el("p", { class: "muted" }, only ? "没有找到这个部门。" : "没有符合的部门。")); return; }
     out.replaceChildren(...list.map((u) => el("div", { class: `unit${only ? " hit" : ""}` },
-      el("h2", {}, u.name, u.nameEn ? el("small", {}, u.nameEn) : null),
+      window.AWDPI_I18N?.lang === "en" && u.nameEn ? el("h2", {}, u.nameEn, el("small", {}, u.name)) : el("h2", {}, u.name, u.nameEn ? el("small", {}, u.nameEn) : null),
       el("div", { class: "go" },
         go("本部门文件", u.files, u.tenant === "英国" ? "部门 Team 还没建好" : `在${u.tenant}租户的 Teams 里`),
         go("本部门文档", u.docs, "还没建好"),
@@ -34,4 +34,5 @@
     } catch { out.replaceChildren(el("p", { class: "msg bad" }, "暂时读不到部门列表，请稍后刷新。")); }
   })();
   q.addEventListener("input", draw);
+  if (window.AWDPI_I18N) document.querySelector(".bar").append(window.AWDPI_I18N.button(null, "btn small text lang"));
 })();

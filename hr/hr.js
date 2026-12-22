@@ -1813,7 +1813,9 @@
       const t = store.get();
       document.getElementById("who").replaceChildren(
         el("b", {}, ME.name || t?.name || ""), el("span", {}, ME.isHR || ME.hrPeople || ME.hrRoster ? "人力资源部" : ME.isHead ? "部门负责人" : ME.isAssessor ? "笔试/面试负责人" : ME.email || ""),
-        el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"));
+        el("div", { class: "who-actions" }, el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"),
+          window.AWDPI_I18N ? window.AWDPI_I18N.button((to) => api("/v1/desk/me/language", { method: "POST", body: { lang: to } }), "btn small text") : null));
+      window.AWDPI_I18N?.names(() => api("/v1/desk/names")).catch(() => {});
       if (!ME.isHR && !ME.isAssessor && !ME.isHead && !ME.hrPeople && !ME.hrRoster) {
         show(head("人事工作台"), card("你还没有可以处理的内容",
           el("p", {}, "已用 ", el("b", {}, ME.email || ""), " 登录。人事工作台给人力资源部、部门负责人和各岗位的笔试/面试负责人使用。"),

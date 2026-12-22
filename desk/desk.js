@@ -316,7 +316,8 @@
         el("a", { href: "/hr/" }, icon("hr"), el("span", null, "人事工作台"), el("span", { class: "ext" }, icon("out")))) : null].filter(Boolean));
     navEl.hidden = false;
     document.getElementById("who").replaceChildren(el("b", null, HOME.name), el("span", null, HOME.email),
-      el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"));
+      el("div", { class: "who-actions" }, el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"), langButton()));
+    window.AWDPI_I18N?.names(() => api("/v1/desk/names")).catch(() => {});
     setNav(CUR);
   }
   function setNav(key) {
@@ -663,6 +664,33 @@
     return section("法定姓名和 NetID", "法定姓名用在证明和协议上，只有人力资源部能修改。NetID 是你在 AWDPI 的编号，不会变。", box);
   }
 
+  // ------------------------------------------------------------ language (12-22)
+  // The pages switch at once (i18n.js); the person's Microsoft account and Outline follow through the backend.
+  const LANG_SWITCH = (to) => api("/v1/desk/me/language", { method: "POST", body: { lang: to } });
+  const langButton = () => window.AWDPI_I18N ? window.AWDPI_I18N.button(LANG_SWITCH, "btn small text") : null;
+  function langSection() {
+    const I = window.AWDPI_I18N; if (!I) return null;
+    const en = I.lang === "en";
+    const r = I.lastResult();
+    const ms = r && r.r && r.r.microsoft ? Object.values(r.r.microsoft) : null;
+    const msOk = ms && ms.some((v) => v === "set" || v === "same");
+    const msPerm = ms && ms.includes("no_permission");
+    const done = r ? el("p", { class: "note" }, "刚才切换语言时：",
+      msOk ? "微软账号的语言已经改好，网页版 Outlook、Office 等大约 30 分钟内跟着变" : "微软账号的语言没有改成（请联系 IT）",
+      msPerm ? "（有一个租户还没开放这个权限）" : "", "；",
+      r.r && r.r.docs === "queued" ? "文档系统的语言几分钟内跟着变。" : "文档系统的语言没有改成，请在文档系统的设置里自己改。") : null;
+    return card(h2("语言"),
+      el("p", null, "现在的语言：", el("b", { translate: "no" }, en ? "English" : "中文"), "。切换后，工作台、人事工作台和部门入口都会换成这个语言，同时会改你的微软账号和文档系统的语言。"),
+      done,
+      el("div", { class: "actions" }, I.button(LANG_SWITCH, "btn primary")),
+      el("h3", null, "这些地方要你自己改一次"),
+      el("ul", { class: "plain" },
+        el("li", null, el("b", null, "Teams 电脑版："), "设置 → 常规（有的版本在“外观和辅助功能”）→ 关掉“跟随操作系统设置” → 应用语言选", el("b", { translate: "no" }, en ? " English " : " 中文（简体）"), "→ 保存并重启。"),
+        el("li", null, el("b", null, "Teams 手机版："), "跟手机系统语言走；也可以在 Teams 的 设置 → 常规 → 应用语言 里单独选。"),
+        el("li", null, el("b", null, "表格系统："), "打开表格系统，左下角头像 → 设置 → 语言，选", el("b", { translate: "no" }, en ? " English" : " 简体中文"), "。"),
+        el("li", null, el("b", null, "网页版微软（Outlook、SharePoint 等）："), "一般会跟着自动变；如果没变，打开 myaccount.microsoft.com → 设置和隐私 → 语言，自己选一次。")));
+  }
+
   async function pageMe() {
     const [r, C] = await Promise.all([api("/v1/desk/me"), countries().catch(() => [])]);
     const p = r.person;
@@ -675,7 +703,7 @@
             el("li", null, "如果你有组织的工作账号（uk.、hq.、us.、eu. 等邮箱），换那个账号登录，就可以自己建立档案。"),
             el("li", null, "用个人邮箱登录的志愿者，档案由人力资源部建立，建好后这里会自动显示。")),
         el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: () => { store.clear(); login(); } }, "换个账号登录"),
-          el("a", { class: "btn", href: "#/it" }, "联系 IT"))), HOME?.roles.caps?.length ? myAccessSection() : null);
+          el("a", { class: "btn", href: "#/it" }, "联系 IT"))), HOME?.roles.caps?.length ? myAccessSection() : null, langSection());
     }
     const pending = p.unconfirmed ? el("p", { class: "note" }, "你的档案等人力资源部确认。确认之前不能开证明，也还不会加进部门的 Team。") : null;
     const info = section("我的信息", "部门、岗位和任期由人力资源部维护。有出入请联系人力资源部。",
@@ -750,7 +778,7 @@
         : empty("没有人员变动记录。"),
       p.status !== "离任" && !p.unconfirmed ? el("details", null, el("summary", null, "申请续约或离任"), sf, el("div", { class: "actions" }, sb, sm)) : null);
 
-    show(head("我的"), pending, identitySection(p), info, myAccessSection(), contact, email, certs, agr, changes);
+    show(head("我的"), pending, identitySection(p), info, myAccessSection(), contact, email, certs, agr, changes, langSection());
   }
 
   // ------------------------------------------------------------ 找人

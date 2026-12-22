@@ -62,6 +62,8 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .who b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who span { grid-column: 1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who .btn { grid-column: 2; grid-row: 1 / span 2; }
+.who .who-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.who .who-actions .btn { grid-column: auto; grid-row: auto; }
 .topbar { display: none; }
 main.sheet { background: var(--sheet); border: 1px solid var(--border); border-radius: 16px; margin: 8px 8px 8px 0; min-height: calc(100vh - 16px); min-width: 0; }
 .page { max-width: 1200px; margin: 0 auto; padding: 32px 32px 72px; container: page / inline-size; }
