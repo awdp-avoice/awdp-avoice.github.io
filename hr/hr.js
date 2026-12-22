@@ -116,7 +116,17 @@
     clear: () => sessionStorage.removeItem("hr.tok"),
   };
 
-  async function login() {
+  // The account used last time on this device, so the next visit goes straight in. 退出 forgets it.
+  const LAST = {
+    get: () => { try { return localStorage.getItem("awdpi.account") || ""; } catch { return ""; } },
+    set: (v) => { try { if (v) localStorage.setItem("awdpi.account", v); } catch { /* storage blocked */ } },
+    clear: () => { try { localStorage.removeItem("awdpi.account"); } catch { /* storage blocked */ } },
+  };
+  // pick = show Microsoft's account list. It also shows when the last sign-in was under a minute ago, so an account the
+  // API keeps refusing can never loop.
+  async function login(pick) {
+    const hint = pick === true || Date.now() - Number(sessionStorage.getItem("awdpi.signin") || 0) < 60000 ? "" : LAST.get();
+    sessionStorage.setItem("awdpi.signin", String(Date.now()));
     const verifier = rand(48);
     const challenge = b64u(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
     const state = rand(16);
@@ -124,7 +134,7 @@
     const q = new URLSearchParams({
       client_id: CFG.client, response_type: "code", redirect_uri: CFG.redirect, response_mode: "query",
       scope: `${CFG.scope} openid profile offline_access`, code_challenge: challenge, code_challenge_method: "S256", state,
-      prompt: "select_account",
+      ...(hint ? { login_hint: hint } : { prompt: "select_account" }),
     });
     location.assign(`${AUTH}/authorize?${q}`);
   }
@@ -137,7 +147,7 @@
     try { claims = JSON.parse(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch {}
     const old = store.get() || {};
     const t = { access: j.access_token, refresh: j.refresh_token || old.refresh, exp: Date.now() + (Number(j.expires_in) - 120) * 1000, name: claims.name || old.name, user: claims.preferred_username || old.user };
-    store.set(t);
+    store.set(t); LAST.set(t.user);
     return t;
   }
 
@@ -160,8 +170,9 @@
     return new Promise(() => {});
   }
 
+  const switchAccount = () => { store.clear(); login(true); };
   function logout() {
-    store.clear();
+    store.clear(); LAST.clear();
     location.assign(`${AUTH}/logout?post_logout_redirect_uri=${encodeURIComponent(CFG.redirect)}`);
   }
 
@@ -1820,14 +1831,14 @@
       const t = store.get();
       document.getElementById("who").replaceChildren(
         el("b", {}, ME.name || t?.name || ""), el("span", {}, ME.isHR || ME.hrPeople || ME.hrRoster ? "人力资源部" : ME.isHead ? "部门负责人" : ME.isAssessor ? "笔试/面试负责人" : ME.email || ""),
-        el("div", { class: "who-actions" }, el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"),
+        el("div", { class: "who-actions" }, el("button", { class: "btn small text", type: "button", onclick: switchAccount }, "换账号"), el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"),
           window.AWDPI_I18N ? window.AWDPI_I18N.button((to) => api("/v1/desk/me/language", { method: "POST", body: { lang: to } }), "btn small text") : null));
       window.AWDPI_I18N?.names(() => api("/v1/desk/names")).catch(() => {});
       if (!ME.isHR && !ME.isAssessor && !ME.isHead && !ME.hrPeople && !ME.hrRoster) {
         show(head("人事工作台"), card("你还没有可以处理的内容",
           el("p", {}, "已用 ", el("b", {}, ME.email || ""), " 登录。人事工作台给人力资源部、部门负责人和各岗位的笔试/面试负责人使用。"),
           el("p", { class: "muted" }, "如果你应该能看到某个岗位，请联系人力资源部把你设为这个岗位的负责人。"),
-          el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: () => { store.clear(); login(); } }, "换一个账号登录"), el("a", { class: "btn", href: "/desk/" }, "去工作台"))));
+          el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: switchAccount }, "换一个账号登录"), el("a", { class: "btn", href: "/desk/" }, "去工作台"))));
         return;
       }
       drawNav();

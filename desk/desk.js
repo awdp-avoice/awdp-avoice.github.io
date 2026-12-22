@@ -158,14 +158,24 @@
     set: (t) => sessionStorage.setItem("hr.tok", JSON.stringify(t)),
     clear: () => sessionStorage.removeItem("hr.tok"),
   };
-  async function login() {
+  // The account used last time on this device, so the next visit goes straight in. 退出 forgets it.
+  const LAST = {
+    get: () => { try { return localStorage.getItem("awdpi.account") || ""; } catch { return ""; } },
+    set: (v) => { try { if (v) localStorage.setItem("awdpi.account", v); } catch { /* storage blocked */ } },
+    clear: () => { try { localStorage.removeItem("awdpi.account"); } catch { /* storage blocked */ } },
+  };
+  // pick = show Microsoft's account list. It also shows when the last sign-in was under a minute ago, so an account the
+  // API keeps refusing can never loop.
+  async function login(pick) {
+    const hint = pick === true || Date.now() - Number(sessionStorage.getItem("awdpi.signin") || 0) < 60000 ? "" : LAST.get();
+    sessionStorage.setItem("awdpi.signin", String(Date.now()));
     const verifier = rand(48);
     const challenge = b64u(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
     const state = rand(16);
     sessionStorage.setItem("desk.pkce", JSON.stringify({ verifier, state, back: location.hash || "#/" }));
     const q = new URLSearchParams({
       client_id: CFG.client, response_type: "code", redirect_uri: CFG.redirect, response_mode: "query",
-      scope: `${CFG.scope} openid profile offline_access`, code_challenge: challenge, code_challenge_method: "S256", state, prompt: "select_account",
+      scope: `${CFG.scope} openid profile offline_access`, code_challenge: challenge, code_challenge_method: "S256", state, ...(hint ? { login_hint: hint } : { prompt: "select_account" }),
     });
     location.assign(`${AUTH}/authorize?${q}`);
   }
@@ -177,7 +187,7 @@
     try { claims = JSON.parse(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch {}
     const old = store.get() || {};
     const t = { access: j.access_token, refresh: j.refresh_token || old.refresh, exp: Date.now() + (Number(j.expires_in) - 120) * 1000, name: claims.name || old.name, user: claims.preferred_username || old.user };
-    store.set(t);
+    store.set(t); LAST.set(t.user);
     return t;
   }
   async function handleRedirect() {
@@ -197,7 +207,8 @@
     await login();
     return new Promise(() => {});
   }
-  function logout() { store.clear(); location.assign(`${AUTH}/logout?post_logout_redirect_uri=${encodeURIComponent(CFG.redirect)}`); }
+  const switchAccount = () => { store.clear(); login(true); };
+  function logout() { store.clear(); LAST.clear(); location.assign(`${AUTH}/logout?post_logout_redirect_uri=${encodeURIComponent(CFG.redirect)}`); }
 
   // ------------------------------------------------------------ API
   const ERR = {
@@ -330,7 +341,7 @@
         el("a", { href: "/hr/" }, icon("hr"), el("span", null, "人事工作台"), el("span", { class: "ext" }, icon("out")))) : null].filter(Boolean));
     navEl.hidden = false;
     document.getElementById("who").replaceChildren(el("b", null, HOME.name), el("span", null, HOME.email),
-      el("div", { class: "who-actions" }, el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"), langButton()));
+      el("div", { class: "who-actions" }, el("button", { class: "btn small text", type: "button", onclick: switchAccount }, "换账号"), el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"), langButton()));
     window.AWDPI_I18N?.names(() => api("/v1/desk/names")).catch(() => {});
     setNav(CUR);
   }
@@ -1619,6 +1630,13 @@
 
   // ------------------------------------------------------------ 文件 (文件地图, 12-19)
   let FILES_Q = ""; let FILES_F = { level: "", platform: "", migration: "" };
+  // Office on the web is slow from mainland China (measured 12-21); shown only to people whose clock is set there.
+  const IN_CHINA = /^Asia\/(Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+  const chinaTip = () => card(el("details", null, el("summary", null, "在国内打开慢？换个方式会快很多"),
+    el("ul", { class: "rows" },
+      el("li", null, el("b", null, "多人一起写的内容"), el("p", { class: "muted small" }, "用「文档与表格」，服务器在东京，比网页版 Word 和 Excel 快。"), el("div", { class: "actions" }, el("a", { class: "btn small", href: "https://docs.awdpi.org", target: "_blank", rel: "noopener" }, "打开文档与表格"))),
+      el("li", null, el("b", null, "在手机上看和改"), el("p", { class: "muted small" }, "用 Teams、Word 或 Excel 的 App，不要用手机浏览器。")),
+      el("li", null, el("b", null, "电脑上常用的文件"), el("p", { class: "muted small" }, "在文件库里点「添加快捷方式到 OneDrive」，再从电脑的文件夹里打开。求助者和人员资料不要这样放，只在网页里看。")))));
   async function pageFiles() {
     const r = await api("/v1/files");
     if (!r.ready) return show(head("文件"), card(null, empty("文件地图还在准备，很快开放。")));
@@ -1699,7 +1717,7 @@
       tbl([["单位", "id"], ["站点", null, true], ["状态", "st"], ["命令"]], r.sites.map((x) => ({ cells: [x.unit, x.siteUrl ? el("a", { href: x.siteUrl, target: "_blank", rel: "noopener" }, x.siteUrl.replace(/^https:\/\/[^/]+/, "")) : "—",
         [tag(x.state), x.error ? el("span", { class: "sub2 msg bad" }, x.error) : null],
         x.state === "已加只读组" ? null : [el("code", { class: "small" }, x.command), " ", el("button", { class: "btn small text", type: "button", onclick: () => navigator.clipboard?.writeText(x.command) }, "复制")]] })))) : null;
-    show(head("文件", el("a", { class: "btn", href: r.search, target: "_blank", rel: "noopener" }, "在英国租户里搜文件", icon("out"))),
+    show(head("文件", el("a", { class: "btn", href: r.search, target: "_blank", rel: "noopener" }, "在英国租户里搜文件", icon("out"))), IN_CHINA ? chinaTip() : null,
       el("p", { class: "sub" }, "每个单位的文件在哪、什么密级、谁负责。这里只列位置，不搜文件内容。", r.readers ? " 你在「管理层只读」组里，英国部门站点可以打开（只读）。" : ""),
       el("div", { class: "grid" }, el("div", { class: add ? "s8" : "s12" }, card(null, el("div", { class: "filters" }, el("label", null, "搜索", q), el("label", null, "密级", fLevel), el("label", null, "租户或平台", fPlat), el("label", null, "迁移", fMig)), list)),
         add ? el("div", { class: "s4" }, add) : null), sites);
@@ -1903,7 +1921,7 @@
 
   (async () => {
     try { await handleRedirect(); } catch (e) {
-      show(head("登录没有完成"), card(null, el("p", null, e.message), el("button", { class: "btn primary", type: "button", onclick: login }, "重新登录")));
+      show(head("登录没有完成"), card(null, el("p", null, e.message), el("button", { class: "btn primary", type: "button", onclick: switchAccount }, "重新登录")));
       return;
     }
     await accessToken();

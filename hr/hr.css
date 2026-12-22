@@ -62,7 +62,7 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .who b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who span { grid-column: 1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who .btn { grid-column: 2; grid-row: 1 / span 2; }
-.who .who-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.who .who-actions { grid-column: 1 / -1; grid-row: auto; display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 0 -8px; }
 .who .who-actions .btn { grid-column: auto; grid-row: auto; }
 .topbar { display: none; }
 main.sheet { background: var(--sheet); border: 1px solid var(--border); border-radius: 16px; margin: 8px 8px 8px 0; min-height: calc(100vh - 16px); min-width: 0; }
@@ -109,6 +109,7 @@ main.sheet { background: var(--sheet); border: 1px solid var(--border); border-r
 .card > .kv + p, .card > .kv + details, .card > details + p { margin-top: 14px; }
 .card > details > .form { margin-top: 14px; }
 .log + details > summary { margin-top: 10px; }
+.card > details:first-child > summary { margin-top: 0; }
 .card > .statusbar { margin-bottom: 12px; }
 .card h3 { margin: 18px 0 8px; }
 .card > h3:first-child { margin-top: 0; }
