@@ -11,15 +11,28 @@
 .todo a > span:first-child { flex: 1; min-width: 0; font-weight: 600; }
 .todo a > span:last-child { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .todo a:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
-.links { list-style: none; margin: 0; padding: 0; }
-.links li + li { border-top: 1px solid var(--rule); }
-.links a { display: grid; grid-template-columns: minmax(0, 1fr) 16px; column-gap: 10px; align-items: center; padding: 10px 0; text-decoration: none; }
-.links li:first-child a { padding-top: 0; }
-.links li:last-child a { padding-bottom: 0; }
-.links b { font-weight: 600; }
-.links small { grid-column: 1; color: var(--muted); }
-.links svg.i { grid-column: 2; grid-row: 1 / span 2; }
-.links a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+/* 常用入口 (12-22): tiles, icon over name. 办公 takes the row, 机构 and 制度 share the next one. */
+.card .cat { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.tile-groups { container-type: inline-size; display: flex; flex-wrap: wrap; gap: 20px 10px; }
+.tile-groups > .wide { flex-basis: 100%; }
+.tiles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.tiles li { --n: 5; width: calc((100cqw - (var(--n) - 1) * 10px) / var(--n) - .05px); }   /* the same width in every group */
+@container (max-width: 540px) { .tiles li { --n: 4; } }
+@container (max-width: 430px) { .tiles li { --n: 3; } }
+.tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 100%; min-height: 104px; padding: 14px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--sheet); text-decoration: none; transition: border-color .15s; }
+.tile b { font-size: 14px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.tile:hover { border-color: var(--ink); }
+.tile-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--tb); color: var(--tc); }
+.tile-ic svg.i { width: 20px; height: 20px; color: inherit; }
+.c-blue { --tb: #e4eefb; --tc: #0b57a4; } .c-violet { --tb: #ebeafa; --tc: #4a4db3; } .c-amber { --tb: #fbefd5; --tc: #8a5200; } .c-teal { --tb: #dcf1ee; --tc: #0b6b62; }
+.c-green { --tb: #e1f2e3; --tc: #1f6b2c; } .c-coral { --tb: #fde8e1; --tc: #b03a1c; } .c-ink { --tb: #ebe8e4; --tc: #38281c; }
+.tiles + details { margin-top: 10px; }
+.tiles + details summary { font-size: 13px; color: var(--muted); cursor: pointer; }
+.tiles + details .tiles { margin-top: 10px; }
+.entries-add + div:not([hidden]) { margin: 14px 0; }
+.entries-add + div[hidden] + .rows { margin-top: 12px; }
+@media (max-width: 640px) { .tile { padding: 12px 10px; min-height: 96px; } .tile b { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
 .ann + .ann { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
 .ann h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 15px; }
 .ann .meta { font-size: 12px; color: var(--muted); margin-bottom: 0; }
@@ -129,9 +142,7 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 .edit-row .tools { display: flex; justify-content: flex-end; }
 .edit-row .form { clear: both; margin-top: 8px; }
 
-/* 应用与制度, 日历, 资产 (12-22) */
-.card > h3.cat { margin: 18px 0 2px; font-size: 13px; color: var(--muted); }
-.card > h2 + h3.cat { margin-top: 10px; }
+/* 日历, 资产, 首页入口 (12-22) */
 .rows .l1 > a:first-child { color: var(--ink); }
 
 /* 项目组与名单, 志愿时长 (12-22) */
