@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://*.execute-api.eu-north-1.amazonaws.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>部门文件、文档与表格 | AWDPI</title>
+<link rel="icon" href="/img/awdpi-favicon.png">
+<link rel="stylesheet" href="/hr/hr.css?v=23">
+<link rel="stylesheet" href="/dept-files/dept-files.css?v=1">
+</head>
+<body>
+<div id="app" data-api="https://hmi4xgj724.execute-api.eu-north-1.amazonaws.com">
+  <header class="bar"><a class="brand" href="/" target="_top"><img src="/img/awdpi-logo-zh.png" alt="AWDPI 亚裔女性国际发展计划" width="94" height="52"><span>部门文件 · 文档 · 表格</span></a></header>
+  <main>
+    <section class="intro">
+      <h1>部门文件、文档与表格</h1>
+      <p class="muted">每个部门有三处地方：<b>文件</b>在 SharePoint（正式文件、含个人信息的材料）；<b>文档</b>和<b>表格</b>是机构自建的协作工具，国内打开更快，只放不含个人信息的内容。都用 AWDPI 账号登录，只有本部门的人能进。</p>
+      <div class="tools">
+        <input id="q" type="search" placeholder="搜部门名称" aria-label="搜部门名称">
+        <a class="btn" id="all" href="./" hidden>看全部部门</a>
+      </div>
+    </section>
+    <div id="out" role="status"><p class="muted">正在读取……</p></div>
+    <p class="muted small foot">进不去？先确认用的是 AWDPI 账号；新同事要等人事建档、开号以后才会被加进去。仍有问题请在<a href="/desk/#/tickets" target="_blank" rel="noopener">工作台找 IT</a>。</p>
+  </main>
+</div>
+<script src="/dept-files/dept-files.js?v=1" defer></script>
+</body>
+</html>
