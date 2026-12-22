@@ -362,7 +362,7 @@
   }
 
   // ------------------------------------------------------------ 首页
-  const LINK_NOTE = { outlook: "工作邮箱", teams: "部门群、会议和文件", teams_uk: "部门和处的 Team 在这里", onedrive: "你的个人文件", account: "改密码、看登录过的设备", security: "换手机时先来这里" };
+  const LINK_NOTE = { outlook: "工作邮箱", teams: "部门群、会议和文件", teams_uk: "部门和处的 Team 在这里", onedrive: "你的个人文件", deptfiles: "本部门的文件、文档和表格，国内也能打开", account: "改密码、看登录过的设备", security: "换手机时先来这里" };
   async function pageHome() {
     HOME = await api("/v1/desk/home");
     drawShell();
