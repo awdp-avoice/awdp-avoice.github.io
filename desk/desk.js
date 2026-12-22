@@ -110,6 +110,7 @@
       }, r.cells.map((v, i) => el("td", { class: cols[i][1] || null, "data-label": cols[i][2] ? cols[i][0] : null }, v)))))));
   }
   const TONE = {
+    待审核: "warn", 已排期: "go", 已发布: "ok", 不发布: "stop",
     新建: "new", 处理中: "go", 等待提问人: "warn", 已解决: "ok", 已关闭: "stop",
     待审批: "warn", "待 IT 审核": "warn", "待 IT 执行": "go", 执行中: "go", 已生效: "ok", 已拒绝: "stop", 已撤回: "stop", 已到期收回: "stop", 失败: "bad",
     待确认: "warn", 待生效: "go", 已执行: "ok", 待复查: "warn", 保留: "ok", 移出: "stop", 有效: "ok", 作废: "stop",
@@ -224,7 +225,7 @@
     internal: "出错了，请稍后再试。", sharepoint_unavailable: "SharePoint 暂时连不上，请稍后再试。",
     desk_not_open: "工作台还在试运行，目前只对人力资源部、部门负责人、超级管理员和 IT 开放。",
     too_soon: "刚发过验证码，请一分钟后再试。", code_expired: "验证码已过期，请重新发送。", code_locked: "验证码错误次数太多，请重新发送。",
-    group_owner: "所有者不能在这里移出。", hours_decided: "这一条已经处理过了，不能再改。", register_not_ready: "这一块还没准备好，请稍后再试。",
+    group_owner: "所有者不能在这里移出。", hours_decided: "这一条已经处理过了，不能再改。", register_not_ready: "这一块还没准备好，请稍后再试。", publish_unavailable: "多维表格暂时连不上，没有提交成功，请稍后再试。",
     certificate_unavailable: "证明服务暂时连不上，请稍后再试。", certificate_void: "这份证明已作废。", already_left: "你已经离任，不能开在任证明，可以开志愿服务证明。",
     agreements_unavailable: "协议服务暂时连不上，请稍后再试。", change_open: "你还有一条没办完的人员变动，办完再申请新的。",
     teams_unavailable: "Teams 暂时连不上，请稍后再试。", report_unavailable: "租户概况服务暂时连不上。", org_blocked: "这个单位下面还有在任人员、招募中的岗位、没办完的人员变动或下级单位，要先处理。",
@@ -241,6 +242,7 @@
     no_change: "没有改动任何内容。", intoId: "合并目标不合适。", effectiveDate: "生效日期不能早于今天。", already: "已经是这个状态。", parent_inactive: "上级单位已停用，要先恢复上级。",
     no_owner: "这个资源还没有登记负责人，请联系 IT。", card: "不要写完整的银行卡号，写尾号就够了。", expireOn: "请填到期日；没有到期的，续订方式选「没有到期」。", renewal: "请选续订方式。", ownerEmail: "负责人邮箱格式不对。", url: "链接要以 https:// 开头。", category: "请选分类。", audience: "请选给谁看。", ownerUnit: "请选单位（只能选你负责的单位）。",
     coOwner: "请选另一位所有者。", coOwner_guest: "两位所有者都要有 AWDPI 的正式账号。请换一位。", prefix: "地址只能用小写字母、数字和连字符，字母开头，3 到 32 位。", name_used: "这个名字已经用了，请换一个。", endOn: "结束日期要在今天之后，最长三年。", members: "请选人，不要超过上限。",
+    expected: "期望发布时间要从今天起、一年以内。", poster: "请选提报部门是否提供海报。", wantRed: "请选是否需要发布小红书。", wantOa: "请选是否需要发公众号。", wantIns: "请选是否需要发 INS。", wantLi: "请选是否需要发布 LinkedIn。",
     workDate: "日期要在最近 180 天内，不能晚于今天。", hours: "时长填 0.5 到 24，按半小时计。", hoursDay: "这一天加起来超过 24 小时了。", activity: "请写做了什么。",
     note: "请写原因。", purpose: "请写用途。", title: "请填标题。", eventStart: "请填开始时间。", eventEnd: "结束时间不对（不能早于开始，最长 60 天）。", reviewOn: "复核日期不对。", other_tenant: "这个共享邮箱在别的租户，你的账号打不开。", team_unit_name: "这是部门的名字。部门 Team 由系统统一建，请换个名字。", until: "到期日不对（要晚于今天，且不超过这个资源允许的最长期限）。", acknowledged: "请勾选确认离任须知。",
     steps_all_when: "至少要有一步是每次都要的。", need_entity: "用「主体负责人」要先在表单里加一项「主体」。", form_name_taken: "已经有同名的表单。", ownerUnit: "只能选你负责的单位。", fields: "至少要有一项。", steps: "至少要有一步。",
@@ -336,6 +338,7 @@
     ["reviews", "#/reviews", "成员复查", "reviews", 1, (h) => h.roles.open && (h.roles.reviews ?? (h.roles.head || h.roles.it)), ["reviews"]],
     ["tenants", "#/tenants", "租户概况", "tenants", 1, (h) => h.roles.open && (h.roles.it || h.roles.entity.length > 0)],
     ["board", "#/board", "看板", "board", 1, (h) => h.roles.open && (h.roles.caps || []).includes("dashboard.view")],
+    ["publish-board", "#/publish/board", "发文面板", "news", 1, (h) => h.roles.open && h.roles.publish],
     ["groups", "#/groups", "项目组与名单", "groups", 1, (h) => h.roles.open && (h.roles.unitHead || h.roles.orgAdmin), ["groups"]],
     ["assets", "#/assets", "资产与到期", "assets", 1, (h) => h.roles.open && (h.roles.caps || []).some((c) => c.startsWith("assets.")), ["assets"]],
     ["news", "#/news", "发公告", "news", 1, (h) => h.roles.open && (h.roles.post ?? (h.roles.hr || h.roles.orgAdmin || h.roles.it))],
@@ -389,7 +392,7 @@
   const PAGE_DATA = {
     home: ["/v1/desk/home"], me: ["/v1/desk/me"], people: ["/v1/desk/directory"], org: ["/v1/org"], it: ["/v1/desk/tickets"],
     requests: ["/v1/desk/requests", "/v1/desk/requests/options", "/v1/desk/approvals"], reviews: ["/v1/desk/reviews"], tenants: ["/v1/desk/tenants?basic=1", "/v1/desk/tenants"], news: ["/v1/desk/announcements"],
-    files: ["/v1/files"], access: ["/v1/access"], links: ["/v1/desk/links"], calendar: ["/v1/desk/events"], assets: ["/v1/desk/assets"], groups: ["/v1/desk/groups"], board: ["/v1/desk/board"], hours: ["/v1/desk/hours"],
+    files: ["/v1/files"], access: ["/v1/access"], links: ["/v1/desk/links"], calendar: ["/v1/desk/events"], assets: ["/v1/desk/assets"], groups: ["/v1/desk/groups"], board: ["/v1/desk/board"], "publish-board": ["/v1/desk/publish/board?range=all"], hours: ["/v1/desk/hours"],
   };
   const hover = (e) => { const a = e.target.closest && e.target.closest("a[data-nav]"); if (a && HOME?.roles.open) prefetch(PAGE_DATA[a.dataset.nav] || []); };
   navEl.addEventListener("mouseover", hover); navEl.addEventListener("focusin", hover); navEl.addEventListener("touchstart", hover, { passive: true });
@@ -1113,11 +1116,11 @@
     const past = r.toApprove.filter((x) => x.status !== "待审批" && !r.queue.some((y) => y.id === x.id));
     const aTodo = v?.todo || []; const aPast = v?.past || []; const nPast = past.length + aPast.length;
     show(head("申请审批", v?.canManage ? el("a", { class: "btn", href: "#/approvals/forms" }, "管理表单") : null),
-      el("p", { class: "sub" }, "报销、用印、对外发文，以及开权限、加访客、建 Team，都在这里申请。"),
+      el("p", { class: "sub" }, "报销、用印、发文需求，以及开权限、加访客、建 Team，都在这里申请。"),
       aTodo.length || waiting.length ? card(h2("等我处理", aTodo.length + waiting.length), aTodo.length ? el("ul", { class: "rows" }, aTodo.map((x) => aRow(x, true))) : null, waiting.length ? table(waiting) : null) : null,
       r.it ? card(h2("IT 队列", r.queue.length), r.queue.length ? table(r.queue) : empty("IT 队列是空的。"),
         active.length ? el("details", null, el("summary", null, `生效中（${active.length}）`), table(active)) : null) : null,
-      el("div", { class: "grid" }, stack("s7", v?.forms.length ? card(h2("发起审批"), el("ul", { class: "links" }, v.forms.map((x) => el("li", null, el("a", { href: `#/approvals/new/${x.id}` }, el("b", null, x.name), el("small", null, x.intro.split(/[。\n]/)[0]), icon("go")))))) : null,
+      el("div", { class: "grid" }, stack("s7", card(h2("发起申请"), el("ul", { class: "links" }, el("li", null, el("a", { href: "#/publish" }, el("b", null, "发文需求"), el("small", null, "请品牌与社媒处发小红书、公众号、INS 或 LinkedIn，提交后直接进他们的表"), icon("go"))), (v?.forms || []).map((x) => el("li", null, el("a", { href: `#/approvals/new/${x.id}` }, el("b", null, x.name), el("small", null, x.intro.split(/[。\n]/)[0]), icon("go")))))),
         card(h2("账号、权限和 Team"), el("p", { class: "muted" }, "先由负责人审批，能自动办的系统直接办，其余交 IT。"), f, el("div", { class: "actions" }, go, m))),
       el("div", { class: "s5" }, card(h2("我的申请", r.mine.length + aMine.length), mine))),
       nPast ? card(el("details", null, el("summary", null, `我处理过的（${nPast}）`), aPast.length ? el("ul", { class: "rows" }, aPast.map((x) => aRow(x, true))) : null, past.length ? table(past) : null)) : null);
@@ -1982,6 +1985,105 @@
         stack("s6", P ? bars("按签约主体", P.entity) : null, P ? bars("按人员类型", P.type) : null, R?.status ? bars("申请走到哪一步", R.status) : null, H ? bars("今年各部门志愿时长", H.unit, " 小时") : null, A ? bars("近 90 天的审批单", A.form) : null)));
   }
 
+  // ------------------------------------------------------------ 发文需求 (12-22): straight into 品牌与社媒处's table, and the panel
+  const PUB_YN = [["", "请选"], "是", "否"];
+  async function pagePublish(sub) {
+    if (sub === "board") return pagePublishBoard();
+    const r = await api("/v1/desk/publish");
+    const back = el("p", { class: "back" }, el("a", { href: "#/requests" }, "← 申请审批"));
+    const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+      r.units.length > 1 ? field("提报部门", sel("unitId", r.units.map((u) => [u.id, u.name]))) : field("提报部门", el("input", { value: r.units[0]?.name || "", disabled: true }), "自动带出。"),
+      field("联系人（POC）", el("input", { value: r.poc, disabled: true }), "自动带出。"),
+      wide("帖子名称/类别", el("input", { name: "title", maxlength: 200, placeholder: "例如 公益项目志愿者招募" })),
+      wide("物料链接", el("input", { name: "link", type: "url", maxlength: 1500, placeholder: "https://" }), "先建好文档或 Word，把分享链接贴在这里。确认品牌与社媒处的人能打开。"),
+      field("期望发布时间", el("input", { name: "expected", type: "date", min: r.today })), field("提报部门是否提供海报", sel("poster", PUB_YN)),
+      field("是否需要发布小红书", sel("wantRed", PUB_YN)), field("是否需要发公众号", sel("wantOa", PUB_YN)), field("是否需要发 INS", sel("wantIns", PUB_YN)), field("是否需要发布 LinkedIn", sel("wantLi", PUB_YN)),
+      wide("特殊发布需求（选填）", el("textarea", { name: "special", rows: 3, maxlength: 2000 }), "不要写求助人的姓名和情况。"));
+    const m = msgLine();
+    const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, async () => { const x = await api("/v1/desk/publish", { method: "POST", body: formData(f), form: f }); return x; }, { ok: (x) => `已提交，编号 ${x.no}。` }) }, "提交");
+    const row = (x) => el("li", null, el("div", { class: "l1" }, x.link ? el("a", { href: x.link, target: "_blank", rel: "noopener noreferrer" }, x.title) : el("span", null, x.title), tag(x.state)),
+      el("div", { class: "l2" }, [x.no, `期望 ${x.expected || "没填"}`, ...x.platforms.map((p) => `${p.name}：${p.status}`)].join(" · ")));
+    show(back, head("发文需求", r.canSee ? el("a", { class: "btn", href: "#/publish/board" }, "看面板") : null, r.table ? el("a", { class: "btn", href: r.table, target: "_blank", rel: "noopener noreferrer" }, "打开多维表格") : null),
+      el("p", { class: "sub" }, "请品牌与社媒处发内容，在这里填。提交后直接进他们的多维表格，编号自动生成。"),
+      el("div", { class: "grid" }, stack("s7", r.canAdd ? card(h2("填一条需求"), f, el("div", { class: "actions" }, go, m)) : card(null, empty("人员档案里还没有你的记录，或者档案还没确认，暂时不能填。"))),
+        el("div", { class: "s5" }, card(h2("我提的需求", r.ready ? r.mine.length : null), !r.ready ? empty("多维表格暂时连不上，稍后再看。") : r.mine.length ? el("ul", { class: "rows" }, r.mine.map(row)) : empty("还没有提过。"), r.mine.length ? el("p", { class: "muted small" }, "要改内容，直接找品牌与社媒处。") : null))));
+  }
+
+  // The panel, drawn after the picture 品牌与社媒处 used in Feishu. Single series use the site's brown; states and dates
+  // have their own colours, always with the number written beside them.
+  const svg = (name, attrs, ...kids) => { const n = document.createElementNS("http://www.w3.org/2000/svg", name); for (const [k, v] of Object.entries(attrs || {})) if (v != null) n.setAttribute(k, v); n.append(...kids.flat(Infinity).filter((x) => x != null)); return n; };
+  const STATE_COLOR = { 待审核: "#257de0", 已排期: "#f47230", 已发布: "#00b894", 不发布: "#f2a600" };
+  // parts: [{ name, n, color }]; hole 0 = a pie, 0.62 = a ring
+  function wheel(parts, hole) {
+    const total = parts.reduce((s, p) => s + p.n, 0); const live = parts.filter((p) => p.n); if (!total) return empty("还没有数据。");
+    const at = (a, r) => [100 + r * Math.sin(a), 100 - r * Math.cos(a)].map((v) => v.toFixed(2)).join(" "); let a0 = 0; const pct = (n) => `${Math.round((n / total) * 100)}%`;
+    const pic = svg("svg", { viewBox: "0 0 200 200", class: "wheel", "aria-hidden": "true" }, live.map((p) => {
+      const a1 = a0 + (p.n / total) * Math.PI * 2; const full = live.length === 1; const big = a1 - a0 > Math.PI ? 1 : 0; const R = 92, r = R * hole;
+      const d = full ? `M ${at(0, R)} A ${R} ${R} 0 1 1 ${at(Math.PI, R)} A ${R} ${R} 0 1 1 ${at(0, R)} Z${r ? ` M ${at(0, r)} A ${r} ${r} 0 1 0 ${at(Math.PI, r)} A ${r} ${r} 0 1 0 ${at(0, r)} Z` : ""}`
+        : r ? `M ${at(a0, R)} A ${R} ${R} 0 ${big} 1 ${at(a1, R)} L ${at(a1, r)} A ${r} ${r} 0 ${big} 0 ${at(a0, r)} Z` : `M 100 100 L ${at(a0, R)} A ${R} ${R} 0 ${big} 1 ${at(a1, R)} Z`;
+      a0 = a1; return svg("path", { d, fill: p.color, class: "slice", "fill-rule": "evenodd" }, svg("title", null, `${p.name} ${p.n}（${pct(p.n)}）`));
+    }));
+    const dot = (c) => svg("svg", { viewBox: "0 0 10 10", class: "dot", "aria-hidden": "true" }, svg("circle", { cx: 5, cy: 5, r: 5, fill: c }));
+    return el("div", { class: "wheel-row" }, pic, el("ul", { class: "legend" }, parts.map((p) => el("li", null, dot(p.color), el("span", null, p.name), el("b", { class: "num" }, String(p.n)), el("small", null, pct(p.n))))));
+  }
+  // A line over days, drawn at the width it gets (so the letters keep their size on a phone).
+  function lineBox(days, label) {
+    const box = el("div", { class: "line-box", role: "img", "aria-label": label }); const tip = el("div", { class: "tip", hidden: true });
+    const draw = () => {
+      const W = box.clientWidth; if (!W) return; const H = 220, L = 28, R = 14, T = 18, B = 26; const max = Math.max(1, ...days.map((d) => d.n)); const top = max < 4 ? max : Math.ceil(max / 4) * 4;
+      const x = (i) => (days.length === 1 ? (L + W - R) / 2 : L + (i / (days.length - 1)) * (W - L - R)), y = (n) => T + (1 - n / top) * (H - T - B);
+      const ticks = [...new Set((max < 4 ? Array.from({ length: max + 1 }, (_, i) => i) : [0, top / 4, top / 2, (top * 3) / 4, top]).map(Math.round))];
+      const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((W - L - R) / 62)))); const cross = svg("line", { y1: T, y2: H - B, class: "cross", visibility: "hidden" }), on = svg("circle", { r: 5, class: "pt on", visibility: "hidden" });
+      const pic = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H },
+        ticks.map((n) => [svg("line", { x1: L, x2: W - R, y1: y(n), y2: y(n), class: "gridline" }), svg("text", { x: L - 8, y: y(n) + 4, "text-anchor": "end" }, String(n))]),
+        days.map((d, i) => (i % every === 0 ? svg("text", { x: x(i), y: H - 6, "text-anchor": i === 0 && days.length > 1 ? "start" : i === days.length - 1 && days.length > 1 ? "end" : "middle" }, d.short) : null)),
+        cross, svg("polyline", { points: days.map((d, i) => `${x(i).toFixed(1)},${y(d.n).toFixed(1)}`).join(" "), class: "ln" }), days.length <= 31 ? days.filter((d) => d.n).map((d) => svg("circle", { cx: x(days.indexOf(d)), cy: y(d.n), r: 4, class: "pt" })) : null, on);
+      const move = (e) => { const b = pic.getBoundingClientRect(); const px = (e.clientX - b.left) * (W / b.width); const i = days.length === 1 ? 0 : Math.max(0, Math.min(days.length - 1, Math.round(((px - L) / (W - L - R)) * (days.length - 1)))); const d = days[i];
+        for (const n of [cross, on]) n.setAttribute("visibility", "visible"); cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); on.setAttribute("cx", x(i)); on.setAttribute("cy", y(d.n));
+        tip.textContent = `${d.name}：${d.n}`; tip.hidden = false; tip.style.left = `${Math.max(50, Math.min(W - 50, x(i)))}px`; tip.style.top = `${Math.max(0, y(d.n) - 34)}px`; };
+      pic.addEventListener("pointermove", move); pic.addEventListener("pointerdown", move); pic.addEventListener("pointerleave", () => { tip.hidden = true; for (const n of [cross, on]) n.setAttribute("visibility", "hidden"); });
+      box.replaceChildren(pic, tip);
+    };
+    new ResizeObserver(draw).observe(box); return box;
+  }
+  // Days without a request count as 0; past a month the points are weeks.
+  function dayPoints(list) {
+    if (!list.length) return []; const m = new Map(list.map((x) => [x.name, x.n])); const first = list[0].name, last = list[list.length - 1].name; const span = Math.round((Date.parse(last) - Date.parse(first)) / 864e5) + 1; const step = span > 31 ? 7 : 1; const out = [];
+    for (let d = first; d <= last && out.length < 400; d = addDays(d, step)) { let n = 0; for (let i = 0; i < step; i++) n += m.get(addDays(d, i)) || 0; out.push({ name: step === 7 ? `${d} 起一周` : d, short: `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`, n }); }
+    return out;
+  }
+  let PUB_RANGE = "all";
+  async function pagePublishBoard() {
+    const r = await api(`/v1/desk/publish/board?range=${PUB_RANGE}`);
+    const stat = (n, label) => el("div", { class: "stat" }, el("span", null, label), el("b", null, String(n)));
+    const grow = (cls, prop, v) => { const i = el("i", { class: cls || null }); i.style[prop] = `${v}%`; return i; };
+    const pick = sel("range", [["all", "全部"], ["month", "本月"], ["90", "近 90 天和以后"]], PUB_RANGE); pick.addEventListener("change", () => { PUB_RANGE = pick.value; route({ quiet: true }); });
+    const pm = Math.max(1, ...r.platforms.map((x) => x.n));
+    const plats = el("ul", { class: "bars two" }, r.platforms.map((x) => el("li", { title: `${x.name}：需求 ${x.n}，已完成 ${x.done}` }, el("span", { class: "bl" }, x.name), el("span", { class: "bt", "aria-hidden": "true" }, x.done ? grow("", "width", (x.done / pm) * 100) : null, x.n > x.done ? grow("rest", "width", ((x.n - x.done) / pm) * 100) : null), el("b", { class: "num" }, `${x.done} / ${x.n}`))));
+    const us = r.units.slice(0, 8), rest = r.units.slice(8).reduce((n, x) => n + x.n, 0); const cols = rest ? [...us, { name: "其他", n: rest }] : us; const um = Math.max(1, ...cols.map((x) => x.n));
+    const units = cols.length ? el("ul", { class: "bars" }, cols.map((x) => el("li", null, el("span", { class: "bl" }, x.name), el("span", { class: "bt", "aria-hidden": "true" }, grow("", "width", (x.n / um) * 100)), el("b", { class: "num" }, String(x.n))))) : empty("还没有数据。");
+    const pts = dayPoints(r.days);
+    const top = r.titles.slice(0, 3), more = r.titles.slice(3, 8);
+    const rank = top.length ? el("div", null, el("ol", { class: "podium" }, [1, 0, 2].filter((i) => top[i]).map((i) => el("li", { class: `m${i + 1}`, value: i + 1 }, el("b", null, String(i + 1)), el("span", null, top[i].name), el("small", { class: "num" }, String(top[i].n))))),
+      more.length ? el("ol", { class: "rank", start: 4 }, more.map((x, i) => el("li", null, el("span", { class: "num" }, String(i + 4)), el("span", null, x.name), el("b", { class: "num" }, String(x.n))))) : null) : empty("还没有数据。");
+    const done = r.reviews.filter((x) => x.name), none = r.reviews.find((x) => !x.name)?.n || 0; const last = done.slice(-4), early = done.slice(0, -4).reduce((n, x) => n + x.n, 0);
+    const blues = ["#9dc8f7", "#519ced", "#2370cd", "#0f4a96"].slice(-last.length || 4);
+    const review = [...(early ? [{ name: "更早", n: early, color: "#cce3fd" }] : []), ...last.map((x, i) => ({ name: x.name, n: x.n, color: blues[i] })), ...(none ? [{ name: "还没审核", n: none, color: "#c9c5bf" }] : [])];
+    const link = (x) => (x.link ? el("a", { href: x.link, target: "_blank", rel: "noopener noreferrer" }, "打开物料") : x.linkText || "没填");
+    const st = [["小红书", "Red"], ["公众号", "Oa"], ["INS", "Ins"], ["LinkedIn", "Li"]];
+    const plat = (x) => { const on = st.filter(([, k]) => x[`want${k}`] === "是" || x[`st${k}`] === "已完成"); return on.length ? on.map(([name, k]) => el("span", { class: "sub2" }, `${name}：${x[`st${k}`] || "未开始"}`)) : "没有要求"; };
+    show(head("发文面板", r.links?.table ? el("a", { class: "btn", href: r.links.table, target: "_blank", rel: "noopener noreferrer" }, "打开多维表格") : null, r.links?.calendar ? el("a", { class: "btn", href: r.links.calendar, target: "_blank", rel: "noopener noreferrer" }, "发布日历") : null),
+      el("div", { class: "head2" }, el("p", { class: "sub" }, "各部门提给品牌与社媒处的发文需求，直接读多维表格，改了表格这里跟着变。"), el("label", { class: "inline" }, "期望发布时间", pick)),
+      el("div", { class: "stats board" }, stat(r.total, "需求总数"), stat(r.waiting, "待审核需求数"), stat(r.planned, "已排期需求数"), stat(r.out, "已发布需求数")),
+      !r.total ? card(null, empty(PUB_RANGE === "all" ? "还没有发文需求。" : "这段时间没有发文需求。")) : [
+        el("div", { class: "grid" }, el("div", { class: "s4" }, card(h2("需求状态分布"), wheel(r.states.map((x) => ({ ...x, color: STATE_COLOR[x.name] })), 0))),
+          el("div", { class: "s4" }, card(h2("各平台发布需求分布"), plats, el("p", { class: "key" }, el("i", null), "已完成", el("i", { class: "rest" }), "还没完成"))), el("div", { class: "s4" }, card(h2("责任来源需求分布"), units))),
+        el("div", { class: "grid" }, stack("s8", card(h2("期望发布时间趋势"), pts.length ? lineBox(pts, `期望发布时间从 ${pts[0].name} 到 ${r.days[r.days.length - 1].name}，每天的需求数`) : empty("还没有数据。")), card(h2("审核时间分布"), wheel(review, 0.62))), el("div", { class: "s4" }, card(h2("帖子类型排行"), rank))),
+        card(h2("发布需求明细", r.rows.length), tbl([["需求", "id"], ["提报部门+POC"], ["期望发布", "date"], ["各平台"], ["海报"], ["特殊发布需求"], ["审核"], ["状态", "st"]], r.rows.slice(0, 200).map((x) => ({
+          cells: [[x.title || "没填", el("span", { class: "sub2" }, x.no, " · ", link(x))], x.dept, x.expected || "—", plat(x), x.poster || "—", x.special || "—", [x.reviewer || "—", x.reviewedOn ? el("span", { class: "sub2" }, x.reviewedOn) : null], tag(x.state)] }))),
+          r.rows.length > 200 ? el("p", { class: "muted small" }, "这里只列最新的 200 条，全部在多维表格里。") : null)]);
+  }
+
   // ------------------------------------------------------------ 操作记录 (12-19)
   let AUDIT_M = ""; let AUDIT_SINCE = "";
   async function pageAudit() {
@@ -2155,14 +2257,14 @@
 
   // ------------------------------------------------------------ router
   const PAGES = { "": pageHome, me: pageMe, people: pagePeople, org: pageOrg, it: pageIT, requests: pageRequests, approvals: pageApprovals, reviews: pageReviews, tenants: pageTenants, news: pageNews,
-    links: pageLinks, calendar: pageCalendar, assets: pageAssets, groups: pageGroups, board: pageBoard, hours: pageHours, files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
+    links: pageLinks, calendar: pageCalendar, assets: pageAssets, groups: pageGroups, board: pageBoard, hours: pageHours, publish: pagePublish, files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
   let WARMED = false;
   async function route(opt = {}) {
     const seq = ++SEQ; USED = new Set(); QUIET = !!opt.quiet;
     closeMenu();
     const [path] = (location.hash.replace(/^#/, "") || "/").split("?");
     const parts = path.split("/").filter(Boolean);
-    const key = parts[0] === "approvals" ? "requests" : parts[0] || "home";
+    const key = parts[0] === "publish" ? (parts[1] === "board" ? "publish-board" : "requests") : parts[0] === "approvals" ? "requests" : parts[0] || "home";
     setNav(key);
     view.className = key === "home" ? "page narrow" : "page";
     const page = PAGES[parts[0] || ""];

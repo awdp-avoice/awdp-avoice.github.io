@@ -27,7 +27,7 @@
     set(l) { try { localStorage.setItem(KEY, l === "en" ? "en" : "zh"); } catch { /* ignore */ } location.reload(); },
     add(map) {
       for (const [k, v] of Object.entries(map || {})) if (k && v && CJK.test(k)) exact.set(k.trim(), v);
-      if (lang === "en") { cache.clear(); done = new WeakMap(); if (started) sweep(document.body); }
+      if (lang === "en") { cache.clear(); done = new WeakMap(); doneAttr = new WeakMap(); if (started) sweep(document.body); }
     },
     t: (s) => (lang === "en" ? tr(String(s ?? "")) : String(s ?? "")),
     // The switch button. onSwitch(to) may tell the backend (Microsoft account, Outline); its answer is kept for the
@@ -144,8 +144,15 @@
     const v = n.nodeValue; if (!v || done.get(n) === v || !CJK.test(v) || skip(n)) return;
     const t = tr(v); done.set(n, t); if (t !== v) n.nodeValue = t;
   }
+  // What an attribute was set to is remembered, like text above: a sentence only partly known in English changes again
+  // each time it is translated, and setting it calls the observer, so without this the page never gets free (12-22).
+  let doneAttr = new WeakMap();
   function attrs(e) {
-    for (const a of ATTRS) { const v = e.getAttribute(a); if (v && CJK.test(v)) { const t = tr(v); if (t !== v) e.setAttribute(a, t); } }
+    for (const a of ATTRS) {
+      const v = e.getAttribute(a); if (!v || !CJK.test(v)) continue;
+      const had = doneAttr.get(e) || {}; if (had[a] === v) continue;
+      const t = tr(v); had[a] = t; doneAttr.set(e, had); if (t !== v) e.setAttribute(a, t);
+    }
     if (e.tagName === "INPUT" && /^(button|submit|reset)$/.test(e.type) && CJK.test(e.value)) e.value = tr(e.value);
     if (e.tagName === "OPTION" && CJK.test(e.label || "") && e.label !== e.text) e.label = tr(e.label);
   }
@@ -157,11 +164,15 @@
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) text(n); else if (!SKIP.has(n.tagName)) attrs(n); }
   }
+  // Writing the title calls its observer even when the text is the same, so a title with no English yet used to hang the
+  // page (12-22, 发文面板): written only when it changes, and never translated twice.
+  let doneTitle = "";
+  function title() { const v = document.title; if (v === doneTitle || !CJK.test(v)) return; doneTitle = tr(v); if (doneTitle !== v) document.title = doneTitle; }
   let started = false;
   function start() {
     started = true;
     sweep(document.body);
-    if (CJK.test(document.title)) document.title = tr(document.title);
+    title();
     new MutationObserver((list) => {
       for (const m of list) {
         if (m.type === "childList") m.addedNodes.forEach(sweep);
@@ -170,7 +181,7 @@
       }
     }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     const tt = document.querySelector("title");
-    if (tt) new MutationObserver(() => { if (CJK.test(document.title)) document.title = tr(document.title); }).observe(tt, { childList: true, characterData: true, subtree: true });
+    if (tt) new MutationObserver(title).observe(tt, { childList: true, characterData: true, subtree: true });
   }
   // Dialogs the pages open with alert/confirm/prompt.
   for (const f of ["alert", "confirm", "prompt"]) {
