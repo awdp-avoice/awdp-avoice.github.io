@@ -1900,7 +1900,7 @@
     const makeForm = () => {
       const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() }); const m = msgLine();
       const kind = sel("kind", r.kinds); const unit = sel("unitId", r.units.map((u) => [u.id, u.name])); const co = el("select", { name: "coOwner" }); const picks = el("div");
-      const prefix = field("邮件地址", el("input", { name: "prefix", maxlength: 32, placeholder: "例如 brand-team" }), "地址会是 list-你填的@hq.awdpi.org。发到这里，名单里每个人都能收到。只有 AWDPI 英国租户的账号能往这里发。");
+      const prefix = field("邮件地址", el("input", { name: "prefix", maxlength: 32, placeholder: "例如 brand-team" }), "地址以 list- 开头，建好后这里会显示完整地址。发到这个地址，名单里每个人都能收到。只有 AWDPI 英国租户的账号能往这里发。");
       const memberHint = el("small"); const draw = () => { const list = kind.value === "名单"; prefix.hidden = !list; memberHint.textContent = list ? "先选最多 15 人，建好后可以再加。" : "可以先不选，建好后再加。"; };
       const load = async () => { co.replaceChildren(el("option", { value: "" }, "请选")); picks.replaceChildren(el("p", { class: "muted small" }, "正在读取…")); try { const o = await api(`/v1/desk/groups?unit=${encodeURIComponent(unit.value)}`); co.append(...o.owners.map((x) => el("option", { value: x.email }, x.name))); picks.replaceChildren(peoplePicks(o.members, "member")); } catch (e) { if (e !== STALE) picks.replaceChildren(el("p", { class: "msg bad" }, e.message)); } };
       kind.addEventListener("change", draw); unit.addEventListener("change", load); draw(); load();
