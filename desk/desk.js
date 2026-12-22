@@ -671,7 +671,7 @@
       body = [fix && fix.status === "未通过" ? el("p", { class: "note bad" }, `人力资源部没有同意你上次的更正申请：${fix.note || ""}`) : null,
         el("details", null, el("summary", null, "姓名有误，申请更正"), f, el("div", { class: "actions" }, b, m))];
     }
-    box.replaceChildren(facts, body);
+    box.replaceChildren(facts, ...[body].flat().filter(Boolean));
     return section("法定姓名和 NetID", "法定姓名用在证明和协议上，只有人力资源部能修改。NetID 是你在 AWDPI 的编号，不会变。", box);
   }
 
@@ -964,7 +964,7 @@
       const box = el("div"); panel.firstChild.append(box); changeForm("新增部门", null, box);
     } }, "新增部门或办公室") : null;
     show(head("组织架构", addTop),
-      org.mode !== "on" ? el("p", { class: "note" }, org.mode === "test" ? "Teams 同步现在是测试模式：只有名字里带「测试」的单位会自动建 Team 和频道。其他单位的结构改动照常生效，Teams 等正式开启后统一建立。" : "Teams 同步已关闭：结构改动照常生效，但不会建立或调整 Teams。") : null,
+      addTop && org.mode !== "on" ? el("p", { class: "note" }, org.mode === "test" ? "Teams 同步现在是测试模式：只有名字里带「测试」的单位会自动建 Team 和频道。其他单位的结构改动照常生效，Teams 等正式开启后统一建立。" : "Teams 同步已关闭：结构改动照常生效，但不会建立或调整 Teams。") : null,
       el("div", { class: "org" }, el("section", { class: "card tree-card", "aria-label": "单位" }, el("div", { class: "tree-tools" }, search, check(showOff, "显示已停用的单位")), treeBox), panel),
       card(h2("改动记录", org.changes.length, el("span", { class: "muted small" }, "最近 90 天")),
         org.changes.length ? tbl([["改动", "id"], ["状态", "st"], ["生效日期", "date", true], ["提出人", null, true], ["", "act"]], changeRows) : empty("最近 90 天没有改动。")));
@@ -994,7 +994,7 @@
       el("div", { class: "l2" }, `#${t.id} · ${t.category} · ${fmtTime(t.modified)}`)))) : empty("你还没有提过工单。");
     show(head("找 IT", tools), el("p", { class: "sub" }, "账号、电脑、Teams、文件权限的问题都可以在这里提，IT 会邮件回复你。"),
       el("div", { class: "grid" },
-        el("div", { class: "s7" }, card(h2("提新工单"), el("p", { class: "muted" }, "改密码、换手机后的多重验证，在首页「我的账号」「多重验证和登录方式」里自己就能改。"), f, el("div", { class: "actions" }, go, m))),
+        el("div", { class: "s7" }, card(h2("提新工单"), el("p", { class: "muted" }, HOME.links?.some((l) => l.key === "account") ? "改密码、换手机后的多重验证，在首页「我的账号」「多重验证和登录方式」里自己就能改。" : "换手机后的多重验证，在首页「多重验证和登录方式」里自己就能改。"), f, el("div", { class: "actions" }, go, m))),
         el("div", { class: "s5" }, card(h2("我的工单", r.tickets.length), mine))));
   }
   async function ticketPage(id) {
