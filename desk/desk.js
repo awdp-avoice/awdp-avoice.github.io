@@ -121,7 +121,7 @@
     启用: "ok", 停用: "stop", 待启用: "warn",
     审批中: "go", 待办理: "warn", 已办结: "ok", 已退回: "warn", 进行中: "warn", 没到: "wait", 同意: "ok", 拒绝: "bad", 退回: "warn", 跳过: "stop", 已付款: "ok", 已盖章或签字: "ok", 已发出: "ok",
     建立中: "go", 已确认: "ok", 所有者: "new", 已过期: "bad", 已停用: "stop", 已取消: "stop", 已下线: "stop", 该复核了: "warn",
-    已在微软: "ok", 待迁移: "warn", 迁移中: "go", 不迁: "stop", L1: "ok", L2: "go", L3: "warn", L4: "bad",
+    未登记: "warn", L1: "ok", L2: "go", L3: "warn", L4: "bad",
     未接入: "warn", 已授权应用: "go", 已加只读组: "ok", 出错: "bad",
   };
   const tag = (s) => el("span", { class: `tag t-${TONE[s] || "wait"}` }, s || "—");
@@ -215,8 +215,9 @@
     await login();
     return new Promise(() => {});
   }
-  const switchAccount = () => { store.clear(); login(true); };
-  function logout() { store.clear(); LAST.clear(); location.assign(`${AUTH}/logout?post_logout_redirect_uri=${encodeURIComponent(CFG.redirect)}`); }
+  const forgetFiles = () => sessionStorage.removeItem("awdpi.files"); // filesearch.js
+  const switchAccount = () => { store.clear(); forgetFiles(); login(true); };
+  function logout() { store.clear(); forgetFiles(); LAST.clear(); location.assign(`${AUTH}/logout?post_logout_redirect_uri=${encodeURIComponent(CFG.redirect)}`); }
 
   // ------------------------------------------------------------ API
   const ERR = {
@@ -234,7 +235,7 @@
     record_unconfirmed: "你的档案还在等人力资源部确认，确认后才能办理。",
     roles_not_on: "角色表还没有启用，现在还不能在这里授予角色或设代理。", duplicate: "这个人在同一范围已经有这个角色了。", last_org_admin: "不能撤销最后一位超级管理员。",
     mgmt_admin_only: "「管理层」岗位会自动得到管理层权限，只有超级管理员能新增、改类型和确认任职。",
-    files_not_ready: "文件地图还没有启用。", approvals_not_ready: "审批还没有启用。",
+    approvals_not_ready: "审批还没有启用。",
     file_too_large: "文件超过 4 MB，请压缩或拆开再传。", file_type: "只能传 PDF、JPG、PNG、Word、Excel 或 PPT。", too_many_files: "文件太多了，一个申请最多 10 个。", file_gone: "有附件过期了，请去掉后重新上传。", site_readers_unavailable: "站点只读服务暂时连不上，请稍后再试。",
   };
   const FIELD = {
@@ -253,9 +254,9 @@
     scopeKind: "请选范围。", units: "请选单位（只能选你负责的单位）。", entity: "请选主体。", end: "到期日不对（要晚于今天；授予最长 24 个月，代理最长 3 个月）。",
     basis: "这个角色要填依据（管理层决定的编号或纪要链接）。", person: "请从名单里选人，或者填这个人的工作邮箱。", self: "不能给自己授予角色，也不能设自己为代理。",
     person_no_account: "这个人还没有英国租户的账号（成员或访客），不能做代理人。", caps: "请至少选一项要委托的审批。", start: "开始日期不能早于今天。",
-    level: "请选密级。", kind: "请选位置类型。", platform: "请选租户或平台。", link: "链接要以 https:// 开头。", migration: "请选迁移状态。",
+    level: "请选密级。", kind: "请选位置类型。", platform: "请选租户或平台。", link: "链接要以 https:// 开头。",
     mgmt_kind: "「管理层成员」只能给「管理层」类岗位，请把岗位类型选成「管理层」。",
-    migrationNote: "选「不迁」要写原因。", unitId: "请选所属单位。", name: "请填名称。", backupEmail: "备份人邮箱格式不对。",
+    unitId: "请选所属单位。", name: "请填名称。", backupEmail: "备份人邮箱格式不对。",
   };
   class ApiError extends Error {
     constructor(status, code, fields) {
@@ -327,7 +328,6 @@
     ["home", "#/", "首页", "home", 0, () => true],
     ["me", "#/me", "我的", "me", 0, (h) => h.roles.open],
     ["people", "#/people", "找人", "people", 0, (h) => h.roles.open],
-    ["files", "#/files", "文件", "files", 0, (h) => h.roles.open, ["files", "files_it"]],
     ["links", "#/links", "应用与制度", "links", 0, (h) => h.roles.open, ["links"]],
     ["calendar", "#/calendar", "日历", "calendar", 0, (h) => h.roles.open],
     ["hours", "#/hours", "志愿时长", "hours", 0, (h) => h.roles.open, ["hours"]],
@@ -336,7 +336,8 @@
     ["requests", "#/requests", "申请审批", "requests", 0, (h) => h.roles.open, ["requests", "it_requests", "approvals"]],
     ["access", "#/access", "角色与授权", "access", 1, (h) => h.roles.open && h.roles.access, ["access"]],
     ["reviews", "#/reviews", "成员复查", "reviews", 1, (h) => h.roles.open && (h.roles.reviews ?? (h.roles.head || h.roles.it)), ["reviews"]],
-    ["tenants", "#/tenants", "租户概况", "tenants", 1, (h) => h.roles.open && (h.roles.it || h.roles.entity.length > 0)],
+    ["files", "#/files", "文件", "files", 1, (h) => h.roles.open && (h.roles.caps || []).includes("readers")],
+    ["tenants", "#/tenants", "租户概况", "tenants", 1, (h) => h.roles.open && (h.roles.it || h.roles.entity.length > 0), ["files_it"]],
     ["board", "#/board", "看板", "board", 1, (h) => h.roles.open && (h.roles.caps || []).includes("dashboard.view")],
     ["publish-board", "#/publish/board", "发文面板", "news", 1, (h) => h.roles.open && h.roles.publish],
     ["groups", "#/groups", "项目组与名单", "groups", 1, (h) => h.roles.open && (h.roles.unitHead || h.roles.orgAdmin), ["groups"]],
@@ -1347,9 +1348,15 @@
       const first = await Promise.race([rest.then(() => null), api("/v1/desk/tenants?basic=1").catch(() => null)]);
       if (first) { drawTenants(first); await rest; QUIET = true; }
     }
-    drawTenants(await api(full));
+    drawTenants(await api(full), HOME?.roles.it ? await api("/v1/files/sites").catch(() => null) : null);
   }
-  function drawTenants(r) {
+  // IT: which department sites management can read, and the line that connects a new one.
+  const siteCard = (sites) => card(h2("部门站点接入管理层只读", sites.length),
+    el("p", { class: "muted small" }, "管理层能在「文件」里搜到的部门。新部门的 Team 建好后，在英国管理员的 PowerShell 里运行这一行，15 分钟内接好。"),
+    tbl([["单位", "id"], ["站点", null, true], ["状态", "st"], ["命令"]], sites.map((x) => ({ cells: [x.unit, x.siteUrl ? el("a", { href: x.siteUrl, target: "_blank", rel: "noopener" }, x.siteUrl.replace(/^https:\/\/[^/]+/, "")) : "—",
+      [tag(x.state), x.error ? el("span", { class: "sub2 msg bad" }, x.error) : null],
+      x.state === "已加只读组" ? null : [el("code", { class: "small" }, x.command), " ", el("button", { class: "btn small text", type: "button", onclick: () => navigator.clipboard?.writeText(x.command) }, "复制")]] }))));
+  function drawTenants(r, wired) {
     show(head("租户概况"),
       el("p", { class: "sub" }, "各主体微软租户的只读概况，每月 1 日自动发给主体负责人和 IT。多重验证覆盖率和登录记录需要 Entra ID P1，这里没有。"),
       el("div", { class: "tenants" }, r.tenants.map((t) => {
@@ -1363,7 +1370,7 @@
           kv([["公益资格到期", t.nonprofitRenewal || "（未填）"], ["订阅续订", t.subscriptionRenewal || "（未填）"], ["负责人", t.heads.join("、") || "（未填）"], ["财务", t.finance.join("、") || "（未填）"], ["IT", t.it.join("、") || "（未填）"]]),
           t.notes ? el("p", { class: "muted small" }, t.notes) : null);
       })),
-      el("p", { class: "muted small" }, "到期日和联系人在中央站点「主体表」里改，到期前 30、14、7 天提醒财务和 IT。"));
+      el("p", { class: "muted small" }, "到期日和联系人在中央站点「主体表」里改，到期前 30、14、7 天提醒财务和 IT。"), wired?.sites.length ? siteCard(wired.sites) : null);
   }
 
   // ------------------------------------------------------------ 公告
@@ -1398,16 +1405,16 @@
   // ------------------------------------------------------------ 角色与授权 (12-19)
   // What each role adds, for the grant form's preview. The backend's capsOf() is what counts.
   const ROLE_DESC = {
-    超级管理员: "工作台的最高角色（不是微软的全局管理员）：分配角色、改组织架构、改岗位清单、发公告、看管理层看板、资产台账、全部操作记录和文件地图；进「管理层只读」",
-    管理层成员: "看角色表、管理层看板、资产台账、全部操作记录和文件地图；进「管理层只读」（只读，不能改）",
+    超级管理员: "工作台的最高角色（不是微软的全局管理员）：分配角色、改组织架构、改岗位清单、发公告、看管理层看板、资产台账、全部操作记录；搜索和查看全机构的 Team 文件",
+    管理层成员: "看角色表、管理层看板、资产台账、全部操作记录；搜索和查看全机构的 Team 文件（只读，不能改）",
     "人事 · 全部": "管理全部人员、人员变动和招募，改岗位清单，发公告，看人事部分的操作记录",
     "人事 · 档案与变动": "全机构人员档案（含联系方式）、本人建档确认、证明、人员变动的人力环节",
     "人事 · 招募": "全部招募：岗位、申请、笔试面试、录用和开通账号；可以提议岗位",
     "人事 · 名册": "全机构人员名册（只读，不含私人联系方式）",
-    "IT 支持": "处理工单、执行申请、成员复查、租户概况、改资产台账、文件地图全部条目（选主体时只管那个主体的工单和租户）",
+    "IT 支持": "处理工单、执行申请、成员复查、租户概况、改资产台账（选主体时只管那个主体的工单和租户）",
     财务管理员: "改资产与到期台账（选主体时只管那个主体）",
     传播管理员: "发公告（全体或各租户）",
-    主体负责人: "这个主体的租户概况、公告、看板、操作记录；文件地图全部条目；进「管理层只读」",
+    主体负责人: "这个主体的租户概况、公告、看板、操作记录；搜索和查看全机构的 Team 文件（只读）",
     单位协理: "和负责人一样审批本单位的人员变动、申请和成员复查，提议岗位；不能改组织架构",
   };
   // People to pick: the directory, plus a typed work address.
@@ -1648,99 +1655,76 @@
     return section("我的权限", "你在工作台能做什么、谁给的、到什么时候。觉得给多了或不对，请联系超级管理员。", box);
   }
 
-  // ------------------------------------------------------------ 文件 (文件地图, 12-19)
-  let FILES_Q = ""; let FILES_F = { level: "", platform: "", migration: "" };
-  // Office on the web is slow from mainland China (measured 12-21); shown only to people whose clock is set there.
-  const IN_CHINA = /^Asia\/(Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
-  const chinaTip = () => card(el("details", null, el("summary", null, "在国内打开慢？换个方式会快很多"),
-    el("ul", { class: "rows" },
-      el("li", null, el("b", null, "多人一起写的内容"), el("p", { class: "muted small" }, "用「文档与表格」，服务器在东京，比网页版 Word 和 Excel 快。"), el("div", { class: "actions" }, el("a", { class: "btn small", href: "https://docs.awdpi.org", target: "_blank", rel: "noopener" }, "打开文档与表格"))),
-      el("li", null, el("b", null, "在手机上看和改"), el("p", { class: "muted small" }, "用 Teams、Word 或 Excel 的 App，不要用手机浏览器。")),
-      el("li", null, el("b", null, "电脑上常用的文件"), el("p", { class: "muted small" }, "在文件库里点「添加快捷方式到 OneDrive」，再从电脑的文件夹里打开。求助者和人员资料不要这样放，只在网页里看。")))));
+  // ------------------------------------------------------------ 文件 (12-22: management searches every Team's files)
+  // The search runs in this browser against Microsoft, as the person who is signed in (filesearch.js); our backend only
+  // says which department and level each site has.
+  const FILES = { q: "", tenant: "", place: "" };
   async function pageFiles() {
-    const r = await api("/v1/files");
-    if (!r.ready) return show(head("文件"), card(null, empty("文件地图还在准备，很快开放。")));
-    const OPEN = {
-      open: (e) => el("a", { class: "btn small", href: e.link, target: "_blank", rel: "noopener" }, "打开"),
-      read: (e) => el("a", { class: "btn small", href: e.link, target: "_blank", rel: "noopener" }, "打开（只读）"),
-      request: () => el("a", { class: "btn small", href: "#/requests" }, "申请查看"),
-      contact: (e) => (e.ownerEmail ? el("a", { class: "btn small text", href: `mailto:${e.ownerEmail}` }, "联系负责人") : null),
-      none: (e) => el("span", { class: "muted small" }, e.kind === "私有频道" ? "只有本处成员能看" : "没有链接"),
+    const S = window.AWDPI_FILES; const r = await api("/v1/files");
+    await S.coming();
+    const main = r.tenants[0]; const tried = Date.now() - Number(sessionStorage.getItem("awdpi.files.try") || 0) < 60000;
+    const connect = (t) => { sessionStorage.setItem("awdpi.files.try", String(Date.now())); return S.signIn(t.id, r.email); };
+    if (!S.signedIn(r.email)) {
+      if (!tried && !S.failed()) { show(head("文件"), el("p", { class: "sub" }, "正在连接微软……")); return connect(main); }
+      const why = { absent: "这个账号不在英国租户里，搜不到文件。请用你的 AWDPI 账号登录。", consent: "微软那边还没同意这个应用，请联系 IT。" }[S.failed()] || "和微软的连接断了，重新连接后就能搜索。";
+      return show(head("文件"), card(null, el("p", null, why), el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: () => connect(main) }, "重新连接"))));
+    }
+    const q = el("input", { type: "search", name: "q", placeholder: "文件名或正文里的词", value: FILES.q, maxlength: 200, autocomplete: "off" });
+    const fTenant = sel("tenant", [["", "全部租户"], ...r.tenants.map((t) => t.key)], FILES.tenant);
+    const fPlace = el("select", { name: "place" });
+    const drawPlaces = () => {
+      const xs = r.places.filter((p) => !fTenant.value || p.tenant === fTenant.value);
+      fPlace.replaceChildren(...sel("", [["", "全部部门"], ...xs.map((p) => [p.url, p.name])]).childNodes); fPlace.value = FILES.place;
     };
-    const byUnit = new Map(); const orphans = [];
-    for (const e of r.entries) { if (!e.unitId) { orphans.push(e); continue; } if (!byUnit.has(e.unitId)) byUnit.set(e.unitId, []); byUnit.get(e.unitId).push(e); }
-    const q = el("input", { type: "search", placeholder: "位置名称或单位", value: FILES_Q, "aria-label": "搜索文件位置" });
-    const fLevel = sel("level", [["", "全部密级"], ...r.levels], FILES_F.level);
-    const fPlat = sel("platform", [["", "全部租户和平台"], ...r.platforms], FILES_F.platform);
-    const fMig = sel("migration", [["", "全部迁移状态"], ...r.migration], FILES_F.migration);
-    const list = el("div");
-    const entryRow = (e) => {
-      const m = msgLine();
-      const editBox = el("div", { hidden: true });
-      const edit = e.edit ? el("button", { class: "btn small text", type: "button", onclick: () => {
-        if (!editBox.childNodes.length) {
-          const f = el("form", { class: "form", onsubmit: (ev) => ev.preventDefault() });
-          const can = (k) => e.editable.includes(k);
-          if (can("name")) f.append(field("名称", el("input", { name: "name", value: e.name, maxlength: 200 })));
-          if (can("kind")) f.append(field("位置类型", sel("kind", r.manualKinds, e.kind)));
-          if (can("platform")) f.append(field("租户或平台", sel("platform", r.platforms, e.platform)));
-          if (can("link")) f.append(wide("链接", el("input", { name: "link", value: e.link, maxlength: 1000, placeholder: "https://…" })));
-          f.append(field("密级", sel("level", r.levels, e.level)));
-          if (can("migration")) f.append(field("迁移状态", sel("migration", r.migration, e.migration)), field("不迁的原因", el("input", { name: "migrationNote", value: e.migrationNote, maxlength: 500 })));
-          f.append(field("备份人邮箱", el("input", { name: "backupEmail", type: "email", value: e.backupEmail, maxlength: 200 })), field("留存期限", el("input", { name: "retention", value: e.retention, maxlength: 100, placeholder: "例如 项目结束后 7 年" })));
-          if (can("notes")) f.append(wide("备注", el("textarea", { name: "notes", rows: 2, maxlength: 1000 }, e.notes)));
-          const save = el("button", { class: "btn primary small", type: "button", onclick: () => act(save, m, () => api(`/v1/files/${e.id}`, { method: "PATCH", body: formData(f), form: f }), { ok: "已保存。" }) }, "保存");
-          const del = e.source === "手动" ? el("button", { class: "btn small danger", type: "button", onclick: (ev) => { if (confirm(`删除「${e.name}」这条登记？`)) act(ev.currentTarget, m, () => api(`/v1/files/${e.id}`, { method: "PATCH", body: { retire: true } }), { ok: "已删除。" }); } }, "删除登记") : null;
-          editBox.append(f, el("div", { class: "actions" }, save, del));
-        }
-        editBox.hidden = !editBox.hidden;
-      } }, "编辑") : null;
-      const checkBtn = e.edit && e.due ? el("button", { class: "btn small", type: "button", onclick: (ev) => act(ev.currentTarget, m, () => api(`/v1/files/${e.id}`, { method: "PATCH", body: { check: true } }), { ok: "已核对。" }) }, "内容属实") : null;
-      return el("li", null,
-        el("div", { class: "l1" }, el("span", null, e.name), tag(e.level), e.migration !== "已在微软" ? tag(e.migration) : null, (OPEN[e.open] || OPEN.none)(e), edit, checkBtn),
-        el("div", { class: "l2" }, [e.kind, e.platform, e.ownerName || e.ownerEmail ? `负责人 ${e.ownerName || e.ownerEmail}` : null, e.backupEmail ? `备份 ${e.backupEmail}` : null,
-          e.checkedOn ? `${e.checkedOn} 核对` : "还没核对", e.due ? "该核对了" : null, e.source === "自动" ? "系统生成" : null].filter(Boolean).join(" · ")),
-        m, editBox);
+    drawPlaces();
+    const foot = el("div", { class: "actions", hidden: true }); const title = el("h2", null, "最近更新"); const notes = el("div"); const list = el("div", { "aria-live": "polite" });
+    const more = el("button", { class: "btn", type: "button" }, "再看一些"); foot.append(more);
+    let run = 0; let hits = []; let next = {}; let loading = false;
+    const note = (t, code) => {
+      const say = { absent: `你的账号不在${t.key}租户里，搜不到那边的文件。`, signin: `${t.key}租户要再登录一次。`, consent: `${t.key}租户还没同意这个应用，请联系 IT。`, busy: `${t.key}租户现在太忙，请过一分钟再搜。` }[code] || `${t.key}租户暂时搜不了，请稍后再试。`;
+      return el("p", { class: "note" }, say, code === "signin" ? [" ", el("button", { class: "btn small", type: "button", onclick: () => connect(t) }, "登录")] : null);
+    };
+    const row = (h) => {
+      const w = S.where(h, r.places);
+      return { cells: [[el("a", { href: h.url, target: "_blank", rel: "noopener", translate: "no" }, h.name), h.summary ? el("span", { class: "sub2", translate: "no" }, h.summary) : null],
+        [w.name, w.channel ? `（私有频道：${w.channel}）` : null, h.folder ? el("span", { class: "sub2", translate: "no" }, h.folder) : null], h.tenant, tag(w.level), [fmtTime(h.at), h.by ? el("span", { class: "sub2", translate: "no" }, h.by) : null]] };
     };
     const draw = () => {
-      FILES_Q = q.value; FILES_F = { level: fLevel.value, platform: fPlat.value, migration: fMig.value };
-      const s = q.value.trim().toLowerCase();
-      const pass = (e, unit) => (!fLevel.value || e.level === fLevel.value) && (!fPlat.value || e.platform === fPlat.value) && (!fMig.value || e.migration === fMig.value)
-        && (!s || e.name.toLowerCase().includes(s) || (unit && unit.toLowerCase().includes(s)));
-      const blocks = r.units.filter((u) => byUnit.has(u.id)).map((u) => {
-        const items = byUnit.get(u.id).filter((e) => pass(e, u.label));
-        return items.length ? el("div", { class: "role-block" }, el("h3", null, u.label, el("span", { class: "count" }, items.length)), el("ul", { class: "rows" }, items.map(entryRow))) : null;
-      }).filter(Boolean);
-      const rest = orphans.filter((e) => pass(e, ""));
-      if (rest.length) blocks.push(el("div", { class: "role-block" }, el("h3", null, "受限站点和共享邮箱", el("span", { class: "count" }, rest.length)), el("ul", { class: "rows" }, rest.map(entryRow))));
-      list.replaceChildren(...(blocks.length ? blocks : [empty("没有符合条件的位置。")]));
+      const text = FILES.q;
+      title.textContent = text ? `「${text}」的结果` : "最近更新";
+      list.replaceChildren(hits.length ? tbl([["文件", "id"], ["部门 Team"], ["租户"], ["密级", "st"], ["更新", "date"]], hits.map(row))
+        : empty(text ? "没有找到。换个词试试；刚上传的文件要过一阵才搜得到。" : "这里还没有文件。"));
+      foot.hidden = !Object.values(next).some((n) => n > 0);
     };
-    [q, fLevel, fPlat, fMig].forEach((x) => x.addEventListener(x === q ? "input" : "change", draw));
-    draw();
-    // 登记一个位置 (heads, IT)
-    let add = null;
-    if (r.canAdd.length || HOME?.roles.it) {
-      const def = r.manualDefaults || { kind: "大区租户", platform: "美国", level: "L2", migration: "已在微软" };
-      const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
-        field("单位", sel("unitId", r.units.filter((u) => HOME?.roles.it || HOME?.roles.orgAdmin || r.canAdd.includes(u.id)).map((u) => [u.id, u.label]))),
-        field("名称", el("input", { name: "name", maxlength: 200, placeholder: "例如 美国租户 · 财务站点" })),
-        field("位置类型", sel("kind", r.manualKinds, def.kind)), field("租户或平台", sel("platform", r.platforms, def.platform)),
-        wide("链接", el("input", { name: "link", maxlength: 1000, placeholder: "https://…（没有链接可以留空）" })),
-        field("密级", sel("level", r.levels, def.level)), field("迁移状态", sel("migration", r.migration, def.migration)),
-        field("不迁的原因", el("input", { name: "migrationNote", maxlength: 500 })), field("备份人邮箱", el("input", { name: "backupEmail", type: "email", maxlength: 200 })));
-      const m = msgLine();
-      const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, () => api("/v1/files", { method: "POST", body: formData(f), form: f }), { ok: "已登记。" }) }, "登记");
-      add = card(h2("登记一个位置"), el("p", { class: "muted small" }, "英国租户的部门 Team、文档和表格由系统登记。放在大区租户等其他微软位置的文件，在这里补登：在哪、什么密级、谁负责。"), f, el("div", { class: "actions" }, go, m));
+    async function search(again) {
+      if (again && loading) return;
+      const me = ++run; loading = true;
+      if (!again) { FILES.q = q.value.trim(); FILES.tenant = fTenant.value; FILES.place = fPlace.value; hits = []; next = {}; notes.replaceChildren(); foot.hidden = true; list.replaceChildren(el("p", { class: "muted" }, "正在搜索……")); }
+      const text = FILES.q; const place = r.places.find((p) => p.url === FILES.place);
+      const todo = r.tenants.filter((t) => (again ? next[t.key] > 0 : (!FILES.tenant || t.key === FILES.tenant) && (!place || place.tenant === t.key)));
+      more.disabled = true;
+      const got = await Promise.all(todo.map((t) => S.searchOne(t, text, { from: again ? next[t.key] : 0, without: r.without, only: place ? [place.url, ...(place.title ? [`${place.url}-*`] : [])] : [] })
+        .then((x) => ({ t, ...x }), (e) => ({ t, code: e.code || "error" }))));
+      if (me !== run || !list.isConnected) return;
+      if (!tried && got.some((g) => g.t === main && g.code === "signin")) return connect(main); // Microsoft ends it after a day
+      loading = false; more.disabled = false;
+      const fresh = [];
+      for (const g of got) {
+        if (g.code) { next[g.t.key] = 0; notes.append(note(g.t, g.code)); continue; }
+        next[g.t.key] = g.more ? g.next : 0; fresh.push(...g.hits);
+      }
+      // Newest first without a search word; else Microsoft's own order, the tenants taken in turn.
+      fresh.sort(text ? (a, b) => a.rank - b.rank : (a, b) => String(b.at).localeCompare(String(a.at)));
+      hits.push(...fresh); draw();
     }
-    const sites = r.sites.length ? card(h2("部门站点接入管理层只读（IT）", r.sites.length),
-      el("p", { class: "muted small" }, "新部门 Team 建好后，在英国管理员的 PowerShell 里运行这一行（tools/site-readers/setup/grant-site.ps1），只授权这一个站点；15 分钟内系统把「AWDPI 管理层只读」加进它的访问者组。"),
-      tbl([["单位", "id"], ["站点", null, true], ["状态", "st"], ["命令"]], r.sites.map((x) => ({ cells: [x.unit, x.siteUrl ? el("a", { href: x.siteUrl, target: "_blank", rel: "noopener" }, x.siteUrl.replace(/^https:\/\/[^/]+/, "")) : "—",
-        [tag(x.state), x.error ? el("span", { class: "sub2 msg bad" }, x.error) : null],
-        x.state === "已加只读组" ? null : [el("code", { class: "small" }, x.command), " ", el("button", { class: "btn small text", type: "button", onclick: () => navigator.clipboard?.writeText(x.command) }, "复制")]] })))) : null;
-    show(head("文件", el("a", { class: "btn", href: r.search, target: "_blank", rel: "noopener" }, "在英国租户里搜文件", icon("out"))), IN_CHINA ? chinaTip() : null,
-      el("p", { class: "sub" }, "每个单位的文件在哪、什么密级、谁负责。这里只列位置，不搜文件内容。", r.readers ? " 你在「管理层只读」组里，英国部门站点可以打开（只读）。" : ""),
-      el("div", { class: "grid" }, el("div", { class: add ? "s8" : "s12" }, card(null, el("div", { class: "filters" }, el("label", null, "搜索", q), el("label", null, "密级", fLevel), el("label", null, "租户或平台", fPlat), el("label", null, "迁移", fMig)), list)),
-        add ? el("div", { class: "s4" }, add) : null), sites);
+    more.addEventListener("click", () => search(true));
+    fTenant.addEventListener("change", () => { FILES.place = ""; drawPlaces(); search(); });
+    fPlace.addEventListener("change", () => search());
+    const form = el("form", { class: "filters", role: "search", onsubmit: (e) => { e.preventDefault(); search(); } },
+      el("label", { class: "grow" }, "搜索", q), el("label", null, "租户", fTenant), el("label", null, "部门", fPlace), el("button", { class: "btn primary", type: "submit" }, "搜索"));
+    show(head("文件"), el("p", { class: "sub" }, "搜索和打开全机构各部门 Team 里的文件。求助者个案、人事资料、投诉和个人 OneDrive 不在这里；私有频道的文件只有频道成员自己搜得到。"),
+      card(null, form), card(title, notes, list, foot));
+    search();
   }
 
   // ------------------------------------------------------------ 资产与到期、应用与制度、日历 (12-22)
@@ -1816,6 +1800,13 @@
   }
 
   let LINK_Q = "";
+  // Office on the web is slow from mainland China (measured 12-21); shown only to people whose clock is set there.
+  const IN_CHINA = /^Asia\/(Shanghai|Urumqi|Chongqing|Chungking|Harbin|Kashgar)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "");
+  const chinaTip = () => card(el("details", null, el("summary", null, "在国内打开慢？换个方式会快很多"),
+    el("ul", { class: "rows" },
+      el("li", null, el("b", null, "多人一起写的内容"), el("p", { class: "muted small" }, "用「文档与表格」，服务器在东京，比网页版 Word 和 Excel 快。"), el("div", { class: "actions" }, el("a", { class: "btn small", href: "https://docs.awdpi.org", target: "_blank", rel: "noopener" }, "打开文档与表格"))),
+      el("li", null, el("b", null, "在手机上看和改"), el("p", { class: "muted small" }, "用 Teams、Word 或 Excel 的 App，不要用手机浏览器。")),
+      el("li", null, el("b", null, "电脑上常用的文件"), el("p", { class: "muted small" }, "在文件库里点「添加快捷方式到 OneDrive」，再从电脑的文件夹里打开。求助者和人员资料不要这样放，只在网页里看。")))));
   async function pageLinks() {
     const r = await api("/v1/desk/links");
     const form = (x) => {
@@ -1845,7 +1836,7 @@
     };
     q.addEventListener("input", draw); draw();
     const add = r.mayPost ? newCard("加一条", "加一条", () => form(null)) : null;
-    show(head("应用与制度", add?.b), el("p", { class: "sub" }, "常用的应用、资料和制度都从这里打开。"), add?.box, card(null, el("div", { class: "filters" }, el("label", null, "搜索", q))), box);
+    show(head("应用与制度", add?.b), el("p", { class: "sub" }, "常用的应用、资料和制度都从这里打开。"), add?.box, IN_CHINA ? chinaTip() : null, card(null, el("div", { class: "filters" }, el("label", null, "搜索", q))), box);
   }
 
   // All-day events are dates; the others are shown in the time zone of this computer.
