@@ -43,6 +43,9 @@
     hr: ["M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z", "M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7", "M3 12.5h18"],
     out: ["M7 17 17 7", "M8.5 7H17v8.5"],
     go: ["m9.5 5.5 6.5 6.5-6.5 6.5"],
+    links: ["M4.5 4.5h6v6h-6z", "M13.5 4.5h6v6h-6z", "M4.5 13.5h6v6h-6z", "M13.5 13.5h6v6h-6z"],
+    calendar: ["M5.5 5h13a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z", "M3.5 10h17", "M8 3v4", "M16 3v4"],
+    assets: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 7v5.2l3.4 2"],
     files: ["M3.5 7.5V18a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-7l-2-2.5h-4a2 2 0 0 0-2 2.5Z"],
     access: ["M14.5 9.5a4 4 0 1 0-3.6 4L5 19.5V21h3v-2h2v-2h2l1.2-1.2", "M16 8h.01"],
     audit: ["M12 7v5l3 2", "M12 21a9 9 0 1 0-9-9", "M3 12v-4M3 12h4"],
@@ -113,6 +116,7 @@
     "等 IT 加组": "warn", 生效: "ok", 已到期: "stop", 已撤销: "stop", 代理: "new", 已由规则接替: "stop", 规则: "go", 手动: "new", 临时例外: "warn",
     启用: "ok", 停用: "stop", 待启用: "warn",
     审批中: "go", 待办理: "warn", 已办结: "ok", 已退回: "warn", 进行中: "warn", 没到: "wait", 同意: "ok", 拒绝: "bad", 退回: "warn", 跳过: "stop", 已付款: "ok", 已盖章或签字: "ok", 已发出: "ok",
+    已过期: "bad", 已停用: "stop", 已取消: "stop", 已下线: "stop", 该复核了: "warn",
     已在微软: "ok", 待迁移: "warn", 迁移中: "go", 不迁: "stop", L1: "ok", L2: "go", L3: "warn", L4: "bad",
     未接入: "warn", 已授权应用: "go", 已加只读组: "ok", 出错: "bad",
   };
@@ -231,7 +235,8 @@
   const FIELD = {
     name_taken: "同一个上级下已经有这个名字。", parentId: "上级不合适（不能放到自己下面，处不能直接挂在治理机构下）。", decision: "这类改动要填决议依据（会议、日期）。",
     no_change: "没有改动任何内容。", intoId: "合并目标不合适。", effectiveDate: "生效日期不能早于今天。", already: "已经是这个状态。", parent_inactive: "上级单位已停用，要先恢复上级。",
-    no_owner: "这个资源还没有登记负责人，请联系 IT。", other_tenant: "这个共享邮箱在别的租户，你的账号打不开。", team_unit_name: "这是部门的名字。部门 Team 由系统统一建，请换个名字。", until: "到期日不对（要晚于今天，且不超过这个资源允许的最长期限）。", acknowledged: "请勾选确认离任须知。",
+    no_owner: "这个资源还没有登记负责人，请联系 IT。", card: "不要写完整的银行卡号，写尾号就够了。", expireOn: "请填到期日；没有到期的，续订方式选「没有到期」。", renewal: "请选续订方式。", ownerEmail: "负责人邮箱格式不对。", url: "链接要以 https:// 开头。", category: "请选分类。", audience: "请选给谁看。", ownerUnit: "请选单位（只能选你负责的单位）。",
+    title: "请填标题。", eventStart: "请填开始时间。", eventEnd: "结束时间不对（不能早于开始，最长 60 天）。", reviewOn: "复核日期不对。", other_tenant: "这个共享邮箱在别的租户，你的账号打不开。", team_unit_name: "这是部门的名字。部门 Team 由系统统一建，请换个名字。", until: "到期日不对（要晚于今天，且不超过这个资源允许的最长期限）。", acknowledged: "请勾选确认离任须知。",
     steps_all_when: "至少要有一步是每次都要的。", need_entity: "用「主体负责人」要先在表单里加一项「主体」。", form_name_taken: "已经有同名的表单。", ownerUnit: "只能选你负责的单位。", fields: "至少要有一项。", steps: "至少要有一步。",
     legalNameZh: "中文法定姓名不能有数字或符号。", givenNameEn: "英文名没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。",
     familyNameEn: "英文姓没填或格式不对（用拉丁字母，可以有空格、连字符和撇号）。", deptId: "请选部门。", role: "请从列表里选岗位。", startDate: "开始日期不能晚于今天。",
@@ -315,12 +320,15 @@
     ["me", "#/me", "我的", "me", 0, (h) => h.roles.open],
     ["people", "#/people", "找人", "people", 0, (h) => h.roles.open],
     ["files", "#/files", "文件", "files", 0, (h) => h.roles.open, ["files", "files_it"]],
+    ["links", "#/links", "应用与制度", "links", 0, (h) => h.roles.open, ["links"]],
+    ["calendar", "#/calendar", "日历", "calendar", 0, (h) => h.roles.open],
     ["org", "#/org", "组织架构", "org", 0, () => true, ["org", "roles"]],
     ["it", "#/it", "找 IT", "it", 0, (h) => h.roles.open, ["tickets", "my_tickets"]],
     ["requests", "#/requests", "申请审批", "requests", 0, (h) => h.roles.open, ["requests", "it_requests", "approvals"]],
     ["access", "#/access", "角色与授权", "access", 1, (h) => h.roles.open && h.roles.access, ["access"]],
     ["reviews", "#/reviews", "成员复查", "reviews", 1, (h) => h.roles.open && (h.roles.reviews ?? (h.roles.head || h.roles.it)), ["reviews"]],
     ["tenants", "#/tenants", "租户概况", "tenants", 1, (h) => h.roles.open && (h.roles.it || h.roles.entity.length > 0)],
+    ["assets", "#/assets", "资产与到期", "assets", 1, (h) => h.roles.open && (h.roles.caps || []).some((c) => c.startsWith("assets.")), ["assets"]],
     ["news", "#/news", "发公告", "news", 1, (h) => h.roles.open && (h.roles.post ?? (h.roles.hr || h.roles.orgAdmin || h.roles.it))],
     ["audit", "#/audit", "操作记录", "audit", 1, (h) => h.roles.open && h.roles.audit],
     ["onboard", "#/onboard", "直接入职", "people", 1, (h) => h.roles.open && (h.roles.hr || h.roles.hrPeople || h.roles.it)],
@@ -372,7 +380,7 @@
   const PAGE_DATA = {
     home: ["/v1/desk/home"], me: ["/v1/desk/me"], people: ["/v1/desk/directory"], org: ["/v1/org"], it: ["/v1/desk/tickets"],
     requests: ["/v1/desk/requests", "/v1/desk/requests/options", "/v1/desk/approvals"], reviews: ["/v1/desk/reviews"], tenants: ["/v1/desk/tenants?basic=1", "/v1/desk/tenants"], news: ["/v1/desk/announcements"],
-    files: ["/v1/files"], access: ["/v1/access"],
+    files: ["/v1/files"], access: ["/v1/access"], links: ["/v1/desk/links"], calendar: ["/v1/desk/events"], assets: ["/v1/desk/assets"],
   };
   const hover = (e) => { const a = e.target.closest && e.target.closest("a[data-nav]"); if (a && HOME?.roles.open) prefetch(PAGE_DATA[a.dataset.nav] || []); };
   navEl.addEventListener("mouseover", hover); navEl.addEventListener("focusin", hover); navEl.addEventListener("touchstart", hover, { passive: true });
@@ -409,7 +417,7 @@
       el("a", { href: l.url, target: "_blank", rel: "noopener" }, el("b", null, l.label), el("small", null, LINK_NOTE[l.key] || ""), icon("out"))))));
     const help = h.roles.open ? card(h2("遇到问题"), el("p", { class: "muted" }, "账号、电脑、Teams 或文件权限用不了，提一个工单，IT 会邮件回复你。"),
       el("a", { class: "btn", href: "#/it" }, "提 IT 工单")) : null;
-    show(greet, el("div", { class: "grid" }, stack("s8", todo, anns), stack("s4", links, help)));
+    show(greet, el("div", { class: "grid" }, stack("s8", todo, anns), stack("s4", h.events?.length ? card(h2("近期日程"), el("ul", { class: "rows" }, h.events.map((x) => el("li", null, el("div", { class: "l1" }, el("a", { href: "#/calendar" }, x.title)), el("div", { class: "l2" }, [eventWhen(x), x.place].filter(Boolean).join(" · ")))))) : null, links, help)));
   }
 
   // ------------------------------------------------------------ 我的
@@ -1723,6 +1731,151 @@
         add ? el("div", { class: "s4" }, add) : null), sites);
   }
 
+  // ------------------------------------------------------------ 资产与到期、应用与制度、日历 (12-22)
+  // A button that opens a form in place, built the first time it is needed.
+  function opener(label, make, cls = "btn small text") {
+    const box = el("div", { hidden: true });
+    const b = el("button", { class: cls, type: "button", "aria-expanded": "false", onclick: () => {
+      if (!box.childNodes.length) box.append(...[make()].flat());
+      box.hidden = !box.hidden; b.setAttribute("aria-expanded", String(!box.hidden)); b.textContent = box.hidden ? label : "收起";
+    } }, label);
+    return { b, box };
+  }
+  // A form with its save button and, for something already there, one that takes it out of use or brings it back.
+  function editor(path, f, body, old, off) {
+    const m = msgLine(); const send = (extra) => () => api(old ? `${path}/${old.id}` : path, { method: old ? "PATCH" : "POST", body: { ...body(), ...extra }, form: f });
+    const go = el("button", { class: "btn primary small", type: "button", onclick: () => act(go, m, send({ status: old?.status }), { ok: "已保存。" }) }, "保存");
+    const flip = old && off ? el("button", { class: "btn small", type: "button", onclick: () => act(flip, m, send({ status: old.status === off.status ? off.back : off.status }), { ok: "已更新。" }) }, old.status === off.status ? off.undo : off.label) : null;
+    return [f, el("div", { class: "actions" }, go, flip, m)];
+  }
+  const newCard = (label, title, make) => { // the button for the page head, and the card it opens
+    const o = opener(label, () => [h2(title), ...make()].flat(), "btn primary"); o.box.className = "card"; return o;
+  };
+  // Who sees it: everyone, one 主体, or a unit and the units under it.
+  function audienceFields(r, x) {
+    const unit = field("单位", sel("ownerUnit", [["", "请选单位"], ...r.units.map((u) => [u.id, u.name])], x?.ownerUnit || (r.units.length === 1 ? r.units[0].id : "")), "这个单位和它的下级单位能看到。");
+    const a = sel("audience", r.audiences, x?.audience || r.audiences[0]); const draw = () => { unit.hidden = a.value !== "单位"; };
+    a.addEventListener("change", draw); draw();
+    return [field("给谁看", a), unit];
+  }
+
+  const leftText = (a, now) => {
+    if (!a.expireOn) return null;
+    const n = Math.round((Date.parse(a.expireOn) - Date.parse(now)) / 864e5);
+    return n < 0 ? tag("已过期") : el("span", { class: `tag t-${n <= 30 ? "warn" : n <= 90 ? "go" : "wait"}` }, n === 0 ? "今天到期" : `还有 ${n} 天`);
+  };
+  let ASSET_FILTER = { q: "", kind: "", entity: "" };
+  async function pageAssets() {
+    const r = await api("/v1/desk/assets"); const canEdit = r.entities.length > 0;
+    const form = (a) => {
+      if (a?.dateOnly) { const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() }, field("到期日", el("input", { type: "date", name: "expireOn", value: a.expireOn }))); return editor("/v1/desk/assets", f, () => formData(f), a); }
+      const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+        field("名称", el("input", { name: "name", maxlength: 200, value: a?.name || "", placeholder: "例如 awdpi.org 域名" })), field("类型", sel("kind", r.kinds, a?.kind || r.kinds[0])),
+        field("属于哪个主体", sel("entity", r.entities, a?.entity || r.entities[0])), field("服务商（选填）", el("input", { name: "provider", maxlength: 100, value: a?.provider || "" })),
+        field("续订方式", sel("renewal", r.renewals, a?.renewal || "手动续订")), field("到期日", el("input", { type: "date", name: "expireOn", value: a?.expireOn || "" })),
+        field("负责人工作邮箱", el("input", { type: "email", name: "ownerEmail", maxlength: 200, value: a?.owner || "" }), "到期前 60、30、14、7、1 天发邮件提醒；不填就提醒 IT 和这个主体的财务。"), field("备份人工作邮箱（选填）", el("input", { type: "email", name: "backupEmail", maxlength: 200, value: a?.backup || "" })),
+        field("编号或网址（选填）", el("input", { name: "reference", maxlength: 300, value: a?.reference || "" })), field("费用（选填）", el("input", { name: "cost", maxlength: 200, value: a?.cost || "", placeholder: "例如 每年 25 美元" })),
+        wide("备注（选填）", el("textarea", { name: "notes", rows: 2, maxlength: 2000 }, a?.notes || ""), "不要写密码、密钥和完整卡号。密码放密码库。"));
+      return editor("/v1/desk/assets", f, () => formData(f), a, { status: "已停用", back: "在用", label: "停用", undo: "重新启用" });
+    };
+    const row = (a) => {
+      const o = a.edit ? opener("编辑", () => form(a)) : null;
+      return el("li", null, el("div", { class: "l1" }, el("span", null, a.name), a.status === "已停用" ? tag("已停用") : leftText(a, r.today), o?.b),
+        el("div", { class: "l2" }, [a.expireOn ? `${a.expireOn} 到期` : a.renewal === "没有到期" ? "没有到期" : "还没填到期日", a.kind, a.entity, a.provider, a.dateOnly ? null : a.renewal === "没有到期" ? null : a.renewal, a.dateOnly ? "来自主体表" : `负责人：${a.ownerName || a.owner || "没登记"}`].filter(Boolean).join(" · ")),
+        a.reference || a.cost ? el("div", { class: "l2" }, [a.reference, a.cost].filter(Boolean).join(" · ")) : null, a.notes ? el("p", { class: "muted small pre-line" }, a.notes) : null, o?.box);
+    };
+    const F = ASSET_FILTER; const list = el("div", { class: "stack" });
+    const q = el("input", { type: "search", value: F.q, placeholder: "名称、服务商、负责人" });
+    const kind = sel("kind", [["", "全部类型"], ...r.kinds], F.kind); const ent = sel("entity", [["", "全部主体"], ...new Set(r.assets.map((a) => a.entity))], F.entity);
+    const draw = () => {
+      Object.assign(F, { q: q.value, kind: kind.value, entity: ent.value }); const t = F.q.trim().toLowerCase();
+      const rows = r.assets.filter((a) => (!F.kind || a.kind === F.kind) && (!F.entity || a.entity === F.entity) && (!t || [a.name, a.provider, a.owner, a.ownerName, a.reference, a.notes].some((x) => String(x || "").toLowerCase().includes(t))));
+      const live = rows.filter((a) => a.status !== "已停用"); const n = (a) => (Date.parse(a.expireOn) - Date.parse(r.today)) / 864e5;
+      const group = (title, xs) => (xs.length ? card(h2(title, xs.length), el("ul", { class: "rows" }, xs.map(row))) : null);
+      const stopped = rows.filter((a) => a.status === "已停用");
+      list.replaceChildren(...[group("90 天内到期", live.filter((a) => a.expireOn && a.renewal !== "没有到期" && n(a) <= 90)), group("以后到期", live.filter((a) => a.expireOn && a.renewal !== "没有到期" && n(a) > 90)),
+        group("还没填到期日", live.filter((a) => !a.expireOn && a.renewal !== "没有到期")), group("没有到期", live.filter((a) => a.renewal === "没有到期")),
+        stopped.length ? card(el("details", null, el("summary", null, `已停用（${stopped.length}）`), el("ul", { class: "rows" }, stopped.map(row)))) : null].filter(Boolean));
+      if (!list.childNodes.length) list.append(card(null, empty("没有符合的记录。")));
+    };
+    q.addEventListener("input", draw); kind.addEventListener("change", draw); ent.addEventListener("change", draw); draw();
+    const add = canEdit ? newCard("登记一项", "登记一项", () => form(null)) : null;
+    show(head("资产与到期", add?.b), el("p", { class: "sub" }, "域名、证书、订阅、设备和不能错过的日期：谁负责，什么时候到期。"), add?.box, card(null, el("div", { class: "filters" }, el("label", null, "搜索", q), el("label", null, "类型", kind), el("label", null, "主体", ent))), list);
+  }
+
+  let LINK_Q = "";
+  async function pageLinks() {
+    const r = await api("/v1/desk/links");
+    const form = (x) => {
+      const kind = sel("kind", r.kinds, x?.kind || "链接"); const cat = el("select", { name: "category" });
+      const review = field("下次复核日期（选填）", el("input", { type: "date", name: "reviewOn", value: x?.reviewOn || "" }), "到这一天，负责的人会在首页看到提醒。");
+      const draw = () => { cat.replaceChildren(...sel("", r.categories[kind.value]).childNodes); cat.value = r.categories[kind.value].includes(x?.category) ? x.category : r.categories[kind.value][0]; review.hidden = kind.value !== "制度"; };
+      kind.addEventListener("change", draw); draw();
+      const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() }, field("类型", kind), field("分类", cat), field("名称", el("input", { name: "name", maxlength: 120, value: x?.name || "" })),
+        field("链接", el("input", { name: "url", maxlength: 1000, value: x?.url || "", placeholder: "https://" })), wide("一句话说明（选填）", el("input", { name: "summary", maxlength: 300, value: x?.summary || "" })), ...audienceFields(r, x), review,
+        field("排序（选填）", el("input", { name: "sort", inputmode: "numeric", value: x?.sort || "" }), "数字小的在前。"));
+      return editor("/v1/desk/links", f, () => formData(f), x, { status: "已下线", back: "在用", label: "下线", undo: "重新上线" });
+    };
+    const row = (x) => {
+      const o = x.edit ? opener("编辑", () => form(x)) : null;
+      return el("li", null, el("div", { class: "l1" }, el("a", { href: x.url, target: "_blank", rel: "noopener" }, x.name), x.status === "已下线" ? tag("已下线") : x.edit && x.reviewOn && x.reviewOn <= r.today ? tag("该复核了") : null, o?.b),
+        x.summary ? el("div", { class: "l2" }, x.summary) : null,
+        x.kind === "制度" || x.forWhom !== "全体" ? el("div", { class: "l2" }, [x.forWhom !== "全体" ? `给 ${x.forWhom}` : null, x.kind === "制度" && x.updated ? `${x.updated} 更新` : null].filter(Boolean).join(" · ")) : null, o?.box);
+    };
+    const box = el("div", { class: "grid" }); const q = el("input", { type: "search", value: LINK_Q, placeholder: "名称或说明" });
+    const draw = () => {
+      LINK_Q = q.value; const t = LINK_Q.trim().toLowerCase(); const rows = r.links.filter((x) => !t || [x.name, x.summary, x.category].some((v) => String(v || "").toLowerCase().includes(t)));
+      const part = (title, kinds, none) => {
+        const xs = rows.filter((x) => kinds.includes(x.kind)); const cats = [...new Set(kinds.flatMap((k) => r.categories[k]))].filter((c) => xs.some((x) => x.category === c));
+        return card(h2(title, xs.length), xs.length ? cats.map((c) => [el("h3", { class: "cat" }, c), el("ul", { class: "rows" }, xs.filter((x) => x.category === c).map(row))]) : empty(t ? "没有符合的内容。" : none));
+      };
+      box.replaceChildren(stack("s6", part("应用与链接", ["应用", "链接"], "还没有内容。")), stack("s6", part("制度与手册", ["制度"], "还没有放上来的制度。")));
+    };
+    q.addEventListener("input", draw); draw();
+    const add = r.mayPost ? newCard("加一条", "加一条", () => form(null)) : null;
+    show(head("应用与制度", add?.b), el("p", { class: "sub" }, "常用的应用、资料和制度都从这里打开。"), add?.box, card(null, el("div", { class: "filters" }, el("label", null, "搜索", q))), box);
+  }
+
+  // All-day events are dates; the others are shown in the time zone of this computer.
+  const eventWhen = (x) => {
+    const d = (v) => new Date(`${v.slice(0, 10)}T12:00:00`).toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "short" });
+    if (x.allDay) return x.end && x.end.slice(0, 10) !== x.start.slice(0, 10) ? `${d(x.start)} 至 ${d(x.end)}` : d(x.start);
+    const s = new Date(x.start), e = new Date(x.end || x.start); const day = (t) => t.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "short" }), time = (t) => t.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+    return `${day(s)} ${time(s)}${+e > +s ? (day(e) === day(s) ? ` 至 ${time(e)}` : ` 至 ${day(e)} ${time(e)}`) : ""}`;
+  };
+  function saveIcs(x) {
+    const esc = (v) => String(v || "").replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\r?\n/g, "\\n"); const z = (v) => new Date(v).toISOString().replace(/[-:]|\.\d+/g, "");
+    const plain = (v, add = 0) => new Date(Date.parse(`${v.slice(0, 10)}T12:00:00Z`) + add * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//AWDPI//Workbench//ZH", "BEGIN:VEVENT", `UID:event-${x.id}@awdpi.org`, `DTSTAMP:${z(Date.now())}`,
+      ...(x.allDay ? [`DTSTART;VALUE=DATE:${plain(x.start)}`, `DTEND;VALUE=DATE:${plain(x.end || x.start, 1)}`] : [`DTSTART:${z(x.start)}`, `DTEND:${z(x.end || x.start)}`]),
+      `SUMMARY:${esc(x.title)}`, x.place ? `LOCATION:${esc(x.place)}` : null, x.link ? `URL:${x.link}` : null, x.body || x.link ? `DESCRIPTION:${esc([x.body, x.link].filter(Boolean).join("\n"))}` : null, "END:VEVENT", "END:VCALENDAR"].filter(Boolean);
+    const url = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar" })); const l = el("a", { href: url, download: "awdpi-event.ics" }); document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+  let PAST_EVENTS = false;
+  async function pageCalendar() {
+    const r = await api(`/v1/desk/events${PAST_EVENTS ? "?past=1" : ""}`);
+    const local = (v) => { if (!v) return ""; const t = new Date(v); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0, 16); };
+    const form = (x) => {
+      const all = el("input", { type: "checkbox", name: "allDay", checked: !!x?.allDay }); const s = el("input", { name: "eventStart" }), e = el("input", { name: "eventEnd" });
+      const draw = () => { for (const [i, v] of [[s, x?.start], [e, x?.end]]) { const keep = i.value || (v ? (x.allDay ? v.slice(0, 10) : local(v)) : ""); i.type = all.checked ? "date" : "datetime-local"; i.value = all.checked ? keep.slice(0, 10) : keep.length === 10 ? `${keep}T09:00` : keep; } };
+      all.addEventListener("change", draw); draw();
+      const f = el("form", { class: "form", onsubmit: (ev) => ev.preventDefault() }, wide("标题", el("input", { name: "title", maxlength: 200, value: x?.title || "" })), field("开始", s, "按你电脑的时区填。"), field("结束（选填）", e), check(all, "全天"),
+        field("地点（选填）", el("input", { name: "place", maxlength: 200, value: x?.place || "", placeholder: "例如 Teams 会议" })), field("链接（选填）", el("input", { name: "link", maxlength: 1000, value: x?.link || "", placeholder: "https://" })), ...audienceFields(r, x), wide("说明（选填）", el("textarea", { name: "body", rows: 3, maxlength: 4000 }, x?.body || "")));
+      const iso = (v) => (!v ? "" : all.checked ? v : new Date(v).toISOString());
+      return editor("/v1/desk/events", f, () => { const d = formData(f); return { ...d, allDay: all.checked, start: iso(s.value), end: iso(e.value) }; }, x, { status: "已取消", back: "正常", label: "取消日程", undo: "恢复" });
+    };
+    const row = (x) => {
+      const o = x.edit ? opener("编辑", () => form(x)) : null;
+      return el("li", null, el("div", { class: "l1" }, el("span", null, x.title), x.status === "已取消" ? tag("已取消") : null, x.status !== "已取消" && !r.past ? el("button", { class: "btn small text", type: "button", onclick: () => saveIcs(x) }, "加到我的日历") : null, o?.b),
+        el("div", { class: "l2" }, [eventWhen(x), x.place, x.forWhom !== "全体" ? `给 ${x.forWhom}` : null].filter(Boolean).join(" · ")), x.body ? el("p", { class: "small pre-line" }, x.body) : null,
+        x.link ? el("div", { class: "l2" }, el("a", { href: x.link, target: "_blank", rel: "noopener" }, "打开链接")) : null, o?.box);
+    };
+    const months = new Map(); for (const x of r.events) { const d = x.allDay ? new Date(`${x.start.slice(0, 10)}T12:00:00`) : new Date(x.start); const k = d.toLocaleDateString("zh-CN", { year: "numeric", month: "long" }); if (!months.has(k)) months.set(k, []); months.get(k).push(x); }
+    const add = r.mayPost ? newCard("加日程", "加日程", () => form(null)) : null;
+    show(head("日历", el("button", { class: "btn", type: "button", onclick: () => { PAST_EVENTS = !PAST_EVENTS; route({ quiet: true }); } }, r.past ? "看接下来的" : "看过去的"), add?.b),
+      el("p", { class: "sub" }, r.past ? "过去半年的日程。" : "会议、培训和活动。时间按你电脑的时区显示。"), add?.box, months.size ? [...months].map(([k, xs]) => card(h2(k, xs.length), el("ul", { class: "rows" }, xs.map(row)))) : card(null, empty(r.past ? "过去半年没有日程。" : "接下来没有日程。")));
+  }
+
   // ------------------------------------------------------------ 操作记录 (12-19)
   let AUDIT_M = ""; let AUDIT_SINCE = "";
   async function pageAudit() {
@@ -1896,7 +2049,7 @@
 
   // ------------------------------------------------------------ router
   const PAGES = { "": pageHome, me: pageMe, people: pagePeople, org: pageOrg, it: pageIT, requests: pageRequests, approvals: pageApprovals, reviews: pageReviews, tenants: pageTenants, news: pageNews,
-    files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
+    links: pageLinks, calendar: pageCalendar, assets: pageAssets, files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
   let WARMED = false;
   async function route(opt = {}) {
     const seq = ++SEQ; USED = new Set(); QUIET = !!opt.quiet;
