@@ -11,6 +11,14 @@
   const go = (label, url, why) => url
     ? el("a", { class: "btn", href: url, target: "_blank", rel: "noopener" }, label)
     : el("span", { class: "btn", "aria-disabled": "true", title: why }, label);
+  // A Teams notice opens the app with ?sub=…: d.<document>, c.<unit's collection> or h (several units). The address is put
+  // together here, so nothing but docs.awdpi.org can ever be opened. Teams leaves the placeholder as it is otherwise.
+  const DOCS = "https://docs.awdpi.org";
+  const m = /^([dc])\.([\w.%-]{1,200})$/.exec(new URLSearchParams(location.search).get("sub") || ""); const home = new URLSearchParams(location.search).get("sub") === "h";
+  if (m || home) {
+    const [label, url] = home ? ["看最近更新的文档", `${DOCS}/home/recent`] : m[1] === "d" ? ["打开刚更新的文档", `${DOCS}/doc/${m[2]}`] : ["看本部门最近更新的文档", `${DOCS}/collection/${m[2]}/updated`];
+    out.before(el("div", { class: "unit hit" }, el("h2", {}, "文档有更新"), el("div", { class: "go" }, go(label, url, ""))));
+  }
   let units = [];
   function draw() {
     const s = q.value.trim().toLowerCase();
