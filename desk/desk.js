@@ -243,7 +243,7 @@
     record_unconfirmed: "你的档案还在等人力资源部确认，确认后才能办理。",
     roles_not_on: "角色表还没有启用，现在还不能在这里授予角色或设代理。", duplicate: "这个人在同一范围已经有这个角色了。", last_org_admin: "不能撤销最后一位超级管理员。",
     mgmt_admin_only: "「管理层」岗位会自动得到管理层权限，只有超级管理员能新增、改类型和确认任职。",
-    approvals_not_ready: "审批还没有启用。",
+    vault_unavailable: "密码库暂时连不上，请稍后再试。", approvals_not_ready: "审批还没有启用。",
     file_too_large: "文件超过 4 MB，请压缩或拆开再传。", file_type: "只能传 PDF、JPG、PNG、Word、Excel 或 PPT。", too_many_files: "文件太多了，一个申请最多 10 个。", file_gone: "有附件过期了，请去掉后重新上传。", site_readers_unavailable: "站点只读服务暂时连不上，请稍后再试。",
   };
   const FIELD = {
@@ -262,7 +262,7 @@
     scopeKind: "请选范围。", units: "请选单位（只能选你负责的单位）。", entity: "请选主体。", end: "到期日不对（要晚于今天；授予最长 24 个月，代理最长 3 个月）。",
     basis: "这个角色要填依据（管理层决定的编号或纪要链接）。", person: "请从名单里选人，或者填这个人的工作邮箱。", self: "不能给自己授予角色，也不能设自己为代理。",
     person_no_account: "这个人还没有英国租户的账号（成员或访客），不能做代理人。", caps: "请至少选一项要委托的审批。", start: "开始日期不能早于今天。",
-    level: "请选密级。", kind: "请选位置类型。", platform: "请选租户或平台。", link: "链接要以 https:// 开头。",
+    vaultGroup: "请选密码分组。", level: "请选密级。", kind: "请选位置类型。", platform: "请选租户或平台。", link: "链接要以 https:// 开头。",
     mgmt_kind: "「管理层成员」只能给「管理层」类岗位，请把岗位类型选成「管理层」。",
     unitId: "请选所属单位。", name: "请填名称。", backupEmail: "备份人邮箱格式不对。",
   };
@@ -1118,7 +1118,7 @@
     // second still works.
     const [r, o, v] = await Promise.all([api("/v1/desk/requests"), api("/v1/desk/requests/options"), api(APV).catch((e) => { if (e === STALE) throw e; return null; })]);
     const detailOf = (x) => { const d = x.details || {}; return [x.resource, d.guestName ? `${d.guestName}（${d.guestEmail}${d.organisation ? `，${d.organisation}` : ""}）` : null, d.name ? `Team：${d.name}，共同所有者 ${d.coOwner}，${d.tenant}` : null, d.what].filter(Boolean).join("；"); };
-    const byHand = (x) => !["受限站点", "外部访客"].includes(x.type);
+    const byHand = (x) => !["受限站点", "外部访客", "密码库"].includes(x.type);
     const btns = (x, m, only) => x.actions.filter((a) => !only || only.includes(a)).map((a) => el("button", { class: `btn small${a === "同意" || a === "已执行" ? " primary" : ""}`, type: "button", onclick: (e) => {
       const note = a === "收回" && r.it && byHand(x) ? prompt("请先在微软后台收回权限，再点确定。说明（可留空）")
         : ["拒绝", "收回", "已执行"].includes(a) ? prompt(`${a}的说明（可留空）`) : "";
@@ -1152,6 +1152,11 @@
         kids.push(field(t === "受限站点" ? "站点" : "邮箱", opts.length ? sel("resourceId", opts) : el("input", { disabled: true, value: t === "受限站点" ? "IT 还没有登记可申请的站点" : "你的账号所在租户没有可申请的共享邮箱" })));
         const note = el("small", null); const pick = kids[0].querySelector("select");
         if (pick) { const say = () => { note.textContent = o.resources.find((x) => x.id === pick.value)?.notes || ""; }; pick.addEventListener("change", say); say(); kids[0].append(note); }
+      } else if (t === "密码库") {
+        const pick = sel("vaultGroup", o.vault.map((x) => [x.key, x.name])); const say = el("small", null);
+        const draw = () => { const x = o.vault.find((y) => y.key === pick.value); say.textContent = o.hasVault.includes(x.key) ? "你已经能用这个分组。再申请就是续期。" : x.by ? `要${x.by}的负责人同意。` : "按你在这个主体里的角色，提交后直接开通。"; };
+        pick.addEventListener("change", draw); draw(); const f2 = field("密码分组", pick); f2.append(say);
+        kids.push(f2, el("p", { class: "muted small wide" }, "密码库放公用账号的密码。第一次开通后，要自己设一个主密码，再等 IT 确认是你本人。"));
       } else if (t === "外部访客") {
         kids.push(field("访客姓名", el("input", { name: "guestName", maxlength: 100 })), field("访客邮箱", el("input", { name: "guestEmail", type: "email", maxlength: 200 })), field("所在机构", el("input", { name: "organisation", maxlength: 200 })),
           field("加入哪个 Team", o.teams.length ? sel("unitId", o.teams.map((x) => [x.unitId, x.name])) : el("input", { disabled: true, value: "你所在的部门还没有 Team" })));
