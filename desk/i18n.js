@@ -18,12 +18,16 @@
 
   const CJK = /[\u3400-\u9fff]/;
   const exact = new Map();
+  const cache = new Map();
   const patterns = []; // { re, parts, map }
   const I = {
     lang,
     // Saves the choice and reloads; the pages draw again in the other language.
     set(l) { try { localStorage.setItem(KEY, l === "en" ? "en" : "zh"); } catch { /* ignore */ } location.reload(); },
-    add(map) { for (const [k, v] of Object.entries(map || {})) if (k && v && CJK.test(k)) exact.set(k.trim(), v); if (lang === "en" && started) sweep(document.body); },
+    add(map) {
+      for (const [k, v] of Object.entries(map || {})) if (k && v && CJK.test(k)) exact.set(k.trim(), v);
+      if (lang === "en") { cache.clear(); done = new WeakMap(); if (started) sweep(document.body); }
+    },
     t: (s) => (lang === "en" ? tr(String(s ?? "")) : String(s ?? "")),
     // The switch button. onSwitch(to) may tell the backend (Microsoft account, Outline); its answer is kept for the
     // 「我的」 page, and the page reloads in the other language whatever it says.
@@ -89,7 +93,6 @@
 
   // Lists and labels joined with Chinese separators.
   const SEPS = [["、", ", "], ["；", "; "], [" · ", " · "], ["，", ", "], ["：", ": "], ["／", " / "], [" / ", " / "]];
-  const cache = new Map();
   function tr(s, depth = 0) {
     if (!s || !CJK.test(s)) return s;
     const lead = s.match(/^\s*/)[0]; const tail = s.slice(lead.length).match(/\s*$/)[0];
@@ -135,7 +138,7 @@
   const ATTRS = ["placeholder", "title", "aria-label", "alt", "data-label"];
   const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "CODE", "PRE"]);
   const skip = (n) => { for (let e = n.nodeType === 1 ? n : n.parentElement; e; e = e.parentElement) { if (SKIP.has(e.tagName) || e.isContentEditable || e.getAttribute("translate") === "no") return true; } return false; };
-  const done = new WeakMap();
+  let done = new WeakMap();
   function text(n) {
     const v = n.nodeValue; if (!v || done.get(n) === v || !CJK.test(v) || skip(n)) return;
     const t = tr(v); done.set(n, t); if (t !== v) n.nodeValue = t;

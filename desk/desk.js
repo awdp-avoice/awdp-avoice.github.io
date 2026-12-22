@@ -424,8 +424,10 @@
   // The data sits next to this page (/desk/data/) and is read once per tab.
   const DATA = {};
   const getJson = (path) => (DATA[path] ??= fetch(path).then((r) => { if (!r.ok) throw new Error("data"); return r.json(); }).catch((e) => { delete DATA[path]; throw e; }));
-  const countries = () => getJson("/desk/data/countries.json?v=1");
-  const cities = (c) => getJson(`/desk/data/cities/${c}.json?v=1`);
+  // In English, the Chinese names of countries and cities read as their English ones (12-22).
+  const I18N_EN = window.AWDPI_I18N?.lang === "en";
+  const countries = () => getJson("/desk/data/countries.json?v=1").then((list) => { if (I18N_EN) window.AWDPI_I18N.add(Object.fromEntries(list.filter((x) => x.zh && x.en).map((x) => [x.zh, x.en]))); return list; });
+  const cities = (c) => getJson(`/desk/data/cities/${c}.json?v=1`).then((list) => { if (I18N_EN) window.AWDPI_I18N.add(Object.fromEntries(list.filter((x) => x[1]).map((x) => [x[1], x[0]]))); return list; });
   const reCache = new Map();
   const mobileOk = (x, n) => { if (!reCache.has(x.c)) reCache.set(x.c, new RegExp(`^(?:${x.re})$`)); return x.len.includes(n.length) && reCache.get(x.c).test(n); };
   const norm = (t) => t.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
