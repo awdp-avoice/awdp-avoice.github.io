@@ -599,7 +599,7 @@
       section("联系方式", "以后可以在「我的」里随时修改。", fc),
     ];
     let next;
-    const back = () => { show(...page, el("div", { class: "actions end" }, next, m)); };
+    const back = () => { show(...page, el("div", { class: "actions end" }, next, m), langSection()); };
     next = el("button", { class: "btn primary", type: "button", onclick: () => {
       const d = Object.assign({}, ...forms.map(formData));
       const bad = nameErrors(d, true);
