@@ -207,6 +207,7 @@
     record_exists: "你已经有人员档案了，刷新一下页面。", possible_duplicate: "人员档案里已经有同名的人。为免重复建档，请联系人力资源部，把你的账号关联到已有档案。",
     record_unconfirmed: "你的档案还在等人力资源部确认，确认后才能办理。",
     roles_not_on: "角色表还没有启用，现在还不能在这里授予角色或设代理。", duplicate: "这个人在同一范围已经有这个角色了。", last_org_admin: "不能撤销最后一位超级管理员。",
+    mgmt_admin_only: "「管理层」岗位会自动得到管理层权限，只有超级管理员能新增、改类型和确认任职。",
     files_not_ready: "文件地图还没有启用。", site_readers_unavailable: "站点只读服务暂时连不上，请稍后再试。",
   };
   const FIELD = {
@@ -221,6 +222,7 @@
     basis: "这个角色要填依据（管理层决定的编号或纪要链接）。", person: "请从名单里选人，或者填这个人的工作邮箱。", self: "不能给自己授予角色，也不能设自己为代理。",
     person_no_account: "这个人还没有英国租户的账号（成员或访客），不能做代理人。", caps: "请至少选一项要委托的审批。", start: "开始日期不能早于今天。",
     level: "请选密级。", kind: "请选位置类型。", platform: "请选租户或平台。", link: "链接要以 https:// 开头。", migration: "请选迁移状态。",
+    mgmt_kind: "「管理层成员」只能给「管理层」类岗位，请把岗位类型选成「管理层」。",
     migrationNote: "选「不迁」要写原因。", unitId: "请选所属单位。", name: "请填名称。", backupEmail: "备份人邮箱格式不对。",
   };
   class ApiError extends Error {
@@ -801,7 +803,7 @@
       const rows = dir.people.filter((p) => (!d.value || p.department === d.value || p.department.startsWith(`${d.value} · `)) && (!s || [p.name, p.department, p.role, p.email].some((x) => String(x).toLowerCase().includes(s))));
       n.textContent = rows.length;
       box.replaceChildren(rows.length ? tbl([["姓名", "id"], ["部门"], ["岗位"], ["租户", null, true], ["工作邮箱"]], rows.map((p) => ({
-        cells: [p.name, p.department, [p.role, p.roleType === "负责人" ? [" ", el("span", { class: "tag t-go" }, "负责人")] : null], p.tenant,
+        cells: [p.name, p.department, [p.role, ["负责人", "管理层"].includes(p.roleType) ? [" ", el("span", { class: "tag t-go" }, p.roleType)] : null], p.tenant,
           p.email ? el("a", { href: `mailto:${p.email}` }, p.email) : el("span", { class: "muted" }, "—")],
       }))) : empty("没有找到。换个关键词，或者把部门改回「全部部门」。"));
     };
@@ -1257,7 +1259,8 @@
         const sk = scopeBox.querySelector('[name="scopeKind"]'); const ent = scopeBox.querySelector('[name="entity"]');
         if (sk && ent) { const sync = () => { ent.closest("label").hidden = sk.value !== "主体"; }; sk.addEventListener("change", sync); sync(); }
       };
-      unit.addEventListener("change", drawPos); kids.addEventListener("change", drawPos); pkg.addEventListener("change", drawScope);
+      unit.addEventListener("change", drawPos); kids.addEventListener("change", drawPos);
+      pkg.addEventListener("change", () => { drawScope(); if (pkg.value === "管理层成员") kind.value = "管理层"; });
       f.append(field("权限包", pkg), field("单位", unit), check(kids, "包括下级单位"), field("岗位类型", kind), posBox, scopeBox,
         wide("依据", el("input", { name: "basis", maxlength: 500, placeholder: "管理层决定、纪要或原因" }), "必填，记进操作记录"),
         wide("备注", el("input", { name: "notes", maxlength: 500 })), out);
@@ -1299,7 +1302,7 @@
     };
     q.addEventListener("input", drawList); drawList();
 
-    // Hand grants (12-19): 超级管理员, 管理层成员, 主体负责人 with a decision; anything else is a 临时例外 (a reason, at most 6 months).
+    // Hand grants (12-19): 超级管理员, 主体负责人, 管理层成员 (those not in a 管理层 position, 12-22) with a decision; anything else is a 临时例外 (a reason, at most 6 months).
     const manual = r.manualRoles || [];
     let form = null;
     if (r.canGrant && r.grantable.length && r.mode === "on") {
@@ -1344,7 +1347,7 @@
         return api("/v1/access", { method: "POST", body, form: f });
       }, { ok: (x) => (x.status === "生效" ? "已授予，已生效。" : x.status === "待确认" ? "已提交，等另一位超级管理员确认。" : "已授予，等 IT 加进 Entra 组后生效。") }) }, HOME?.roles.orgAdmin ? "授予" : "提议协理");
       form = card(h2(HOME?.roles.orgAdmin ? "手动授予" : "提议单位协理"),
-        el("p", { class: "muted small" }, HOME?.roles.orgAdmin ? "只用于超级管理员、管理层成员、主体负责人，以及有到期日的临时例外。其他权限请加自动规则。" : "你可以为自己负责的单位提议协理（临时例外，最长 6 个月），超级管理员确认后生效。"),
+        el("p", { class: "muted small" }, HOME?.roles.orgAdmin ? "只用于超级管理员、主体负责人、不在「管理层」岗位上的管理层成员，以及有到期日的临时例外。其他权限请加自动规则。" : "你可以为自己负责的单位提议协理（临时例外，最长 6 个月），超级管理员确认后生效。"),
         f, el("div", { class: "actions" }, go, m));
     }
     const heads = card(h2("单位负责人", r.heads.length), el("p", { class: "muted small" }, "来自部门表，不在角色表里。换负责人请走人员变动「新任负责人」。"),
@@ -1536,7 +1539,7 @@
     deptSel.addEventListener("change", () => {
       const list = o.roles[deptSel.value] || [];
       roleSel.replaceChildren(...(list.length === 1 ? [] : [el("option", { value: "" }, list.length ? "请选择" : "先选部门")]),
-        ...list.map((x) => el("option", { value: x.id }, x.kind === "负责人" && !x.name.includes("负责人") ? `${x.name}（负责人）` : x.name)));
+        ...list.map((x) => el("option", { value: x.id }, ["负责人", "管理层"].includes(x.kind) && !x.name.includes(x.kind) ? `${x.name}（${x.kind}）` : x.name)));
       roleSel.disabled = !list.length;
     });
     const psych = el("input", { type: "checkbox", name: "psych", value: "1" });
@@ -1628,7 +1631,7 @@
         const m2 = msgLine();
         const go = el("button", { class: "btn primary", type: "button", onclick: () => submit(go, m2) }, "确认，建档并发协议");
         show(head("核对入职信息"), el("p", { class: "sub" }, "最后一步。提交后马上给本人发邮件。"), card(h2(pv.title),
-          kv([["部门", pv.unit], ["岗位", pv.roleKind === "负责人" && !pv.role.includes("负责人") ? `${pv.role}（负责人）` : pv.role], ["签约实体", pv.entity], ["人员类型", pv.personType],
+          kv([["部门", pv.unit], ["岗位", ["负责人", "管理层"].includes(pv.roleKind) && !pv.role.includes(pv.roleKind) ? `${pv.role}（${pv.roleKind}）` : pv.role], ["签约实体", pv.entity], ["人员类型", pv.personType],
             ["账号", pv.account], ["要签的协议", pv.agreements.map((k) => `《${k}》`).join("")],
             ["临时版本", pv.interim.length ? `${pv.interim.map((k) => `《${k}》`).join("")}还没有生效版本，先用当前草稿，协议上会标「临时版本」` : ""],
             ["待定的值", pv.pending.length ? `${pv.pending.join("、")}（协议上写「待定」）` : ""]]),

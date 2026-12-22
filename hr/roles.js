@@ -4,8 +4,9 @@
 "use strict";
 
 window.AWDPIRoles = (() => {
-  const KINDS = ["成员", "负责人", "顾问"];
+  const KINDS = ["成员", "负责人", "顾问", "管理层"];
   const ERR = {
+    mgmt_admin_only: "「管理层」岗位会自动得到管理层权限，只有超级管理员能新增、改类型和确认任职。",
     forbidden: "你没有权限做这件事。", not_found: "找不到这个岗位，请刷新页面。", not_open: "这条提议已经处理过了。", already: "已经是这个状态。",
     role_in_use: "有人担任过这个岗位，或者有招聘岗位用着它，所以不能删除。可以停用：以后不能再选，在任的人不受影响。",
     pending_exists: "这个岗位已经有一条提议在等确认。", invalid: "有内容没填或填得不对。",
@@ -43,7 +44,9 @@ window.AWDPIRoles = (() => {
     function roleForm(r, onSave, onCancel, saveText) {
       const name = el("input", { maxlength: 40, value: r?.name || "", "aria-label": "岗位名称" });
       const nameEn = el("input", { maxlength: 80, value: r?.nameEn || "", "aria-label": "英文名", placeholder: "例如 Head, Coordinator" });
-      const kind = el("select", { "aria-label": "岗位类型" }, KINDS.map((k) => el("option", { value: k, selected: k === (r?.kind || "成员") }, k)));
+      // 管理层 (12-22) is a 超级管理员's to give or take away; the backend checks it.
+      const mgmt = !!data.can.mgmt; const locked = r?.kind === "管理层" && !mgmt;
+      const kind = el("select", { "aria-label": "岗位类型", disabled: locked }, KINDS.filter((k) => k !== "管理层" || mgmt || locked).map((k) => el("option", { value: k, selected: k === (r?.kind || "成员") }, k)));
       const note = can.propose ? el("input", { maxlength: 500, "aria-label": "理由", placeholder: "给人力资源部看的说明（可不填）" }) : null;
       const m = msg();
       const save = button(saveText, () => run(save, m, () => onSave({ name: name.value, nameEn: nameEn.value, kind: kind.value, note: note?.value || "" }),
@@ -51,7 +54,8 @@ window.AWDPIRoles = (() => {
       const f = el("div", { class: "role-form" },
         el("div", { class: "form" },
           el("label", null, "岗位名称", name), el("label", null, "英文名", nameEn, el("small", null, "英文证明和英文版招聘页用它。")),
-          el("label", null, "岗位类型", kind, el("small", null, "选「负责人」的岗位，在任的人记为部门负责人一类。")),
+          el("label", null, "岗位类型", kind, el("small", null, "选「负责人」的岗位，在任的人记为部门负责人一类。"),
+            mgmt ? el("small", null, "「管理层」给理事这类岗位：在任的人自动得到管理层只读权限，不签《负责人入职协议》。") : locked ? el("small", null, "「管理层」类型只有超级管理员能改。") : null),
           note ? el("label", { class: "wide" }, "理由", note) : null),
         el("div", { class: "actions" }, save, button("取消", onCancel), m));
       setTimeout(() => name.focus(), 0);

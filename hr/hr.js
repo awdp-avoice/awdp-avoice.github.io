@@ -189,6 +189,7 @@
     slot_range: "只能勾 24 小时以后、4 周以内的时间。", slot_overlap: "勾的时间有重叠。", already_booked: "申请人已经选好时间了，要改请先点「取消会议并重新勾时间」。",
     round_done: "这一轮已经有结果了。", no_scheduler: "这一轮还没有约面试的人。",
     certificate_unavailable: "证明服务暂时连不上，请稍后再试。", certificate_void: "这份证明已作废。",
+    mgmt_admin_only: "「管理层」岗位会自动得到管理层权限，只有超级管理员能新增、改类型和确认任职。", mgmt_self: "不能确认自己的「管理层」岗位，请另一位超级管理员确认。",
     not_pending: "这份档案已经确认或处理过了。", nothing_to_cancel: "现在没有可以取消的补签。", no_request: "没有待处理的姓名更正申请。", record_unconfirmed: "这份档案还没确认，确认后才能开证明。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
@@ -1348,7 +1349,8 @@
     const all = params.get("all") === "1"; const q = (params.get("q") || "").trim(); const ql = q.toLowerCase();
     const hay = (p) => [p.name, p.WorkAccount, p.Department, p.netId, p.legal?.zh, `${p.legal?.given || ""} ${p.legal?.family || ""}`];
     const shown = list.filter((p) => (all || p.PersonStatus !== "离任") && (!q || hay(p).some((x) => String(x || "").toLowerCase().includes(ql))));
-    const filed = ME.hrPeople ? list.filter((p) => p.unconfirmed && p.PersonStatus !== "离任") : [];
+    // A 超级管理员 outside HR gets the records filed for 管理层 positions: only they confirm those (12-22).
+    const filed = list.filter((p) => p.unconfirmed && p.PersonStatus !== "离任" && (ME.hrPeople || (ME.isOrgAdmin && p.RoleType === "管理层")));
     const fixes = ME.hrPeople ? list.filter((p) => p.nameFix) : [];
     const nm = el("span", { class: "msg", role: "status" });
     const netBtn = el("button", { class: "btn small", type: "button", onclick: async () => {
@@ -1426,10 +1428,14 @@
     // keeps it (换人 is a 新任负责人 change).
     const headBox = el("input", { type: "checkbox" }); const headHint = el("small", {});
     const headRow = el("label", { class: "check wide" }, headBox, el("span", {}, "同时登记为本单位负责人"), headHint);
+    const mgmtHint = el("p", { class: "note", hidden: true }, ME.isOrgAdmin
+      ? "这是「管理层」岗位。确认后系统自动给「管理层成员」（只读）和对应的审批权，并发邮件告诉各位超级管理员；不签《负责人入职协议》。"
+      : "这是「管理层」岗位，要由超级管理员确认。");
     const syncHead = () => {
       const u = (opts.departments || []).find((x) => x.id === dept.value);
       const r = ((opts.roles || {})[dept.value] || []).find((x) => x.id === role.value);
       const cur = String(u?.head?.email || "").toLowerCase(); const me = String(p.WorkAccount || "").toLowerCase();
+      mgmtHint.hidden = r?.kind !== "管理层";
       headRow.hidden = !(r && r.kind === "负责人" && u);
       if (headRow.hidden) { headBox.checked = false; return; }
       headBox.disabled = !!cur; headBox.checked = !cur;
@@ -1453,7 +1459,7 @@
     return el("section", { class: "card accent" }, el("h2", {}, "本人建档，待确认"),
       el("p", { class: "muted small" }, `${p.name} 用 ${p.WorkAccount || "工作账号"} 在工作台自己建了档案。部门和岗位是本人填的，请核对；签约实体、人员类型和任期由人力填写。确认后进入名册，加入部门 Team，可以开证明。`),
       el("div", { class: "form" }, el("label", {}, "签约实体", entity), el("label", {}, "人员类型", type), el("label", {}, "部门", dept),
-        el("label", {}, "岗位", role, el("small", {}, "从部门的岗位清单里选，岗位类型跟着岗位。没有合适的，", el("a", { href: "#/roles" }, "先去岗位清单添加"), "。")), headRow, el("label", {}, "开始日期", start), el("label", {}, "考核期", prob), el("label", {}, "任期结束（可不填）", term),
+        el("label", {}, "岗位", role, el("small", {}, "从部门的岗位清单里选，岗位类型跟着岗位。没有合适的，", el("a", { href: "#/roles" }, "先去岗位清单添加"), "。")), headRow, mgmtHint, el("label", {}, "开始日期", start), el("label", {}, "考核期", prob), el("label", {}, "任期结束（可不填）", term),
         el("label", { class: "wide" }, "不予确认的原因", note)),
       el("div", { class: "actions" }, ok, no, m));
   }
@@ -1541,7 +1547,7 @@
       el("p", { class: "sub" }, [p.netId, p.Department, p.Role, p.WorkAccount].filter(Boolean).join(" · ") || "—"),
       el("div", { class: "grid2" },
         stack(
-          ME.hrPeople && p.unconfirmed ? confirmCard(p, opts) : null,
+          p.unconfirmed && (d.can.confirm ?? ME.hrPeople) ? confirmCard(p, opts) : null,
           ME.hrPeople && p.nameFix ? nameFixCard(p) : null,
           identityCard(p),
           el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["兼任部门", (p.concurrent || []).map((x) => x.name).join("、")], ["岗位", p.Role], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
