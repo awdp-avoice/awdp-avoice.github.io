@@ -53,8 +53,9 @@
     return s;
   }
   // A redraw that only refreshes data already on screen keeps the scroll position (QUIET).
-  let QUIET = false; let DIRTY = false;
+  let QUIET = false; let DIRTY = false; let SKEL = null;
   const show = (...nodes) => {
+    clearTimeout(SKEL);
     view.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false));
     view.removeAttribute("aria-busy");
     DIRTY = false;
@@ -346,7 +347,7 @@
   // Pointing at a menu item starts reading that page.
   const PAGE_DATA = {
     home: ["/v1/desk/home"], me: ["/v1/desk/me"], people: ["/v1/desk/directory"], org: ["/v1/org"], it: ["/v1/desk/tickets"],
-    requests: ["/v1/desk/requests", "/v1/desk/requests/options"], reviews: ["/v1/desk/reviews"], tenants: ["/v1/desk/tenants"], news: ["/v1/desk/announcements"],
+    requests: ["/v1/desk/requests", "/v1/desk/requests/options"], reviews: ["/v1/desk/reviews"], tenants: ["/v1/desk/tenants?basic=1", "/v1/desk/tenants"], news: ["/v1/desk/announcements"],
     files: ["/v1/files"], access: ["/v1/access"],
   };
   const hover = (e) => { const a = e.target.closest && e.target.closest("a[data-nav]"); if (a && HOME?.roles.open) prefetch(PAGE_DATA[a.dataset.nav] || []); };
@@ -363,7 +364,7 @@
   }
 
   // ------------------------------------------------------------ 首页
-  const LINK_NOTE = { outlook: "工作邮箱", teams: "部门群、会议和文件", teams_uk: "部门和处的 Team 在这里", onedrive: "你的个人文件", deptfiles: "本部门的文件、文档和表格，国内也能打开", account: "改密码、看登录过的设备", security: "换手机时先来这里" };
+  const LINK_NOTE = { outlook: "工作邮箱", teams: "部门群、会议和文件", teams_uk: "本部门的群和文件", teams_own: "私聊、开会，用你自己的账号", onedrive: "你的个人文件", deptfiles: "本部门的文件、文档和表格，国内也能打开", account: "改密码、看登录过的设备", security: "换手机时先来这里" };
   async function pageHome() {
     HOME = await api("/v1/desk/home");
     drawShell();
@@ -688,8 +689,9 @@
       el("h3", null, "这些地方要你自己改一次"),
       el("ul", { class: "plain" },
         el("li", null, el("b", null, "Teams 电脑版："), "设置 → 常规（有的版本在“外观和辅助功能”）→ 关掉“跟随操作系统设置” → 应用语言选", el("b", { translate: "no" }, en ? " English " : " 中文（简体）"), "→ 保存并重启。"),
+        el("li", null, el("b", null, "Teams 网页版："), "右上角“…” → 设置 → 常规 → 语言 → 应用语言选", el("b", { translate: "no" }, en ? " English " : " 中文（简体）"), "→ 保存。"),
         el("li", null, el("b", null, "Teams 手机版："), "跟手机系统语言走；也可以在 Teams 的 设置 → 常规 → 应用语言 里单独选。"),
-        el("li", null, el("b", null, "表格系统："), "打开表格系统，左下角头像 → 设置 → 语言，选", el("b", { translate: "no" }, en ? " English" : " 简体中文"), "。"),
+        el("li", null, el("b", null, "表格系统："), "语言记在浏览器里，每个浏览器改一次：打开表格系统，左下角头像 → 设置 → 语言，选", el("b", { translate: "no" }, en ? " English" : " 简体中文"), "。"),
         el("li", null, el("b", null, "网页版微软（Outlook、SharePoint 等）："), "一般会跟着自动变；如果没变，打开 myaccount.microsoft.com → 设置和隐私 → 语言，自己选一次。")));
   }
 
@@ -1079,8 +1081,18 @@
   }
 
   // ------------------------------------------------------------ 租户概况
+  // The entities at once from 主体表; the numbers read from Microsoft follow. Coming back within 5 minutes shows the
+  // last numbers first (see api()).
   async function pageTenants() {
-    const r = await api("/v1/desk/tenants");
+    const full = "/v1/desk/tenants";
+    if (!CACHE.has(full)) {
+      const rest = api(full); rest.catch(() => {});
+      const first = await Promise.race([rest.then(() => null), api("/v1/desk/tenants?basic=1").catch(() => null)]);
+      if (first) { drawTenants(first); await rest; QUIET = true; }
+    }
+    drawTenants(await api(full));
+  }
+  function drawTenants(r) {
     show(head("租户概况"),
       el("p", { class: "sub" }, "各主体微软租户的只读概况，每月 1 日自动发给主体负责人和 IT。多重验证覆盖率和登录记录需要 Entra ID P1，这里没有。"),
       el("div", { class: "tenants" }, r.tenants.map((t) => {
@@ -1090,7 +1102,7 @@
             kv([["全局管理员", o.globalAdmins.map((g) => el("div", null, `${g.name} `, el("span", { class: "muted small" }, g.upn), g.enabled ? null : [" ", tag("停用")]))],
               ["安全默认值", o.securityDefaults === true ? "开" : o.securityDefaults === false ? el("b", { class: "msg bad" }, "关") : "读不到"],
               ["许可", o.licences.map((l) => el("div", null, `${l.name}：${l.used} / ${l.total}`, l.total && l.used / l.total >= 0.9 ? [" ", el("span", { class: "tag t-warn" }, "快用完")] : null))],
-              ["读取时间", fmtTime(o.at)]])] : el("p", { class: "note bad" }, t.error),
+              ["读取时间", fmtTime(o.at)]])] : r.basic && t.tenantId ? el("p", { class: "muted small" }, "正在读取这个租户……") : el("p", { class: "note bad" }, t.error),
           kv([["公益资格到期", t.nonprofitRenewal || "（未填）"], ["订阅续订", t.subscriptionRenewal || "（未填）"], ["负责人", t.heads.join("、") || "（未填）"], ["财务", t.finance.join("、") || "（未填）"], ["IT", t.it.join("、") || "（未填）"]]),
           t.notes ? el("p", { class: "muted small" }, t.notes) : null);
       })),
@@ -1419,12 +1431,11 @@
         editBox.hidden = !editBox.hidden;
       } }, "编辑") : null;
       const checkBtn = e.edit && e.due ? el("button", { class: "btn small", type: "button", onclick: (ev) => act(ev.currentTarget, m, () => api(`/v1/files/${e.id}`, { method: "PATCH", body: { check: true } }), { ok: "已核对。" }) }, "内容属实") : null;
-      const others = e.edit && e.source === "自动" && e.kind === "部门 Team" ? check(el("input", { type: "checkbox", checked: e.othersDone, onchange: (ev) => act(ev.currentTarget, m, () => api(`/v1/files/${e.id}`, { method: "PATCH", body: { othersDone: ev.currentTarget.checked } }), { ok: "已记录。" }) }), "本单位在飞书、百度网盘等处的位置都登记完了") : null;
       return el("li", null,
         el("div", { class: "l1" }, el("span", null, e.name), tag(e.level), e.migration !== "已在微软" ? tag(e.migration) : null, (OPEN[e.open] || OPEN.none)(e), edit, checkBtn),
         el("div", { class: "l2" }, [e.kind, e.platform, e.ownerName || e.ownerEmail ? `负责人 ${e.ownerName || e.ownerEmail}` : null, e.backupEmail ? `备份 ${e.backupEmail}` : null,
           e.checkedOn ? `${e.checkedOn} 核对` : "还没核对", e.due ? "该核对了" : null, e.source === "自动" ? "系统生成" : null].filter(Boolean).join(" · ")),
-        others, m, editBox);
+        m, editBox);
     };
     const draw = () => {
       FILES_Q = q.value; FILES_F = { level: fLevel.value, platform: fPlat.value, migration: fMig.value };
@@ -1444,16 +1455,17 @@
     // 登记一个位置 (heads, IT)
     let add = null;
     if (r.canAdd.length || HOME?.roles.it) {
+      const def = r.manualDefaults || { kind: "大区租户", platform: "美国", level: "L2", migration: "已在微软" };
       const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
         field("单位", sel("unitId", r.units.filter((u) => HOME?.roles.it || HOME?.roles.orgAdmin || r.canAdd.includes(u.id)).map((u) => [u.id, u.label]))),
-        field("名称", el("input", { name: "name", maxlength: 200, placeholder: "例如 飞书 · 救助支持部空间" })),
-        field("位置类型", sel("kind", r.manualKinds)), field("租户或平台", sel("platform", r.platforms, "飞书")),
-        wide("链接", el("input", { name: "link", maxlength: 1000, placeholder: "https://…（个人电脑等没有链接的可留空）" })),
-        field("密级", sel("level", r.levels, "L2")), field("迁移状态", sel("migration", r.migration, "待迁移")),
+        field("名称", el("input", { name: "name", maxlength: 200, placeholder: "例如 美国租户 · 财务站点" })),
+        field("位置类型", sel("kind", r.manualKinds, def.kind)), field("租户或平台", sel("platform", r.platforms, def.platform)),
+        wide("链接", el("input", { name: "link", maxlength: 1000, placeholder: "https://…（没有链接可以留空）" })),
+        field("密级", sel("level", r.levels, def.level)), field("迁移状态", sel("migration", r.migration, def.migration)),
         field("不迁的原因", el("input", { name: "migrationNote", maxlength: 500 })), field("备份人邮箱", el("input", { name: "backupEmail", type: "email", maxlength: 200 })));
       const m = msgLine();
       const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, () => api("/v1/files", { method: "POST", body: formData(f), form: f }), { ok: "已登记。" }) }, "登记");
-      add = card(h2("登记一个位置"), el("p", { class: "muted small" }, "还在飞书、百度网盘、大区租户或其他地方的文件，在这里登记：在哪、什么密级、谁负责、搬不搬。"), f, el("div", { class: "actions" }, go, m));
+      add = card(h2("登记一个位置"), el("p", { class: "muted small" }, "英国租户的部门 Team、文档和表格由系统登记。放在大区租户等其他微软位置的文件，在这里补登：在哪、什么密级、谁负责。"), f, el("div", { class: "actions" }, go, m));
     }
     const sites = r.sites.length ? card(h2("部门站点接入管理层只读（IT）", r.sites.length),
       el("p", { class: "muted small" }, "新部门 Team 建好后，在英国管理员的 PowerShell 里运行这一行（tools/site-readers/setup/grant-site.ps1），只授权这一个站点；15 分钟内系统把「AWDPI 管理层只读」加进它的访问者组。"),
@@ -1504,7 +1516,7 @@
     setNav(key);
     view.className = key === "home" ? "page narrow" : "page";
     const page = PAGES[parts[0] || ""];
-    const timer = QUIET ? null : setTimeout(() => { if (seq === SEQ) skeleton(); }, 150);
+    const timer = SKEL = QUIET ? null : setTimeout(() => { if (seq === SEQ) skeleton(); }, 150);
     try {
       if (!page) return show(head("找不到这个页面"), card(null, el("p", null, "地址可能写错了，或者这一页已经搬走。"), el("a", { class: "btn", href: "#/" }, "回首页")));
       if (!HOME && parts[0]) { prefetch(PAGE_DATA[key] || []); HOME = await api("/v1/desk/home"); drawShell(); }
