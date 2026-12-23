@@ -240,3 +240,6 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 .notes { display: grid; gap: 8px; }
 .notes:not(:empty) { margin-bottom: 14px; }
 .notes p { margin: 0; }
+/* a note folded inside a table cell */
+.tbl details > summary { margin-top: 0; font-size: 14px; font-weight: 400; }
+.tbl details[open] > summary { margin-bottom: 4px; }
