@@ -1,18 +1,51 @@
-/* 部门文件、文档与表格: on top of /hr/hr.css, without the workbench shell. Also shown as a Teams tab. */
-main { max-width: 860px; }
-.bar { max-width: 860px; margin: 0 auto; padding: 20px 28px 0; display: flex; align-items: center; }
+/* 部门文件: one department and its three places, on top of /hr/hr.css. No workbench shell: it is also a tab in Teams.
+   The tiles are those of the workbench home page (/desk/desk.css), one size up. */
+.bar { max-width: 960px; margin: 0 auto; padding: 16px 24px 8px; display: flex; align-items: center; }
 .bar .brand { padding: 0; }
-.intro { background: #fff; border: 1px solid var(--border); padding: 24px 28px; margin-bottom: 16px; }
-.intro h1 { margin: 0 0 8px; }
-.tools { display: flex; gap: 10px; margin-top: 14px; }
-.tools input { max-width: 320px; }
-.unit { display: flex; align-items: center; gap: 16px; background: #fff; border: 1px solid var(--border); padding: 14px 18px; margin-bottom: 8px; }
-.unit.hit { border-color: var(--ink); }
-.unit h2 { margin: 0; font-size: 15px; flex: 1; min-width: 0; }
-.unit h2 small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
-.unit .go { display: flex; gap: 8px; flex-wrap: wrap; }
-.unit .go .btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
-.foot { margin-top: 18px; }
-.small { font-size: 12px; }
-@media (max-width: 640px) { main:not(.sheet) { padding: 16px; } .intro { padding: 18px; } .unit { flex-direction: column; align-items: stretch; } .bar { padding: 14px 16px 0; } }
 .bar .lang { margin-left: auto; }
+#out { max-width: 912px; margin: 8px auto 40px; padding: 32px; background: var(--sheet); border: 1px solid var(--border); border-radius: 16px; container-type: inline-size; }
+.top { display: flex; align-items: flex-start; gap: 8px 16px; }
+.top > div { flex: 1; min-width: 0; }
+.top h1 { overflow-wrap: anywhere; }
+.top p { margin: 4px 0 0; color: var(--muted); }
+.top .btn { margin: 2px -8px 0 0; }
+
+.places { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.place { display: grid; grid-template-columns: auto 1fr auto; align-content: space-between; gap: 28px 12px; height: 100%; min-height: 152px; padding: 18px; border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--sheet); color: var(--ink); text-decoration: none; transition: border-color .15s; }
+a.place:hover { border-color: var(--ink); }
+.place > .ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--tb); color: var(--tc); }
+.place > .ic svg.i { width: 22px; height: 22px; color: inherit; }
+.place > svg.i { grid-column: 3; width: 18px; height: 18px; }
+a.place:hover > svg.i { color: var(--ink); }
+.place > .tx { grid-column: 1 / -1; min-width: 0; }
+.place b { display: block; font-size: 17px; line-height: 1.4; }
+.place small { display: block; font-size: 13px; color: var(--muted); }
+span.place { border-style: dashed; border-color: var(--control); }
+span.place > .ic { --tb: var(--well); --tc: var(--muted); }
+span.place b { color: var(--muted); }
+.c-amber { --tb: #fbefd5; --tc: #8a5200; } .c-teal { --tb: #dcf1ee; --tc: #0b6b62; } .c-green { --tb: #e1f2e3; --tc: #1f6b2c; }
+
+section + section { margin-top: 32px; }
+section > h2 { font-size: 16px; }
+section > h2 small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
+section > h2 + .places { margin-top: 12px; }
+.top + section { margin-top: 24px; }
+.top + section > .places:first-child { margin-top: 0; }
+
+.notice { display: flex; align-items: center; gap: 12px; margin: 0 0 24px; padding: 12px 12px 12px 18px; border-radius: var(--r-panel); background: var(--panel); }
+.notice b { flex: 1; min-width: 0; }
+.pick { max-width: 360px; margin-top: 16px; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin: 24px 0 0; font-size: 13px; color: var(--muted); }
+.place .sk { grid-column: 1 / -1; } .place .sk:first-child { width: 40px; height: 40px; border-radius: 10px; } .place .sk + .sk { width: 60%; }
+
+@container (max-width: 560px) {
+  .places { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .place { align-items: center; align-content: center; min-height: 76px; padding: 14px 16px; }
+  .place > .tx { grid-column: 2; grid-row: 1; }
+  .place .sk + .sk { grid-column: 2; grid-row: 1; }
+}
+@media (max-width: 640px) {
+  .bar { padding: 12px 16px 4px; }
+  #out { margin: 8px 8px 24px; padding: 20px 16px 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .place { transition: none; } }
