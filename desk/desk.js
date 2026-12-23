@@ -380,7 +380,7 @@
     { label: "首页", icon: "home", tabs: [["home", "#/", "首页", () => true]] },
     { label: "申请审批", icon: "requests", tabs: [["requests", "#/requests", "发起申请", isOpen], ["requests-todo", "#/requests/todo", "待处理", isOpen], ["requests-done", "#/requests/done", "已处理", isOpen], ["requests-mine", "#/requests/mine", "我发起的", isOpen]] },
     { label: "通讯录", icon: "people", tabs: [["people", "#/people", "成员", isOpen, "Members"], ["org", "#/org", "组织架构", () => true]] },
-    { label: "日历", icon: "calendar", tabs: [["calendar", "#/calendar", "即将开始", isOpen], ["calendar-past", "#/calendar/past", "已结束", isOpen]] },
+    { label: "机构日程", icon: "calendar", tabs: [["calendar", "#/calendar", "即将开始", isOpen], ["calendar-past", "#/calendar/past", "已结束", isOpen]] },
     { label: "志愿时长", icon: "hours", tabs: [["hours", "#/hours", "我的时长", isOpen], ["hours-team", "#/hours/team", "部门汇总", (h) => h.roles.open && h.roles.unitHead]] },
     { label: "个人中心", icon: "me", tabs: [["me", "#/me", "个人信息", isOpen], ["me-job", "#/me/job", "任职", isOpen], ["me-docs", "#/me/docs", "协议与证明", isOpen], ["me-access", "#/me/access", "权限", isOpen], ["me-account", "#/me/account", "账号设置", isOpen]] },
     { label: "人事工作台", icon: "hr", admin: true, href: "/hr/", see: (h) => h.roles.hr || h.roles.hrRecruit || h.roles.hrPeople || h.roles.hrRoster || h.roles.head },
@@ -1595,7 +1595,7 @@
     "人事 · 名册": ["查看人员名单，不含个人联系方式"],
     "IT 支持": ["处理 IT 工单", "办理权限申请", "成员复查", "查看 Microsoft 365", "编辑资产"],
     财务管理员: ["编辑资产"],
-    传播管理员: ["发布公告", "编辑日历和应用入口"],
+    传播管理员: ["发布公告", "编辑机构日程和应用入口"],
     单位协理: ["审批本部门的人员变动和申请", "成员复查", "申请新岗位"],
   };
   const SCOPE_NAME = { 主体: "指定机构", 单位: "指定部门", 本单位: "所在部门" };
@@ -2220,7 +2220,7 @@
 
   // ------------------------------------------------------------ 系统管理：操作日志 (12-19)
   // The log keeps the words of its time; these are the ones people read now.
-  const LOG_MODULE = { 台账: "资产", 目录与日历: "应用、日历与群组", 部门站点: "文件搜索", 角色: "角色与权限" };
+  const LOG_MODULE = { 台账: "资产", 目录与日历: "应用、日程与群组", 部门站点: "文件搜索", 角色: "角色与权限" };
   const LOG_ACT = { 发公告: "发布公告", 撤下公告: "取消发布公告", 改公告: "编辑公告", 改组织架构: "编辑组织架构", 提议改组织架构: "申请变更组织架构", 设代理: "设置代理人", 直接入职: "添加成员", 直接开号: "开通账号", 确认志愿时长: "同意志愿时长", 授予: "添加角色", 提议: "申请角色", 自动授予: "自动添加角色", 自动收回: "自动收回角色", 离任撤销: "离任收回角色",
     "加进 Entra 组": "加入安全组", "移出 Entra 组": "移出安全组", 加进管理层只读组: "开通文件搜索", 移出管理层只读组: "关闭文件搜索", 管理层只读组加进站点访问者: "接入文件搜索", 申请已执行: "申请标记完成", 停用项目组或群发邮箱: "停用项目组或群发邮箱" };
   let AUDIT_M = ""; let AUDIT_SINCE = "";
