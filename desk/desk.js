@@ -925,7 +925,7 @@
       const s = q.value.trim().toLowerCase();
       const rows = all.filter((p) => (!d.value || p.department === d.value || p.department.startsWith(`${d.value} · `)) && (!s || [p.name, p.department, p.role, p.email].some((x) => String(x).toLowerCase().includes(s))));
       box.replaceChildren(rows.length ? tbl([["姓名", "id"], ["部门"], ["岗位"], ["账号地区", null, true], ["工作邮箱"]], rows.map((p) => ({
-        cells: [p.name, p.department, [p.role, ["负责人", "管理层"].includes(p.roleType) ? [" ", el("span", { class: "tag t-go" }, p.roleType)] : null], p.tenant,
+        cells: [p.name, p.department, [p.role, ["负责人", "管理层"].includes(p.roleType) && !p.role.includes(p.roleType) ? [" ", el("span", { class: "tag t-go" }, p.roleType)] : null], p.tenant,
           p.email ? el("a", { href: `mailto:${p.email}` }, p.email) : el("span", { class: "muted" }, "—")],
       }))) : empty("未找到成员"));
     };
