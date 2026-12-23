@@ -269,7 +269,7 @@
     expected: "期望发布时间须在今天起 1 年内。", poster: "请选择是否提供海报。", wantRed: "请选择是否发布小红书。", wantOa: "请选择是否发布公众号。", wantIns: "请选择是否发布 INS。", wantLi: "请选择是否发布 LinkedIn。",
     workDate: "日期须在最近 180 天内。", hours: "时长须为 0.5 到 24，最小单位 0.5。", hoursDay: "当天合计超过 24 小时。", activity: "请填写工作内容。",
     note: "请填写原因。", purpose: "请填写用途。", title: "请填写标题。", eventStart: "请填写开始时间。", eventEnd: "结束时间须晚于开始时间，最长 60 天。", reviewOn: "复核日期有误。", other_tenant: "你的账号无法使用此共享邮箱。", team_unit_name: "与部门名称重复，请更换。", until: "有效期须晚于今天，且不超过最长期限。", acknowledged: "请勾选离任须知。",
-    form_in_use: "该表单已启用，请先停用。", steps_all_when: "至少一个步骤的触发条件须为「始终」。", need_entity: "使用「机构负责人」时，表单须包含「机构」字段。", form_name_taken: "已有同名表单。", fields: "至少添加一个字段。", steps: "至少添加一个步骤。",
+    form_in_use: "该表单已启用，请先停用。", table: "请填写能查看多维表格的成员邮箱。", steps_all_when: "至少一个步骤的触发条件须为「始终」。", need_entity: "使用「机构负责人」时，表单须包含「机构」字段。", form_name_taken: "已有同名表单。", fields: "至少添加一个字段。", steps: "至少添加一个步骤。",
     legalNameZh: "中文法定姓名不能包含数字或符号。", givenNameEn: "英文名格式有误，请使用拉丁字母。",
     familyNameEn: "英文姓格式有误，请使用拉丁字母。", deptId: "请选择部门。", role: "请选择岗位。", startDate: "开始日期不能晚于今天。",
     location: "请从列表中选择国家和城市。", phone: "请选择国家或地区，并填写正确的手机号。",
@@ -1477,7 +1477,11 @@
       table.firstChild.classList.add("rec"); box.replaceChildren(rows.length ? table : empty(every.length ? "没有符合条件的记录" : "暂无审批记录"));
     };
     for (const i of [from, to, ent, st]) i?.addEventListener("change", draw); q.addEventListener("input", draw); draw();
-    show(top(m, out), card(null, el("div", { class: "filters tight" }, pick ? el("label", null, "表单", pick) : null, el("label", null, "提交日期从", from), el("label", null, "到", to), ent ? el("label", null, "机构", ent) : null, el("label", null, "状态", st), el("label", { class: "grow" }, "搜索", q)), sum, box));
+    // 多维表格 of this form, for those who may open it; one per 机构 where the form is split.
+    const sheets = (!all && r.sheets) || []; const go = (u) => window.open(u, "_blank", "noopener");
+    const sheet = sheets.length === 1 ? el("a", { class: "btn", href: sheets[0].url, target: "_blank", rel: "noopener noreferrer" }, "打开多维表格") : sheets.length ? sel("recSheet", [["", "打开多维表格"], ...sheets.map((s) => [s.url, s.name])], "") : null;
+    if (sheets.length > 1) sheet.addEventListener("change", () => { if (sheet.value) go(sheet.value); sheet.value = ""; });
+    show(top(m, sheet, out), card(null, el("div", { class: "filters tight" }, pick ? el("label", null, "表单", pick) : null, el("label", null, "提交日期从", from), el("label", null, "到", to), ent ? el("label", null, "机构", ent) : null, el("label", null, "状态", st), el("label", { class: "grow" }, "搜索", q)), sum, box));
   }
   // What is on the page now, one sheet per form.
   async function saveRecords(id, tables, rows, say) {
@@ -1497,6 +1501,9 @@
   // 审批表单: everything about a form is edited here; what is already under way keeps the form it started with.
   const TYPE_NAME = [["text", "单行文字"], ["long", "多行文字"], ["amount", "金额"], ["number", "数字"], ["select", "单选"], ["date", "日期"], ["entity", "机构"], ["file", "附件"]];
   const WHO_NAME = [["head", "申请人的部门负责人"], ["upper", "申请人的上级部门负责人"], ["unit", "指定部门的负责人"], ["role", "指定角色"], ["people", "指定成员"]];
+  // 多维表格: the same rule as in approvals.mjs (PERSONAL): fields named like this stay out unless somebody ticks them.
+  const PERSONAL = /联系方式|电话|手机|微信|邮箱|地址|账号|账户|卡号|证件|护照|身份证|(^|[^发])生日|出生|健康|病/;
+  const inTable = (f) => f.type !== "file" && (f.table ?? !PERSONAL.test(f.label || ""));
   const OP_NAME = [[">", "超过"], [">=", "不低于"], ["<", "低于"], ["<=", "不超过"], ["=", "是"], ["!=", "不是"]];
   async function approvalForms(fid) {
     const r = await api("/v1/desk/approval-forms");
@@ -1514,13 +1521,14 @@
   }
   function approvalFormEdit(r, old) {
     const F = old ? JSON.parse(JSON.stringify(old)) : { name: "", intro: "", ownerUnit: r.mine?.[0] || "", fields: [{ key: "f1", label: "", type: "text", required: true }], steps: [{ name: "部门负责人", who: { kind: "head" } }], finish: null, sort: 50 };
+    F.table = { on: true, edit: false, also: null, ...(F.table || {}) };
     const units = r.mine ? r.units.filter((u) => r.mine.includes(u.id)) : r.units;
     const on = (node, fn, ev = "input") => { node.addEventListener(ev, () => fn(node.type === "checkbox" ? node.checked : node.value)); return node; };
     const move = (list, i, d) => { const [x] = list.splice(i, 1); list.splice(i + d, 0, x); draw(); };
     const tools = (list, i, what) => el("span", { class: "tools" },
       el("button", { class: "btn small text", type: "button", disabled: i === 0, "aria-label": `${what}上移`, onclick: () => move(list, i, -1) }, "上移"),
       el("button", { class: "btn small text", type: "button", disabled: list.length < 2, "aria-label": `移除${what}`, onclick: () => { list.splice(i, 1); draw(); } }, "移除"));
-    const fieldBox = el("div"); const stepBox = el("div"); const endBox = el("div"); const m = msgLine();
+    const fieldBox = el("div"); const stepBox = el("div"); const endBox = el("div"); const sheetBox = el("div"); const m = msgLine();
     let n = F.fields.length;
     const newKey = () => { do n++; while (F.fields.some((x) => x.key === `f${n}`)); return `f${n}`; };
     // Who: the kind, then what it needs.
@@ -1533,12 +1541,19 @@
       return out;
     };
     function draw() {
-      fieldBox.replaceChildren(...F.fields.map((x, i) => el("fieldset", { class: "edit-row" }, el("legend", null, `字段 ${i + 1}`), tools(F.fields, i, `字段 ${i + 1}`),
-        el("div", { class: "form cols" }, field("名称", on(el("input", { name: `fields.${i}`, maxlength: 40, value: x.label || "" }), (v) => { x.label = v; })),
+      fieldBox.replaceChildren(...F.fields.map((x, i) => { const tick = F.table.on && x.type !== "file" ? el("input", { type: "checkbox", checked: inTable(x) }) : null; tick?.addEventListener("change", () => { x.table = tick.checked; }); return el("fieldset", { class: "edit-row" }, el("legend", null, `字段 ${i + 1}`), tools(F.fields, i, `字段 ${i + 1}`),
+        el("div", { class: "form cols" }, field("名称", on(el("input", { name: `fields.${i}`, maxlength: 40, value: x.label || "" }), (v) => { x.label = v; if (tick && x.table === undefined) tick.checked = inTable(x); })),
           field("类型", on(sel("", TYPE_NAME, x.type), (v) => { x.type = v; draw(); }, "change")),
           x.type === "select" ? wide("选项", on(el("textarea", { rows: 3 }, (x.options || []).join("\n")), (v) => { x.options = v.split("\n").map((t) => t.trim()).filter(Boolean); }), "每行一个") : null,
           field("提示（选填）", on(el("input", { maxlength: 200, value: x.help || "" }), (v) => { x.help = v; })),
-          check(on(el("input", { type: "checkbox", checked: !!x.required }), (v) => { x.required = v; }, "change"), "必填")))));
+          el("div", { class: "ticks" }, check(on(el("input", { type: "checkbox", checked: !!x.required }), (v) => { x.required = v; }, "change"), "必填"), tick ? check(tick, "进多维表格") : null))); }));
+      const w8 = F.table.also; const perEntity = w8?.kind === "role" && ["主体负责人", "财务管理员"].includes(w8.role) && F.fields.some((x) => x.type === "entity");
+      sheetBox.replaceChildren(check(on(el("input", { type: "checkbox", checked: F.table.on }), (v) => { F.table.on = v; draw(); }, "change"), "自动同步到多维表格"),
+        ...(F.table.on ? [el("div", { class: "form cols" },
+          field("还有谁能看", on(sel("table", [["", "无"], ["unit", "管理部门成员"], ["role", "指定角色"], ["people", "指定成员"]], w8?.kind || ""), (v) => { F.table.also = !v ? null : v === "role" ? { kind: v, role: r.roles[0] } : { kind: v }; draw(); }, "change"), "管理部门负责人始终能看"),
+          w8?.kind === "role" ? field("角色", on(sel("", r.roles.map((x) => [x, shown(x)]), w8.role), (v) => { w8.role = v; draw(); }, "change"), perEntity ? "按机构分表，只看本机构" : null) : null,
+          w8?.kind === "people" ? field("工作邮箱", on(el("input", { name: "table", value: (w8.emails || []).join(", ") }), (v) => { w8.emails = v.split(/[;,，；\s]+/).filter(Boolean); }), "多人用逗号分隔") : null,
+          field("权限", on(sel("", [["", "只能看"], ["1", "可编辑和加栏"]], F.table.edit ? "1" : ""), (v) => { F.table.edit = !!v; }, "change"), "改动不影响审批"))] : [el("p", { class: "muted small" }, "关闭后无人能打开该表格")]));
       const conds = F.fields.filter((x) => ["amount", "number", "select", "entity"].includes(x.type) && x.label);
       stepBox.replaceChildren(...F.steps.map((s, i) => {
         const w = s.when; const cf = w && conds.find((x) => x.key === w.field); const num = cf && ["amount", "number"].includes(cf.type);
@@ -1561,7 +1576,7 @@
     const all = el("form", { onsubmit: (e) => e.preventDefault() }, card(h2("基本信息"), top),
       card(h2("表单内容"), fieldBox, el("div", { class: "actions" }, el("button", { class: "btn small", type: "button", onclick: () => { F.fields.push({ key: newKey(), label: "", type: "text", required: false }); draw(); } }, "添加字段"))),
       card(h2("审批流程"), stepBox, el("div", { class: "actions" }, el("button", { class: "btn small", type: "button", onclick: () => { F.steps.push({ name: "", who: { kind: "head" } }); draw(); } }, "添加步骤"))),
-      card(h2("办理"), endBox));
+      card(h2("办理"), endBox), card(h2("多维表格"), sheetBox));
     all.classList.add("stack");
     const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, async () => {
       const x = await api(old ? `/v1/desk/approval-forms/${old.id}` : "/v1/desk/approval-forms", { method: "POST", form: all, body: F });
