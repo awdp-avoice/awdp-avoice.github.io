@@ -1,4 +1,4 @@
-// 部门文件、文档与表格 (12-21): each unit with its own Team and its three places, from the HR desk's public list
+// 部门文件 (12-21): files, documents and tables: each unit with its own Team and its three places, from the HR desk's public list
 // (/v1/units/links: names and links only, no sign-in). ?u=<unit id> shows one unit (the Teams tab of that unit).
 // Links open outside the page: Outline and Teable are not meant to run inside Teams.
 "use strict";
@@ -16,20 +16,20 @@
   const DOCS = "https://docs.awdpi.org";
   const m = /^([dc])\.([\w.%-]{1,200})$/.exec(new URLSearchParams(location.search).get("sub") || ""); const home = new URLSearchParams(location.search).get("sub") === "h";
   if (m || home) {
-    const [label, url] = home ? ["看最近更新的文档", `${DOCS}/home/recent`] : m[1] === "d" ? ["打开刚更新的文档", `${DOCS}/doc/${m[2]}`] : ["看本部门最近更新的文档", `${DOCS}/collection/${m[2]}/updated`];
-    out.before(el("div", { class: "unit hit" }, el("h2", {}, "文档有更新"), el("div", { class: "go" }, go(label, url, ""))));
+    const [label, url] = home ? ["查看最近更新", `${DOCS}/home/recent`] : m[1] === "d" ? ["查看文档", `${DOCS}/doc/${m[2]}`] : ["查看更新", `${DOCS}/collection/${m[2]}/updated`];
+    out.before(el("div", { class: "unit hit" }, el("h2", {}, "文档更新"), el("div", { class: "go" }, go(label, url, ""))));
   }
   let units = [];
   function draw() {
     const s = q.value.trim().toLowerCase();
     const list = units.filter((u) => (only ? u.id === only : !/测试/.test(u.name)) && (!s || `${u.name} ${u.nameEn}`.toLowerCase().includes(s)));
-    if (!list.length) { out.replaceChildren(el("p", { class: "muted" }, only ? "没有找到这个部门。" : "没有符合的部门。")); return; }
+    if (!list.length) { out.replaceChildren(el("p", { class: "muted" }, only ? "未找到该部门" : "未找到部门")); return; }
     out.replaceChildren(...list.map((u) => el("div", { class: `unit${only ? " hit" : ""}` },
       window.AWDPI_I18N?.lang === "en" && u.nameEn ? el("h2", {}, u.nameEn, el("small", {}, u.name)) : el("h2", {}, u.name, u.nameEn ? el("small", {}, u.nameEn) : null),
       el("div", { class: "go" },
-        go("本部门文件", u.files, u.tenant === "英国" ? "部门 Team 还没建好" : `在${u.tenant}租户的 Teams 里`),
-        go("本部门文档", u.docs, "还没建好"),
-        go("本部门表格", u.table, "还没建好")))));
+        go("文件", u.files, u.tenant === "英国" ? "尚未创建" : `位于${u.tenant}账号的 Teams 中`),
+        go("文档", u.docs, "尚未创建"),
+        go("表格", u.table, "尚未创建")))));
   }
   (async () => {
     try {
@@ -39,7 +39,7 @@
       units = (j.units || []).sort((a, b) => (a.sort - b.sort) || a.name.localeCompare(b.name, "zh"));
       if (only) { document.getElementById("all").hidden = false; q.hidden = true; }
       draw();
-    } catch { out.replaceChildren(el("p", { class: "msg bad" }, "暂时读不到部门列表，请稍后刷新。")); }
+    } catch { out.replaceChildren(el("p", { class: "msg bad" }, "部门列表加载失败，请稍后重试")); }
   })();
   q.addEventListener("input", draw);
   if (window.AWDPI_I18N) document.querySelector(".bar").append(window.AWDPI_I18N.button(null, "btn small text lang"));

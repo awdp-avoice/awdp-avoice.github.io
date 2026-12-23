@@ -162,7 +162,7 @@
     if (root.nodeType !== 1 || skip(root)) return;
     attrs(root);
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-    for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) text(n); else if (!SKIP.has(n.tagName)) attrs(n); }
+    for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.nodeType === 3) text(n); else if (n.tagName === "TEXTAREA" || !SKIP.has(n.tagName)) attrs(n); }
   }
   // Writing the title calls its observer even when the text is the same, so a title with no English yet used to hang the
   // page (12-22, 发文面板): written only when it changes, and never translated twice.
