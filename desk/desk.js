@@ -378,7 +378,7 @@
   const mayGroup = (h) => h.roles.open && (h.roles.unitHead || h.roles.orgAdmin);
   const MENU = [
     { label: "首页", icon: "home", tabs: [["home", "#/", "首页", () => true]] },
-    { label: "申请审批", icon: "requests", tabs: [["requests", "#/requests", "发起申请", isOpen], ["requests-todo", "#/requests/todo", "待处理", isOpen], ["requests-done", "#/requests/done", "已处理", isOpen], ["requests-mine", "#/requests/mine", "我发起的", isOpen]] },
+    { label: "申请审批", icon: "requests", tabs: [["requests", "#/requests", "发起申请", isOpen], ["requests-todo", "#/requests/todo", "待处理", isOpen], ["requests-done", "#/requests/done", "已处理", isOpen], ["requests-mine", "#/requests/mine", "我发起的", isOpen], ["requests-records", "#/requests/records", "审批记录", (h) => h.roles.open && h.roles.records]] },
     { label: "通讯录", icon: "people", tabs: [["people", "#/people", "成员", isOpen, "Members"], ["org", "#/org", "组织架构", () => true]] },
     { label: "机构日程", icon: "calendar", tabs: [["calendar", "#/calendar", "即将开始", isOpen], ["calendar-past", "#/calendar/past", "已结束", isOpen]] },
     { label: "志愿时长", icon: "hours", tabs: [["hours", "#/hours", "我的时长", isOpen], ["hours-team", "#/hours/team", "部门汇总", (h) => h.roles.open && h.roles.unitHead]] },
@@ -426,7 +426,10 @@
   // The head of a page that has a menu item: the item's name, the page's main button, and the tabs when there are several.
   const tabBar = () => {
     const item = itemOf(CUR); const tabs = tabsOf(item); if (tabs.length < 2) return null;
-    return el("nav", { class: "tabs", "aria-label": item.label }, tabs.map(([k, href, label, , en]) => el("a", { href, class: k === CUR ? "on" : null, "aria-current": k === CUR ? "page" : null }, I18N_EN && en ? en : label, badge(todoCount((l) => l === href)))));
+    const nav = el("nav", { class: "tabs", "aria-label": item.label }, tabs.map(([k, href, label, , en]) => el("a", { href, class: k === CUR ? "on" : null, "aria-current": k === CUR ? "page" : null }, I18N_EN && en ? en : label, badge(todoCount((l) => l === href)))));
+    // On a phone the tabs scroll sideways: the one that is open is brought into view.
+    requestAnimationFrame(() => { const on = nav.querySelector(".on"); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += on.getBoundingClientRect().right - nav.getBoundingClientRect().right + 1; });
+    return nav;
   };
   const top = (...right) => [head(TITLE, ...right), HOME ? tabBar() : null];
   const menuBtn = document.getElementById("menuBtn");
@@ -445,7 +448,7 @@
   const PAGE_DATA = {
     home: ["/v1/desk/home"], me: ["/v1/desk/me"], people: ["/v1/desk/directory"], org: ["/v1/org"],
     requests: ["/v1/desk/requests", "/v1/desk/requests/options", "/v1/desk/approvals", "/v1/desk/tickets"], reviews: ["/v1/desk/reviews"], tenants: ["/v1/desk/tenants?basic=1", "/v1/desk/tenants"], news: ["/v1/desk/announcements"],
-    files: ["/v1/files"], access: ["/v1/access"], calendar: ["/v1/desk/events"], assets: ["/v1/desk/assets"], groups: ["/v1/desk/groups"], board: ["/v1/desk/board"], "publish-board": ["/v1/desk/publish/board?range=all"], hours: ["/v1/desk/hours"],
+    files: ["/v1/files"], access: ["/v1/access"], calendar: ["/v1/desk/events"], assets: ["/v1/desk/assets"], "requests-records": ["/v1/desk/approval-records"], groups: ["/v1/desk/groups"], board: ["/v1/desk/board"], "publish-board": ["/v1/desk/publish/board?range=all"], hours: ["/v1/desk/hours"],
   };
   const hover = (e) => { const a = e.target.closest && e.target.closest("a[data-nav]"); if (a && HOME?.roles.open) prefetch(PAGE_DATA[a.dataset.nav] || []); };
   navEl.addEventListener("mouseover", hover); navEl.addEventListener("focusin", hover); navEl.addEventListener("touchstart", hover, { passive: true });
@@ -1137,6 +1140,7 @@
     if (sub === "todo") return pageReqTodo();
     if (sub === "done") return pageReqDone();
     if (sub === "mine") return pageReqMine();
+    if (sub === "records") return pageRecords(slug);
     return pageReqNew();
   }
   const quietApi = (path) => api(path).catch((e) => { if (e === STALE) throw e; return null; });
@@ -1429,6 +1433,67 @@
           d.log ? card(null, el("details", null, el("summary", null, "操作日志"), el("p", { class: "pre-line muted" }, d.log))) : null)));
   }
 
+  // 审批记录 (12-23): all requests of one form as a table. The server sends only the rows this person may see.
+  const REC = { form: "", from: "", to: "", entity: "", status: "", q: "" };
+  const REC_VOID = ["已拒绝", "已撤回"]; const REC_MAX = 300; // void ones are not counted in the total; the page shows 300, the file has all
+  async function pageRecords(fid) {
+    const { forms } = await api("/v1/desk/approval-records");
+    if (!forms.length) return show(top(), card(null, empty("暂无审批记录")));
+    const known = forms.length > 1 ? ["all", ...forms.map((f) => f.id)] : [forms[0].id];
+    const id = [fid, REC.form].find((x) => known.includes(x)) || known[0]; const all = id === "all";
+    const r = await api(`/v1/desk/approval-records/${id}`); if (REC.form !== id) Object.assign(REC, { form: id, entity: "", status: "", q: "" });
+    // Every row knows the table it is from: with 全部表单 there are several, and only what they have in common is a column.
+    const tables = all ? r.tables : [r]; const every = tables.flatMap((t) => t.rows.map((x) => ({ ...x, t }))).sort((a, b) => Number(b.id) - Number(a.id));
+    const money = (n) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const say = (c, v, x) => (v === undefined ? "" : c.type === "amount" ? money(Number(v)) : c.type === "file" ? (x.filesDeleted ? "已删除" : `${v} 个附件`) : v);
+    const nowBy = (x) => (x.now ? [x.now.step, x.now.people.join("、")].filter(Boolean).join("：") : "");
+    const pick = known.length > 1 ? sel("recForm", [["all", "全部表单"], ...forms.map((f) => [f.id, f.status === "启用" ? f.name : `${f.name}（${shown(f.status)}）`])], id) : null;
+    pick?.addEventListener("change", () => { location.hash = `#/requests/records/${pick.value}`; });
+    const from = el("input", { type: "date", value: REC.from }), to = el("input", { type: "date", value: REC.to });
+    const ents = [...new Set(every.map((x) => x.entity).filter(Boolean))]; const ent = ents.length > 1 ? sel("recEntity", [["", "全部机构"], ...ents], REC.entity) : null;
+    const st = sel("recStatus", [["", "全部状态"], ...[...new Set(every.map((x) => x.status))].map((x) => [x, shown(x)])], REC.status);
+    const q = el("input", { type: "search", value: REC.q, placeholder: "编号、申请人、部门或内容" });
+    const box = el("div"); const sum = el("p", { class: "sub num recsum" }); const m = msgLine(); let rows = [];
+    const out = el("button", { class: "btn primary", type: "button", onclick: () => act(out, m, () => saveRecords(id, tables, rows, say), { reload: false, ok: "已导出" }) }, "导出 Excel");
+    const clip = (v) => el("span", { class: "clip", title: v, translate: "no" }, v);
+    const cash = (x, v, cls) => (v === "" ? "" : x.currency ? [v, el("span", { class: cls }, ` ${x.currency}`)] : v);
+    // header, kind, name it on a phone, what a row has there; "x" is left out on a phone
+    const middle = all
+      ? [["表单", "nowrap", false, (x) => x.t.form.name], ["内容", "long x", false, (x) => clip(x.main)], ["金额", "num", true, (x) => cash(x, x.amount === undefined ? "" : money(x.amount), "")], ["机构", "nowrap x", false, (x) => x.entity]]
+      : r.columns.map((c) => { const words = c.type === "long" || c.type === "text"; return [c.label, c.type === "amount" ? "num" : words ? "long x" : "nowrap x", c.type === "amount", (x) => { const v = say(c, x.values[c.key], x); return c.type === "amount" ? cash(x, v, "cur") : words ? clip(v) : v; }]; });
+    const cols = [
+      ["编号", "id", false, (x) => [el("a", { href: `#/approvals/${x.id}` }, x.no), el("span", { class: "sub2" }, [x.requester, x.dept].filter(Boolean).join(" · "))]],
+      ["状态", "st", false, (x) => [tag(x.status), x.now ? el("span", { class: "sub2" }, nowBy(x)) : null]], ["提交日期", "nowrap", false, (x) => fmtDay(x.created)], ...middle,
+      ["审批人", "nowrap x", false, (x) => [...new Set(x.steps.filter((s) => s.result !== "退回").map((s) => s.by))].join("、")], ["完成日期", "nowrap x", false, (x) => fmtDay(x.closedAt)]];
+    const draw = () => {
+      Object.assign(REC, { from: from.value, to: to.value, entity: ent?.value || "", status: st.value, q: q.value }); const t = REC.q.trim().toLowerCase();
+      rows = every.filter((x) => { const d = fmtDay(x.created);
+        return (!REC.from || d >= REC.from) && (!REC.to || d <= REC.to) && (!REC.entity || x.entity === REC.entity) && (!REC.status || x.status === REC.status)
+          && (!t || [x.no, x.requester, x.email, x.dept, x.t.form.name, ...Object.values(x.values)].some((v) => String(v).toLowerCase().includes(t))); });
+      const total = new Map(); for (const x of rows) if (x.amount !== undefined && !REC_VOID.includes(x.status)) total.set(x.currency, (total.get(x.currency) || 0) + x.amount);
+      sum.replaceChildren(...dots(`共 ${rows.length} 条`, total.size ? "金额合计（不含已拒绝和已撤回）" : null, ...[...total].map(([c, n]) => `${c} ${money(n)}`.trim()), rows.length > REC_MAX ? `显示最近 ${REC_MAX} 条，导出包含全部` : null));
+      out.disabled = !rows.length;
+      const table = tbl(cols, rows.slice(0, REC_MAX).map((x) => ({ href: `#/approvals/${x.id}`, cells: cols.map((c) => c[3](x)) })));
+      table.firstChild.classList.add("rec"); box.replaceChildren(rows.length ? table : empty(every.length ? "没有符合条件的记录" : "暂无审批记录"));
+    };
+    for (const i of [from, to, ent, st]) i?.addEventListener("change", draw); q.addEventListener("input", draw); draw();
+    show(top(m, out), card(null, el("div", { class: "filters tight" }, pick ? el("label", null, "表单", pick) : null, el("label", null, "提交日期从", from), el("label", null, "到", to), ent ? el("label", null, "机构", ent) : null, el("label", null, "状态", st), el("label", { class: "grow" }, "搜索", q)), sum, box));
+  }
+  // What is on the page now, one sheet per form.
+  async function saveRecords(id, tables, rows, say) {
+    const tr = window.AWDPI_TR || ((x) => x); const T = { amount: "money", number: "number", date: "date" }; const W = { long: 40, text: 24, amount: 12, number: 10, date: 12, entity: 10, file: 10, select: 14 };
+    const sheets = tables.map((r) => ({
+      name: tr(r.form.name),
+      cols: [["编号", "text", 14], ["提交日期", "date", 12], ["申请人", "text", 16], ["申请人邮箱", "text", 28], ["部门", "text", 18], ...r.columns.map((c) => [c.label, T[c.type] || "text", W[c.type] || 14]), ["状态", "text", 10], ["当前步骤", "text", 24], ["审批过程", "text", 44], ["完成日期", "date", 12]].map(([label, type, width]) => ({ label: tr(label), type, width })),
+      rows: rows.filter((x) => x.t === r).map((x) => [x.no, fmtDay(x.created), x.requester, x.email, x.dept,
+        ...r.columns.map((c) => { const v = x.values[c.key]; return ["amount", "number", "date"].includes(c.type) ? v : ["text", "long"].includes(c.type) ? v : tr(String(say(c, v, x))); }), tr(shown(x.status)),
+        x.now ? [tr(x.now.step), x.now.people.join("、")].filter(Boolean).join("：") : "", x.steps.map((s) => `${tr(s.step)}：${s.by} ${tr(shown(s.result))} ${fmtDay(s.at)}`).join("\n"), fmtDay(x.closedAt)]),
+    })).filter((s) => s.rows.length);
+    await api(`/v1/desk/approval-records/${id}`, { method: "POST", body: { n: rows.length } });
+    const url = URL.createObjectURL(window.AWDPI_XLSX(sheets)); const a = el("a", { href: url, download: `${tr("审批记录")}_${id === "all" ? tr("全部表单") : sheets[0].name}_${today()}.xlsx` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
   // 审批表单: everything about a form is edited here; what is already under way keeps the form it started with.
   const TYPE_NAME = [["text", "单行文字"], ["long", "多行文字"], ["amount", "金额"], ["number", "数字"], ["select", "单选"], ["date", "日期"], ["entity", "机构"], ["file", "附件"]];
   const WHO_NAME = [["head", "申请人的部门负责人"], ["upper", "申请人的上级部门负责人"], ["unit", "指定部门的负责人"], ["role", "指定角色"], ["people", "指定成员"]];
@@ -1491,6 +1556,7 @@
     draw();
     const top = el("div", { class: "form cols" }, field("表单名称", on(el("input", { name: "name", maxlength: 60, value: F.name }), (v) => { F.name = v; })),
       field("管理部门", on(sel("ownerUnit", [...(r.mine ? [] : [["", "超级管理员"]]), ...units.map((u) => [u.id, u.name])], F.ownerUnit), (v) => { F.ownerUnit = v; }, "change"), "部门负责人可编辑此表单"),
+      field("附件保留", on(sel("keepFiles", [["", "完成 90 天后删除"], ["长期", "长期保留"]], F.keepFiles || ""), (v) => { F.keepFiles = v; }, "change"), "财务凭证请选长期保留"),
       wide("填写说明（选填）", on(el("textarea", { rows: 3, maxlength: 1000 }, F.intro), (v) => { F.intro = v; }), "请勿收集银行账号、证件号、健康状况或求助者信息"));
     const all = el("form", { onsubmit: (e) => e.preventDefault() }, card(h2("基本信息"), top),
       card(h2("表单内容"), fieldBox, el("div", { class: "actions" }, el("button", { class: "btn small", type: "button", onclick: () => { F.fields.push({ key: newKey(), label: "", type: "text", required: false }); draw(); } }, "添加字段"))),

@@ -183,6 +183,7 @@
     const tt = document.querySelector("title");
     if (tt) new MutationObserver(title).observe(tt, { childList: true, characterData: true, subtree: true });
   }
+  window.AWDPI_TR = tr; // for files made in the page (审批记录 as Excel)
   // Dialogs the pages open with alert/confirm/prompt.
   for (const f of ["alert", "confirm", "prompt"]) {
     const orig = window[f].bind(window);

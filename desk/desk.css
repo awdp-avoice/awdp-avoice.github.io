@@ -243,3 +243,12 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 /* a note folded inside a table cell */
 .tbl details > summary { margin-top: 0; font-size: 14px; font-weight: 400; }
 .tbl details[open] > summary { margin-bottom: 4px; }
+/* 审批记录 (12-23): a wide table that scrolls sideways under its first column; on a phone each row keeps what matters. */
+.tbl.rec th, .tbl.rec td { white-space: nowrap; }
+.tbl.rec .clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; width: max-content; max-width: 20em; overflow-wrap: anywhere; }
+@media (min-width: 641px) { .tbl.rec th:first-child, .tbl.rec td:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); } }
+@media (max-width: 640px) { .tbl.rec td.x { display: none; } .tbl.rec td { white-space: normal; } .tbl.rec td.st .sub2 { display: none; } }
+@media (min-width: 641px) { .rec .cur { display: none; } } /* the table has a column for it */
+.recsum { margin: 16px 0 14px; }
+.filters.tight input, .filters.tight select { min-width: 124px; }
+.filters.tight .grow { flex: 1 1 200px; }
