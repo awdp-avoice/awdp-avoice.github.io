@@ -347,7 +347,7 @@
     ["tenants", "#/tenants", "租户概况", "tenants", 1, (h) => h.roles.open && (h.roles.it || h.roles.entity.length > 0), ["files_it"]],
     ["board", "#/board", "看板", "board", 1, (h) => h.roles.open && (h.roles.caps || []).includes("dashboard.view")],
     ["publish-board", "#/publish/board", "发文面板", "news", 1, (h) => h.roles.open && h.roles.publish],
-    ["groups", "#/groups", "项目组与名单", "groups", 1, (h) => h.roles.open && (h.roles.unitHead || h.roles.orgAdmin), ["groups"]],
+    ["groups", "#/groups", "项目组与群发邮箱", "groups", 1, (h) => h.roles.open && (h.roles.unitHead || h.roles.orgAdmin), ["groups"]],
     ["assets", "#/assets", "资产与到期", "assets", 1, (h) => h.roles.open && (h.roles.caps || []).some((c) => c.startsWith("assets.")), ["assets"]],
     ["news", "#/news", "发公告", "news", 1, (h) => h.roles.open && (h.roles.post ?? (h.roles.hr || h.roles.orgAdmin || h.roles.it))],
     ["audit", "#/audit", "操作记录", "audit", 1, (h) => h.roles.open && h.roles.audit],
@@ -1161,7 +1161,7 @@
         kids.push(field("访客姓名", el("input", { name: "guestName", maxlength: 100 })), field("访客邮箱", el("input", { name: "guestEmail", type: "email", maxlength: 200 })), field("所在机构", el("input", { name: "organisation", maxlength: 200 })),
           field("加入哪个 Team", o.teams.length ? sel("unitId", o.teams.map((x) => [x.unitId, x.name])) : el("input", { disabled: true, value: "你所在的部门还没有 Team" })));
       } else if (t === "新建 Team") {
-        kids.push(field("Team 名称", el("input", { name: "name", maxlength: 80 }), "系统会自动加上「AWDPI · 」"), field("共同所有者邮箱", el("input", { name: "coOwner", type: "email" }), "每个 Team 至少两位所有者"),
+        kids.push(el("p", { class: "muted small wide" }, "只想拉个群聊，不用申请：在 Teams 的「聊天」里点铅笔图标，加上人就行。"), field("Team 名称", el("input", { name: "name", maxlength: 80 }), "系统会自动加上「AWDPI · 」"), field("共同所有者邮箱", el("input", { name: "coOwner", type: "email" }), "每个 Team 至少两位所有者"),
           field("建在哪个租户", sel("tenant", ["英国", "美国", "比利时", "澳洲"])), wide("用途", el("textarea", { name: "purpose", rows: 2, maxlength: 1000 })));
       } else {
         kids.push(wide("具体需要什么", el("textarea", { name: "what", rows: 2, maxlength: 1000 })));
@@ -1912,7 +1912,9 @@
       el("p", { class: "sub" }, r.past ? "过去半年的日程。" : "会议、培训和活动。时间按你电脑的时区显示。"), add?.box, months.size ? [...months].map(([k, xs]) => card(h2(k, xs.length), el("ul", { class: "rows" }, xs.map(row)))) : card(null, empty(r.past ? "过去半年没有日程。" : "接下来没有日程。")));
   }
 
-  // ------------------------------------------------------------ 项目组与名单、志愿时长 (12-22)
+  // ------------------------------------------------------------ 项目组与群发邮箱、志愿时长 (12-22)
+  // 群发邮箱 was called 名单 until 12-23; the list and the API still say 名单.
+  const kindName = (k) => (k === "名单" ? "群发邮箱" : k);
   // People to tick, with a search box once there are many.
   function peoplePicks(people, name) {
     if (!people.length) return el("p", { class: "muted small" }, "没有可以选的人。");
@@ -1926,12 +1928,12 @@
     const r = await api("/v1/desk/groups");
     const makeForm = () => {
       const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() }); const m = msgLine();
-      const kind = sel("kind", r.kinds); const unit = sel("unitId", r.units.map((u) => [u.id, u.name])); const co = el("select", { name: "coOwner" }); const picks = el("div");
-      const prefix = field("邮件地址", el("input", { name: "prefix", maxlength: 32, placeholder: "例如 brand-team" }), "地址以 list- 开头，建好后这里会显示完整地址。发到这个地址，名单里每个人都能收到。只有 AWDPI 英国租户的账号能往这里发。");
+      const kind = sel("kind", r.kinds.map((k) => [k, kindName(k)])); const unit = sel("unitId", r.units.map((u) => [u.id, u.name])); const co = el("select", { name: "coOwner" }); const picks = el("div");
+      const prefix = field("邮件地址", el("input", { name: "prefix", maxlength: 32, placeholder: "例如 brand-team" }), "地址以 list- 开头，建好后这里会显示完整地址。发到这个地址，里面每个人都能收到。只有 AWDPI 英国租户的账号能往这里发。");
       const memberHint = el("small"); const draw = () => { const list = kind.value === "名单"; prefix.hidden = !list; memberHint.textContent = list ? "先选最多 15 人，建好后可以再加。" : "可以先不选，建好后再加。"; };
       const load = async () => { co.replaceChildren(el("option", { value: "" }, "请选")); picks.replaceChildren(el("p", { class: "muted small" }, "正在读取…")); try { const o = await api(`/v1/desk/groups?unit=${encodeURIComponent(unit.value)}`); co.append(...o.owners.map((x) => el("option", { value: x.email }, x.name))); picks.replaceChildren(peoplePicks(o.members, "member")); } catch (e) { if (e !== STALE) picks.replaceChildren(el("p", { class: "msg bad" }, e.message)); } };
       kind.addEventListener("change", draw); unit.addEventListener("change", load); draw(); load();
-      f.append(field("建什么", kind, "项目组是一个 Team，有聊天和文件。名单是一个邮件地址。"), field("属于哪个单位", unit), field("名称", el("input", { name: "name", maxlength: 40, placeholder: "例如 年会筹备" }), "前面会自动加上单位名。"), prefix,
+      f.append(field("建什么", kind, "项目组是一个 Team，有频道和文件。群发邮箱是一个邮件地址，发一封大家都收到。"), field("属于哪个单位", unit), field("名称", el("input", { name: "name", maxlength: 40, placeholder: "例如 年会筹备" }), "前面会自动加上单位名。"), prefix,
         field("另一位所有者", co, "你是第一位。两位都能加人和管理。"), field("结束日期（选填）", el("input", { type: "date", name: "endOn" }), "到期前两周提醒你们，不会自动停用。"), wide("用途", el("textarea", { name: "purpose", rows: 2, maxlength: 500 })), el("div", { class: "wide" }, el("p", { class: "lbl" }, "成员"), picks, memberHint));
       const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, () => { const d = formData(f); delete d.member; return api("/v1/desk/groups", { method: "POST", body: { ...d, members: picked(picks, "member") }, form: f }); }, { ok: (x) => (x.address ? `建好了，地址是 ${x.address}` : "开始建了，一两分钟后就能用。") }) }, "建立");
       return [f, el("div", { class: "actions" }, go, m)];
@@ -1956,13 +1958,16 @@
       }) : null;
       const btn = (label, action, ask) => { const b = el("button", { class: "btn small text", type: "button", onclick: () => { if (ask && !confirm(ask)) return; act(b, m, send({ action }), { ok: "已更新。" }); } }, label); return b; };
       return el("li", null, el("div", { class: "l1" }, el("span", null, g.name), tag(g.status), o?.b, ed?.b,
-        g.status === "在用" ? btn("停用", "close", g.kind === "名单" ? "停用后，除了两位所有者，名单里的人都会移出，发到这个地址的邮件大家收不到了。确定吗？" : "停用后，这个 Team 里的内容还能看，不能再改。确定吗？") : g.status === "已停用" ? btn("重新启用", "reopen") : btn("再试一次", "retry")),
-      el("div", { class: "l2" }, [g.kind, g.unit, `所有者：${g.ownerNames.join("、")}`, g.endOn ? `到 ${g.endOn}` : null].filter(Boolean).join(" · ")),
+        g.status === "在用" ? btn("停用", "close", g.kind === "名单" ? "停用后，除了两位所有者，里面的人都会移出，发到这个地址的邮件大家收不到了。确定吗？" : "停用后，这个 Team 里的内容还能看，不能再改。确定吗？") : g.status === "已停用" ? btn("重新启用", "reopen") : btn("再试一次", "retry")),
+      el("div", { class: "l2" }, [kindName(g.kind), g.unit, `所有者：${g.ownerNames.join("、")}`, g.endOn ? `到 ${g.endOn}` : null].filter(Boolean).join(" · ")),
       g.address ? el("div", { class: "l2" }, el("a", { href: `mailto:${g.address}` }, g.address)) : null, g.purpose ? el("p", { class: "small pre-line" }, g.purpose) : null, g.error ? el("p", { class: "msg bad" }, g.error) : null, m, ed?.box, o?.box);
     };
-    const live = r.groups.filter((g) => g.status !== "已停用"), off = r.groups.filter((g) => g.status === "已停用"); const add = r.units.length ? newCard("建一个", "建项目组或名单", makeForm) : null;
-    show(head("项目组与名单", add?.b), el("p", { class: "sub" }, "给你负责的单位建项目组和邮件名单，不用审批。要加别的部门或外面的人，到「申请审批」提。"), add?.box,
-      r.kinds.map((k) => { const xs = live.filter((g) => g.kind === k); return xs.length ? card(h2(k, xs.length), el("ul", { class: "rows" }, xs.map(row))) : null; }), live.length ? null : card(null, empty("还没有项目组或名单。")),
+    const live = r.groups.filter((g) => g.status !== "已停用"), off = r.groups.filter((g) => g.status === "已停用"); const add = r.units.length ? newCard("建一个", "建项目组或群发邮箱", makeForm) : null;
+    const teams = HOME?.links?.find((l) => l.key === "teams_uk" || l.key === "teams");
+    const chat = card(h2("只想拉个群聊？不用在这里建"), el("p", null, "在 Teams 的「聊天」里点铅笔图标，加上人，起个群名就行。有机构账号的人都能拉。"),
+      el("p", { class: "muted small" }, "要留的文件别只放在群聊里，放到部门 Team 或项目组。"), teams ? el("div", { class: "actions" }, el("a", { class: "btn small", href: teams.url, target: "_blank", rel: "noopener" }, "打开 Teams", icon("out"))) : null);
+    show(head("项目组与群发邮箱", add?.b), el("p", { class: "sub" }, "给你负责的单位建，不用审批。跨部门的小组，在「申请审批」里申请「新建 Team」。"), add?.box, chat,
+      r.kinds.map((k) => { const xs = live.filter((g) => g.kind === k); return xs.length ? card(h2(kindName(k), xs.length), el("ul", { class: "rows" }, xs.map(row))) : null; }), live.length ? null : card(null, empty("还没有项目组或群发邮箱。")),
       off.length ? card(el("details", null, el("summary", null, `已停用（${off.length}）`), el("ul", { class: "rows" }, off.map(row)))) : null);
     if (live.some((g) => g.status === "建立中")) { const seq = SEQ; setTimeout(() => { if (seq === SEQ && !view.querySelector("form")) route({ quiet: true }); }, 8000); }
   }
