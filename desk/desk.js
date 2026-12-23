@@ -1707,7 +1707,9 @@
       const s = q.value.trim().toLowerCase();
       const order = [...r.catalogue.map((c) => c.name), ""]; const at = (x) => (x.kind === "代理" ? order.length : order.indexOf(x.role));
       const rows = r.rows.filter((x) => !["待确认", "等 IT 加组"].includes(x.status) && (!s || [x.name, x.email, x.role, shown(x.role)].some((v) => String(v).toLowerCase().includes(s)))).sort((a, b) => at(a) - at(b));
-      box.replaceChildren(rows.length ? tbl(GRANT_COLS, rows.map(grantRow)) : empty(s ? "未找到成员" : "暂无成员"));
+      const over = (x) => ["已到期", "已撤销", "已由规则接替"].includes(x.status); const live = rows.filter((x) => !over(x)), ended = rows.filter(over);
+      box.replaceChildren(...[live.length ? tbl(GRANT_COLS, live.map(grantRow)) : empty(s ? "未找到成员" : "暂无成员"),
+        ended.length ? el("details", { open: !!s && !live.length }, el("summary", null, `已结束（${ended.length}）`), tbl(GRANT_COLS, ended.map(grantRow))) : null].filter(Boolean));
     };
     q.addEventListener("input", drawList); drawList();
 
