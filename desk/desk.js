@@ -1865,7 +1865,7 @@
       }
       // Newest first without a search word; else Microsoft's own order, the tenants taken in turn.
       fresh.sort(text ? (a, b) => a.rank - b.rank : (a, b) => String(b.at).localeCompare(String(a.at)));
-      hits.push(...fresh); draw();
+      const had = new Set(hits.map((h) => h.url)); hits.push(...fresh.filter((h) => !had.has(h.url))); draw(); // a later page may repeat a file
     }
     more.addEventListener("click", () => search(true));
     fTenant.addEventListener("change", () => { FILES.place = ""; drawPlaces(); search(); });

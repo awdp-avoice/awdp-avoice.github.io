@@ -61,11 +61,12 @@
 
   // ------------------------------------------------------------ the question to Microsoft Search (pure, tested)
   const quote = (s) => `"${s.replace(/["\\]/g, " ").trim()}"`;
-  // Every word must be in the text or start a word of the name (title: some file types
-  // are found only by it). Operators people type are taken as words.
-  function kql(text, { only = [], without = [] } = {}) {
+  // by "name": every word starts a word of the file name (title: some file types are found only by it); by "text": every
+  // word is in the text. Two questions, not one with OR: next to a plain phrase Microsoft drops the files that match
+  // only by name (seen 12-23, a Chinese file name was never found). Operators people type are taken as words.
+  function kql(text, { only = [], without = [], by = "name" } = {}) {
     const words = String(text || "").replace(/["“”():*]/g, " ").split(/\s+/).filter(Boolean).slice(0, 12);
-    const parts = words.map((w) => `(${quote(w)} OR filename:${quote(`${w}*`)} OR title:${quote(`${w}*`)})`);
+    const parts = words.map((w) => (by === "text" ? quote(w) : `(filename:${quote(`${w}*`)} OR title:${quote(`${w}*`)})`));
     if (only.length) parts.push(`(${only.map((u) => `path:${quote(u)}`).join(" OR ")})`); // a "*" at the end stays: quote() keeps it
     parts.push("IsDocument:1", ...["url", "aspx", "one", "onetoc2"].map((x) => `NOT FileExtension:${x}`), ...without.map((u) => `NOT path:${quote(u)}`));
     return parts.join(" AND ").replace(/ AND NOT /g, " NOT ");
@@ -90,17 +91,23 @@
     return { name: hit.siteTitle.replace(/^AWDPI · /, "") || site.split("/").pop(), level: /^AWDPI · /.test(hit.siteTitle) ? "L2" : "未登记" };
   }
 
-  async function searchOne(t, text, { from = 0, size = 25, only, without = [] } = {}) {
-    const token = await tokenFor(t.id);
-    const queryString = kql(text, { only, without: [`https://${t.host}-my.sharepoint.com`, ...without.filter((u) => u.startsWith(`https://${t.host}.`))] });
+  async function ask(t, token, queryString, text, from, size) {
     const body = { requests: [{ entityTypes: ["driveItem"], query: { queryString }, from, size, fields: FIELDS, ...(text ? {} : { sortProperties: [{ name: "lastModifiedDateTime", isDescending: true }] }) }] };
     const r = await fetch("https://graph.microsoft.com/v1.0/search/query", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => null);
     if (r.status === 401) { access.delete(t.id); throw new Stop("signin"); }
     if (!r.ok) throw new Stop(r.status === 429 ? "busy" : "error");
-    const c = j?.value?.[0]?.hitsContainers?.[0]; const hits = c?.hits || [];
-    return { more: !!c?.moreResultsAvailable, next: from + hits.length, hits: hits.map((h) => shape(h, t.key, text)).filter(Boolean) };
+    const c = j?.value?.[0]?.hitsContainers?.[0];
+    return { more: !!c?.moreResultsAvailable, hits: (c?.hits || []).map((h) => shape(h, t.key, text)).filter(Boolean) };
+  }
+  // Found by name first, then by text, each file once.
+  const merge = (lists) => { const seen = new Set(); return lists.flat().filter((h) => !seen.has(h.url) && seen.add(h.url)).map((h, i) => ({ ...h, rank: i })); };
+  async function searchOne(t, text, { from = 0, size = 25, only, without = [] } = {}) {
+    const token = await tokenFor(t.id);
+    const opt = { only, without: [`https://${t.host}-my.sharepoint.com`, ...without.filter((u) => u.startsWith(`https://${t.host}.`))] };
+    const got = await Promise.all((String(text || "").trim() ? ["name", "text"] : ["name"]).map((by) => ask(t, token, kql(text, { ...opt, by }), text, from, size)));
+    return { more: got.some((g) => g.more), next: from + size, hits: merge(got.map((g) => g.hits)) };
   }
 
-  window.AWDPI_FILES = { signIn, searchOne, coming: () => coming, failed: () => failed, signedIn: (who) => { const s = read(KEY); return !!s?.rt && s.who === who; }, kql, shape, where, plain };
+  window.AWDPI_FILES = { signIn, searchOne, coming: () => coming, failed: () => failed, signedIn: (who) => { const s = read(KEY); return !!s?.rt && s.who === who; }, kql, shape, where, plain, merge };
 })();
