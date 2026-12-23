@@ -38,7 +38,7 @@
   const place = (u, [key, name, what, tone, paths]) => {
     const ic = el("span", { class: `ic c-${tone}` }, icon(paths));
     if (u[key]) return el("li", {}, el("a", { class: "place", href: u[key], target: "_blank", rel: "noopener" }, ic, icon(OUT), el("span", { class: "tx" }, el("b", {}, name), el("small", {}, what))));
-    const why = key === "files" && u.tenant !== "英国" ? `在${u.tenant}账号的 Teams 中` : "尚未创建";
+    const why = key === "files" && u.team && u.tenant !== "英国" ? `在${u.tenant}账号的 Teams 中` : "尚未创建";
     return el("li", {}, el("span", { class: "place" }, ic, el("span", { class: "tx" }, el("b", {}, name), el("small", {}, why))));
   };
   const places = (u) => el("ul", { class: "places" }, PLACES.map((p) => place(u, p)));
