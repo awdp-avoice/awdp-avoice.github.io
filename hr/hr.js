@@ -1306,12 +1306,16 @@
       const alias = formal && !acct.user ? el("input", { value: a.AccountName || "", maxlength: 40, spellcheck: "false" }) : null;
       const label = st.person ? "重试开通" : a.RecruitStatus === "已签署协议" ? "开通账号" : "标记已签署并开通账号";
       const b = el("button", { class: "btn primary", onclick: async () => {
-        b.disabled = true; m.textContent = "处理中…"; m.className = "msg";
+        b.disabled = true; m.textContent = "处理中…"; m.className = "msg"; const began = Date.now();
         try {
           const r = await api(`/v1/applications/${a.id}/onboard`, { method: "POST", body: alias ? { accountName: alias.value.trim().toLowerCase() } : {} });
           m.textContent = r.ok ? `已开通：${r.account}` : `开通失败：${r.error}`; m.className = `msg ${r.ok ? "ok" : "bad"}`;
           setTimeout(() => route({ quiet: true }), 1500);
-        } catch (e) { m.textContent = e.message; m.className = "msg bad"; b.disabled = false; }
+        } catch (e) {
+          // API Gateway stops waiting after 30 s; the account is still being made.
+          const slow = Date.now() - began > 25000;
+          m.textContent = slow ? "仍在处理，请 1 分钟后刷新页面查看结果" : e.message; m.className = slow ? "msg" : "msg bad"; b.disabled = slow;
+        }
       } }, label);
       if (alias) parts.push(el("div", { class: "form" }, el("label", {}, "账号用户名", alias, el("small", {}, "如用户名被占用，请修改后重试"))));
       parts.push(el("div", { class: "actions" }, b, m));
