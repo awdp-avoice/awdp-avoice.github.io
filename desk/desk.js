@@ -269,7 +269,7 @@
     expected: "期望发布时间须在今天起 1 年内。", poster: "请选择是否提供海报。", wantRed: "请选择是否发布小红书。", wantOa: "请选择是否发布公众号。", wantIns: "请选择是否发布 INS。", wantLi: "请选择是否发布 LinkedIn。",
     workDate: "日期须在最近 180 天内。", hours: "时长须为 0.5 到 24，最小单位 0.5。", hoursDay: "当天合计超过 24 小时。", activity: "请填写工作内容。",
     note: "请填写原因。", purpose: "请填写用途。", title: "请填写标题。", eventStart: "请填写开始时间。", eventEnd: "结束时间须晚于开始时间，最长 60 天。", reviewOn: "复核日期有误。", other_tenant: "你的账号无法使用此共享邮箱。", team_unit_name: "与部门名称重复，请更换。", until: "有效期须晚于今天，且不超过最长期限。", acknowledged: "请勾选离任须知。",
-    steps_all_when: "至少一个步骤的触发条件须为「始终」。", need_entity: "使用「机构负责人」时，表单须包含「机构」字段。", form_name_taken: "已有同名表单。", fields: "至少添加一个字段。", steps: "至少添加一个步骤。",
+    form_in_use: "该表单已启用，请先停用。", steps_all_when: "至少一个步骤的触发条件须为「始终」。", need_entity: "使用「机构负责人」时，表单须包含「机构」字段。", form_name_taken: "已有同名表单。", fields: "至少添加一个字段。", steps: "至少添加一个步骤。",
     legalNameZh: "中文法定姓名不能包含数字或符号。", givenNameEn: "英文名格式有误，请使用拉丁字母。",
     familyNameEn: "英文姓格式有误，请使用拉丁字母。", deptId: "请选择部门。", role: "请选择岗位。", startDate: "开始日期不能晚于今天。",
     location: "请从列表中选择国家和城市。", phone: "请选择国家或地区，并填写正确的手机号。",
@@ -1440,7 +1440,8 @@
     const rows = r.forms.map((x) => {
       const m = msgLine(); const next = x.status === "启用" ? "停用" : "启用"; const may = x.status !== "待启用" || r.admin;
       return { cells: [[el("a", { href: `#/approvals/forms/${x.id}` }, x.name), el("span", { class: "sub2" }, `${x.fields.length} 个字段，${x.steps.length} 个审批步骤`)], x.ownerName || "超级管理员", tag(x.status),
-        [may ? el("button", { class: "btn small", type: "button", onclick: (e) => act(e.currentTarget, m, () => api(`/v1/desk/approval-forms/${x.id}`, { method: "POST", body: { status: next } }), { ok: `已${next}` }) }, next) : null, m]] };
+        [may ? el("button", { class: "btn small", type: "button", onclick: (e) => act(e.currentTarget, m, () => api(`/v1/desk/approval-forms/${x.id}`, { method: "POST", body: { status: next } }), { ok: `已${next}` }) }, next) : null,
+          x.status !== "启用" ? el("button", { class: "btn small danger", type: "button", onclick: (e) => { if (confirm(`删除「${x.name}」？已提交的申请不受影响，删除后可在 SharePoint 回收站恢复`)) act(e.currentTarget, m, () => api(`/v1/desk/approval-forms/${x.id}`, { method: "POST", body: { action: "delete" } }), { ok: "已删除" }); } }, "删除") : null, m]] };
     });
     const add = el("a", { class: "btn primary", href: "#/approvals/forms/new" }, "新建表单");
     show(CUR === "forms" ? top(add) : [back(), head("审批表单", add)], el("p", { class: "sub" }, r.admin ? "修改后对新申请生效" : "修改后对新申请生效，新建的表单需超级管理员启用"),
