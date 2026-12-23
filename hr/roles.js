@@ -91,7 +91,7 @@ window.AWDPIRoles = (() => {
         const p = can.propose ? "申请" : "";
         const edit = button(p ? "申请修改" : "编辑", () => {
           acts.hidden = true;
-          slot.replaceChildren(roleForm(r, (v) => post(`/v1/roles/${r.id}`, { action: "修改", ...v }), () => { slot.replaceChildren(); acts.hidden = false; }, can.propose ? "提交" : "保存"));
+          slot.replaceChildren(roleForm(r, (v) => post(`/v1/roles/${r.id}`, { action: "修改", ver: r.ver, ...v }), () => { slot.replaceChildren(); acts.hidden = false; }, can.propose ? "提交" : "保存"));
         });
         const toggle = r.status === "启用"
           ? button(`${p}停用`, (e) => {

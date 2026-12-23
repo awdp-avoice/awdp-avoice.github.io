@@ -424,3 +424,5 @@ main:not(.sheet) { margin: 0 auto; padding: 28px; }
 .form label .picker-who:empty { display: none; }
 .form label .picker-who.bad { color: var(--bad-text); }
 .form label .picker-who.warn { color: var(--warn-text); }
+/* Many people at once: shown while a refused request waits for its next try (12-23). */
+.busy-bar { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; margin: 0; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13px; }

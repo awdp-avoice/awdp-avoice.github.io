@@ -178,6 +178,7 @@
 
   // ------------------------------------------------------------ API
   const ERR = {
+    onboard_running: "账号正在开通，请 1 分钟后刷新页面。", changed: "该记录刚被其他人修改，你的内容尚未保存。请先复制，再刷新页面重试。", offline: "网络连接失败，请检查网络后重试。", sharepoint_busy: "当前访问人数较多，请 1 分钟后重试。",
     left: "你已离任，工作台已关闭。如需证明，请联系人力资源部。",
     forbidden: "没有权限，请联系人力资源部。", not_found: "记录不存在，或你没有查看权限。", invalid: "请检查标红的字段。",
     person_not_found: "未找到该账号，请检查工作邮箱或联系 IT。", sharepoint_unavailable: "SharePoint 暂时无法连接，请稍后重试。",
@@ -208,13 +209,35 @@
 
   async function call(path, { method = "GET", body } = {}) {
     const t = await accessToken();
-    const r = await fetch(CFG.api + path, {
-      method, headers: { Authorization: `Bearer ${t}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
-    });
-    if (r.status === 401) { store.clear(); await login(); return new Promise(() => {}); }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new ApiError(r.status, j.error || "internal", j.fields);
-    return j;
+    for (let i = 0; ; i++) {
+      const began = Date.now(); let r = null;
+      try {
+        r = await fetch(CFG.api + path, {
+          method, headers: { Authorization: `Bearer ${t}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch { /* no answer: the network, or the gateway turned it away */ }
+      if (r?.status === 401) { store.clear(); await login(); return new Promise(() => {}); }
+      const j = r ? await r.json().catch(() => ({})) : {};
+      if (r?.ok) return j;
+      // Many people at once (12-23): what was turned away before anything ran is asked again, a little later each time.
+      // A read may always be repeated; a change only when the gateway itself refused it (then the answer has no `error`).
+      const refused = r && !j.error && (r.status === 429 || (r.status === 503 && Date.now() - began < 5000));
+      if (i < 4 && (refused || (method === "GET" && (!r || [429, 503].includes(r.status))))) {
+        const ms = 700 * 2 ** i * (0.75 + Math.random() * 0.5);
+        busy(1); try { await new Promise((ok) => setTimeout(ok, ms)); } finally { busy(-1); }
+        continue;
+      }
+      if (!r) throw new ApiError(0, "offline");
+      throw new ApiError(r.status, j.error || (refused ? "sharepoint_busy" : "internal"), j.fields);
+    }
+  }
+  // Shown while a refused request waits for its next try, once the wait is long enough to notice.
+  let WAITING = 0; let waitTimer = 0;
+  function busy(n) {
+    WAITING += n; clearTimeout(waitTimer);
+    let bar = document.getElementById("busyBar");
+    if (WAITING <= 0) { waitTimer = setTimeout(() => { if (WAITING <= 0) bar?.remove(); }, 400); return; }
+    if (!bar) waitTimer = setTimeout(() => { if (WAITING > 0 && !document.getElementById("busyBar")) { bar = el("p", { id: "busyBar", class: "busy-bar", role: "status" }, "访问人数较多，正在重试…"); document.body.append(bar); } }, 900);
   }
 
   // Memory cache of what the pages read, so going back to a page is instant. It lives only in this tab's memory:
@@ -464,7 +487,7 @@
       const save = el("button", { class: "btn primary", onclick: async () => {
         save.disabled = true;
         try {
-          const body = { screenNote: note.value };
+          const body = { ver: a.ver, screenNote: note.value };
           if (status.value !== a.RecruitStatus) body.status = status.value;
           if (choice) { body.currentChoice = choice.value; if (choice.value === "调剂") body.adjustTo = adjust.value; body.notify = !notifyBox.hidden && notify.checked; }
           const r = await api(`/v1/applications/${a.id}`, { method: "PATCH", body });
@@ -530,9 +553,9 @@
         };
         acct.addEventListener("change", refresh); entity.addEventListener("change", refresh); alias.addEventListener("change", refresh);
         setTimeout(refresh, 0);
-        const b1 = el("button", { class: "btn primary", onclick: () => post({ entity: entity.value, probation: prob.value, termEnd: term.value, accountMode: acct.value,
+        const b1 = el("button", { class: "btn primary", onclick: () => post({ ver: a.hireVer, entity: entity.value, probation: prob.value, termEnd: term.value, accountMode: acct.value,
           personType: ptype.value, accountName: alias.value.trim().toLowerCase(), startDate: start.value, psych: psych.checked, qualification: qual.value }, b1) }, a.HRConfirmed ? "更新确认" : "确认录用");
-        const b2 = a.HRConfirmed ? el("button", { class: "btn", onclick: () => post({ undo: true }, b2) }, "撤回确认") : null;
+        const b2 = a.HRConfirmed ? el("button", { class: "btn", onclick: () => post({ ver: a.hireVer, undo: true }, b2) }, "撤回确认") : null;
         body = [el("div", { class: "form" },
           el("label", {}, "签约机构", entity),
           el("label", {}, "开始日期", start, el("small", {}, "用于协议和录用通知")),
@@ -619,7 +642,7 @@
         const note = el("textarea", { rows: 3 }, t.MarkNote || "");
         const b = el("button", { class: "btn primary", onclick: async () => {
           b.disabled = true;
-          try { const r = await api(`/v1/applications/${a.id}/test`, { method: "POST", body: { result: result.value, skills: skills.value, note: note.value } }); m.say(`已提交，申请状态：${r.status}`); reload(); }
+          try { const r = await api(`/v1/applications/${a.id}/test`, { method: "POST", body: { ver: t.ver, result: result.value, skills: skills.value, note: note.value } }); m.say(`已提交，申请状态：${r.status}`); reload(); }
           catch (e) { m.say(e.message, true); b.disabled = false; }
         } }, "提交结果");
         parts.push(el("h3", {}, "阅卷"), el("div", { class: "form" },
@@ -826,7 +849,7 @@
         const b = el("button", { class: "btn primary", onclick: async () => {
           b.disabled = true;
           try {
-            const body = { at: at.value ? new Date(at.value).toISOString() : "", link: link.value.trim(), result: result.value, note: note.value, skills: skills.value };
+            const body = { ver: r.ver, at: at.value ? new Date(at.value).toISOString() : "", link: link.value.trim(), result: result.value, note: note.value, skills: skills.value };
             const x = await api(`/v1/applications/${a.id}/interviews/${r.id}`, { method: "PATCH", body });
             m.say(x.changed ? (x.status && x.status !== a.RecruitStatus ? `已保存，申请状态：${x.status}` : "已保存") : "未作修改");
             if (x.changed) reload();
@@ -1110,6 +1133,7 @@
     recheckPickers();
 
     const collect = (status) => ({
+      ...(j ? { ver: j.ver } : {}),
       job: {
         roleId: roleSel.value === "legacy" ? "" : roleSel.value, name: roleSel.value === "legacy" ? legacy.name : "", nameEn: legacy?.nameEn || "",
         roleType: legacy?.roleType || "成员", departmentId: dept.value, probation: field.probation.value,
@@ -1149,7 +1173,7 @@
       statusBar = el("div", { class: "card statusbar" }, el("span", {}, "状态：", tag(j.status)),
         C.jobStatus.filter((x) => x !== j.status).map((x) => el("button", { class: "btn small", onclick: async (e) => {
           e.target.disabled = true;
-          try { await api(`/v1/jobs/${encodeURIComponent(code)}`, { method: "PATCH", body: { statusOnly: true, status: x } }); route({ quiet: true }); }
+          try { await api(`/v1/jobs/${encodeURIComponent(code)}`, { method: "PATCH", body: { statusOnly: true, status: x, from: j.status } }); route({ quiet: true }); }
           catch (err) { smsg.textContent = err.message; smsg.className = "msg bad"; e.target.disabled = false; }
         } }, { 招募中: "发布到官网", 暂停: "暂停招募", 已关闭: "关闭岗位", 草稿: "转为草稿" }[x])),
         el("a", { class: "btn small", href: `#/apps?job=${encodeURIComponent(code)}` }, `查看申请（${j.counts.total}）`), smsg);
@@ -1308,15 +1332,18 @@
       const b = el("button", { class: "btn primary", onclick: async () => {
         b.disabled = true; m.textContent = "处理中…"; m.className = "msg"; const began = Date.now();
         try {
-          const r = await api(`/v1/applications/${a.id}/onboard`, { method: "POST", body: alias ? { accountName: alias.value.trim().toLowerCase() } : {} });
+          const r = await api(`/v1/applications/${a.id}/onboard`, { method: "POST", body: { ...(alias ? { accountName: alias.value.trim().toLowerCase() } : {}), ...(acct.mail === "failed" ? { passwordGiven: given.checked } : {}) } });
           m.textContent = r.ok ? `已开通：${r.account}` : `开通失败：${r.error}`; m.className = `msg ${r.ok ? "ok" : "bad"}`;
           setTimeout(() => route({ quiet: true }), 1500);
         } catch (e) {
+          if (e.fields?.includes("passwordGiven")) { m.textContent = "请先由 IT 重置密码并交给本人，再勾选确认"; m.className = "msg bad"; b.disabled = false; return; }
           // API Gateway stops waiting after 30 s; the account is still being made.
           const slow = Date.now() - began > 25000;
           m.textContent = slow ? "仍在处理，请 1 分钟后刷新页面查看结果" : e.message; m.className = slow ? "msg" : "msg bad"; b.disabled = slow;
         }
       } }, label);
+      const given = acct.mail === "failed" ? el("input", { type: "checkbox" }) : null;
+      if (given) parts.push(el("div", { class: "form" }, el("label", { class: "check wide" }, given, el("span", {}, "IT 已重置密码并交给本人"))));
       if (alias) parts.push(el("div", { class: "form" }, el("label", {}, "账号用户名", alias, el("small", {}, "如用户名被占用，请修改后重试"))));
       parts.push(el("div", { class: "actions" }, b, m));
       if (!st.person) parts.push(el("p", { class: "muted small" }, a.RecruitStatus === "已签署协议" ? "系统将在 15 分钟内自动开通，也可手动开通"
@@ -1343,7 +1370,7 @@
     const m = el("span", { class: "msg", role: "status" });
     const go = (opinion, btn) => async () => {
       btn.disabled = true;
-      try { const r = await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { opinion, note: note.value } }); fill(m, "已提交 · ", el("span", {}, shown(r.progress))); m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
+      try { const r = await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { stage: c.Progress, opinion, note: note.value } }); fill(m, "已提交 · ", el("span", {}, shown(r.progress))); m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
       catch (e) { m.textContent = e.message; m.className = "msg bad"; btn.disabled = false; }
     };
     const y = el("button", { class: "btn primary small" }, "同意"); y.addEventListener("click", go("同意", y));
@@ -1503,7 +1530,7 @@
     const family = el("input", { maxlength: 60, value: l.family || "" }); const reason = el("input", { maxlength: 300, placeholder: "如：与护照拼写不一致" });
     const m = el("p", { class: "msg", role: "status" });
     const b = el("button", { class: "btn primary small", type: "button" }, "保存");
-    b.addEventListener("click", postThen(b, m, `/v1/people/${p.id}/names`, () => ({ legalNameZh: zh.value, givenNameEn: given.value, familyNameEn: family.value, reason: reason.value }),
+    b.addEventListener("click", postThen(b, m, `/v1/people/${p.id}/names`, () => ({ ver: p.ver, legalNameZh: zh.value, givenNameEn: given.value, familyNameEn: family.value, reason: reason.value }),
       (r) => (r.netId && !p.netId ? `已保存，NetID：${r.netId}` : "已保存")));
     return el("section", { class: "card" }, el("h2", {}, "法定姓名与 NetID"), facts,
       el("details", {}, el("summary", {}, "修改法定姓名"),
@@ -1569,7 +1596,7 @@
             ["签约机构", p.Entity], ["开始日期", day(p.StartDate)], ["适应期", p.ProbationTerm], ["任期结束日期", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]], "cols2")),
           el("section", { class: "card" }, el("h2", {}, "账号", p.AccountStatus ? stag(p.AccountStatus) : null), kv([["工作账号", p.WorkAccount], ["账号类型", shown(p.AccountMode)], ["账号地区", p.AccountTenant],
             ["停用日期", day(p.DisabledOn)], ["许可证已收回", p.AccountStatus === "已停用" ? yes(p.LicenseRemoved) : ""]], "cols2"),
-            p.AccountError ? el("p", { class: "note bad" }, p.AccountError) : null),
+            p.AccountError ? el("p", { class: "note bad" }, p.AccountError) : null, retryAccount(p)),
           ME.hrPeople ? el("section", { class: "card" }, el("h2", {}, "联系方式"), kv([["常用名", p.PreferredName], ["个人邮箱", p.PersonalEmail], ["电话", p.Phone], ["微信", p.WeChat], ["常驻地", p.Location],
             ["紧急联系人", p.EmergencyContact], ["更新时间", p.ContactUpdated ? fmtTime(p.ContactUpdated) : ""], ["申请编号", p.SourceApp]], "cols2"),
             el("p", { class: "muted small" }, "由本人在工作台「个人中心」更新")) : null,
@@ -1581,6 +1608,25 @@
           p.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), logList(p.OpLog)) : null)));
   }
   const t0 = today;
+  // The account that follows a signed onboarding, when it has not come (12-23).
+  function retryAccount(p) {
+    const g = p.signing; const c = g?.account;
+    if (!ME.hrPeople || !c || c.done || g.state !== "已签") return null;
+    const m = msgLine();
+    const alias = c.mode !== "访客" && !c.made ? el("input", { value: c.alias, maxlength: 40, spellcheck: "false", autocomplete: "off" }) : null;
+    const given = c.noPassword ? el("input", { type: "checkbox" }) : null;
+    const b = el("button", { class: "btn primary small", type: "button", onclick: async () => {
+      if (given && !given.checked) { m.say("请先由 IT 重置密码并交给本人，再勾选确认", true); return; }
+      b.disabled = true;
+      try {
+        await api(`/v1/people/${p.id}/signing`, { method: "POST", body: { action: "account", ...(alias ? { alias: alias.value.trim().toLowerCase() } : {}), ...(given ? { passwordGiven: true } : {}) } });
+        m.textContent = "处理中，约 1 分钟后自动更新"; m.className = "msg";
+        const path = `/v1/people/${p.id}`; await api(path).catch(() => {}); DIRTY = false; followUp(path);
+      } catch (e) { m.say(errText(e), true); b.disabled = false; }
+    } }, "重试开通");
+    return el("div", {}, alias || given ? el("div", { class: "form" }, alias ? el("label", {}, "账号用户名", alias) : null, given ? el("label", { class: "check wide" }, given, el("span", {}, "IT 已重置密码并交给本人")) : null) : null,
+      el("div", { class: "actions" }, b, m));
+  }
 
   // 协议 (12-20): the person's signed agreements (from their application and 补签), and the lead agreement 《负责人入职协议》
   // for someone who became a head after joining: sent automatically when a 新任负责人 change is approved or a 负责人-type

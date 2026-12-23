@@ -245,6 +245,7 @@
   const ERR = {
     left: "你已离任，工作台已关闭。如需证明，请联系人力资源部。",
     forbidden: "没有权限，请联系部门负责人。", not_found: "记录不存在，或你没有查看权限。", invalid: "请检查标红的字段。",
+    changed: "该记录刚被其他人修改，你的内容尚未保存。请先复制，再刷新页面重试。", offline: "网络连接失败，请检查网络后重试。", sharepoint_busy: "当前访问人数较多，请 1 分钟后重试。",
     internal: "操作失败，请稍后重试。", sharepoint_unavailable: "SharePoint 暂时无法连接，请稍后重试。",
     desk_not_open: "工作台试运行中，暂未对你开放。",
     too_soon: "发送过于频繁，请 1 分钟后重试。", code_expired: "验证码已过期，请重新获取。", code_locked: "验证码错误次数过多，请重新获取。",
@@ -292,13 +293,35 @@
   }
   async function call(path, { method = "GET", body } = {}) {
     const t = await accessToken();
-    const r = await fetch(CFG.api + path, {
-      method, headers: { Authorization: `Bearer ${t}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
-    });
-    if (r.status === 401) { store.clear(); await login(); return new Promise(() => {}); }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new ApiError(r.status, j.error || "internal", j.fields);
-    return j;
+    for (let i = 0; ; i++) {
+      const began = Date.now(); let r = null;
+      try {
+        r = await fetch(CFG.api + path, {
+          method, headers: { Authorization: `Bearer ${t}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
+        });
+      } catch { /* no answer: the network, or the gateway turned it away */ }
+      if (r?.status === 401) { store.clear(); await login(); return new Promise(() => {}); }
+      const j = r ? await r.json().catch(() => ({})) : {};
+      if (r?.ok) return j;
+      // Many people at once (12-23): what was turned away before anything ran is asked again, a little later each time.
+      // A read may always be repeated; a change only when the gateway itself refused it (then the answer has no `error`).
+      const refused = r && !j.error && (r.status === 429 || (r.status === 503 && Date.now() - began < 5000));
+      if (i < 4 && (refused || (method === "GET" && (!r || [429, 503].includes(r.status))))) {
+        const ms = 700 * 2 ** i * (0.75 + Math.random() * 0.5);
+        busy(1); try { await new Promise((ok) => setTimeout(ok, ms)); } finally { busy(-1); }
+        continue;
+      }
+      if (!r) throw new ApiError(0, "offline");
+      throw new ApiError(r.status, j.error || (refused ? "sharepoint_busy" : "internal"), j.fields);
+    }
+  }
+  // Shown while a refused request waits for its next try, once the wait is long enough to notice.
+  let WAITING = 0; let waitTimer = 0;
+  function busy(n) {
+    WAITING += n; clearTimeout(waitTimer);
+    let bar = document.getElementById("busyBar");
+    if (WAITING <= 0) { waitTimer = setTimeout(() => { if (WAITING <= 0) bar?.remove(); }, 400); return; }
+    if (!bar) waitTimer = setTimeout(() => { if (WAITING > 0 && !document.getElementById("busyBar")) { bar = el("p", { id: "busyBar", class: "busy-bar", role: "status" }, "访问人数较多，正在重试…"); document.body.append(bar); } }, 900);
   }
 
   // Memory cache of what the pages read, so going back to a page is instant. It lives only in this tab's memory:
@@ -1549,7 +1572,7 @@
         field("结束日期（选填）", el("input", { name: "expireOn", type: "date", value: a?.expireOn || "" })),
         check(el("input", { type: "checkbox", name: "pinned", checked: !!a?.pinned }), "置顶"));
       const m = msgLine();
-      const go = el("button", { class: "btn primary small", type: "button", onclick: () => act(go, m, () => { const d = formData(f); d.pinned = f.pinned.checked; return a ? api(`/v1/desk/announcements/${a.id}`, { method: "PATCH", body: d, form: f }) : api("/v1/desk/announcements", { method: "POST", body: d, form: f }); }, { ok: a ? "已保存" : "已发布" }) }, a ? "保存" : "发布");
+      const go = el("button", { class: "btn primary small", type: "button", onclick: () => act(go, m, () => { const d = formData(f); d.pinned = f.pinned.checked; if (a) d.ver = a.ver; return a ? api(`/v1/desk/announcements/${a.id}`, { method: "PATCH", body: d, form: f }) : api("/v1/desk/announcements", { method: "POST", body: d, form: f }); }, { ok: a ? "已保存" : "已发布" }) }, a ? "保存" : "发布");
       const off = a ? el("button", { class: "btn small", type: "button", onclick: (e) => act(e.currentTarget, m, () => api(`/v1/desk/announcements/${a.id}`, { method: "PATCH", body: { status: a.status === "撤下" ? "发布" : "撤下" } }), { ok: "已更新" }) }, a.status === "撤下" ? "重新发布" : "取消发布") : null;
       return [f, el("div", { class: "actions" }, go, off, m)];
     };
@@ -1889,7 +1912,7 @@
   }
   // A form with its save button and, for something already there, one that takes it out of use or brings it back.
   function editor(path, f, body, old, off) {
-    const m = msgLine(); const send = (extra) => () => api(old ? `${path}/${old.id}` : path, { method: old ? "PATCH" : "POST", body: { ...body(), ...extra }, form: f });
+    const m = msgLine(); const send = (extra) => () => api(old ? `${path}/${old.id}` : path, { method: old ? "PATCH" : "POST", body: { ...(old?.ver ? { ver: old.ver } : {}), ...body(), ...extra }, form: f });
     const go = el("button", { class: "btn primary small", type: "button", onclick: () => act(go, m, send({ status: old?.status }), { ok: "已保存" }) }, "保存");
     const flip = old && off ? el("button", { class: "btn small", type: "button", onclick: () => act(flip, m, send({ status: old.status === off.status ? off.back : off.status }), { ok: "已更新" }) }, old.status === off.status ? off.undo : off.label) : null;
     return [f, el("div", { class: "actions" }, go, flip, m)];
@@ -2039,7 +2062,7 @@
       const o = live ? opener("成员", () => { const b = el("div"); people(b); return b; }, "btn small text", "收起") : null;
       const ed = live ? opener("编辑", () => {
         const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() }, wide("用途", el("textarea", { name: "purpose", rows: 2, maxlength: 500 }, g.purpose)), field("结束日期（选填）", el("input", { type: "date", name: "endOn", value: g.endOn }))); const em = msgLine();
-        const go = el("button", { class: "btn primary small", type: "button", onclick: () => act(go, em, () => api(`/v1/desk/groups/${g.id}`, { method: "POST", body: { action: "edit", ...formData(f) }, form: f }), { ok: "已保存" }) }, "保存");
+        const go = el("button", { class: "btn primary small", type: "button", onclick: () => act(go, em, () => api(`/v1/desk/groups/${g.id}`, { method: "POST", body: { action: "edit", ver: g.ver, ...formData(f) }, form: f }), { ok: "已保存" }) }, "保存");
         return [f, el("div", { class: "actions" }, go, btn("停用", "close", `停用「${g.name}」？${isList ? "停用后成员将收不到邮件" : "停用后内容只读"}`, "danger"), em)];
       }) : null;
       return el("li", null, el("div", { class: "l1" }, el("span", null, g.name), live ? null : tag(g.status), o?.b, ed?.b, live || g.status === "建立中" ? null : g.status === "已停用" ? btn("启用", "reopen") : btn("重试", "retry")),
