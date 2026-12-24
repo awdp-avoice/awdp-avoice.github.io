@@ -127,7 +127,7 @@
     待确认: "warn", 待生效: "go", 已执行: "ok", 待复查: "warn", 保留: "ok", 移出: "stop", 有效: "ok", 作废: "stop",
     已提交: "new", 待原负责人审批: "go", 待新负责人审批: "go", 待人力负责人审批: "go", 待办理账号: "warn", 已完成: "ok", 驳回: "stop",
     在职: "ok", 休假: "warn", 离任: "stop", 待人力确认: "warn", 发布: "ok", 已撤下: "stop", 置顶: "new", 紧急: "warn",
-    治理机构: "stop", 部门: "go", 办公室: "new", 处: "wait",
+    治理机构: "stop", 执行机构: "go", 部门: "go", 办公室: "new", 处: "wait",
     "等 IT 加组": "warn", 生效: "ok", 已到期: "stop", 已撤销: "stop", 代理: "new", 已由规则接替: "stop", 规则: "go", 手动: "new", 临时例外: "warn",
     启用: "ok", 停用: "stop", 待启用: "warn",
     审批中: "go", 待办理: "warn", 已办结: "ok", 已退回: "warn", 进行中: "warn", 没到: "wait", 同意: "ok", 拒绝: "bad", 退回: "warn", 跳过: "stop", 已付款: "ok", 已盖章或签字: "ok", 已发出: "ok",
@@ -264,7 +264,7 @@
     file_too_large: "文件超过 4 MB，请压缩后重试。", file_type: "仅支持 PDF、JPG、PNG、Word、Excel、PPT。", too_many_files: "每个申请最多 10 个附件。", file_gone: "部分附件已失效，请移除后重新上传。", site_readers_unavailable: "站点服务暂时无法连接，请稍后重试。",
   };
   const FIELD = {
-    name_taken: "同级已有此名称。", parentId: "上级部门无效。", decision: "请填写决议编号或日期。",
+    name_taken: "同级已有此名称。", parentId: "上级部门无效。", unitKind: "只能在「部」和「执行机构」之间更改。", decision: "请填写决议编号或日期。",
     no_change: "没有修改内容。", intoId: "合并目标无效。", effectiveDate: "生效日期不能早于今天。", already: "状态未变化。", parent_inactive: "上级部门已停用，请先启用。",
     no_owner: "该资源未设置负责人，请联系 IT。", card: "请勿填写完整卡号，填写尾号即可。", expireOn: "请填写到期日期；长期有效的，续订方式请选「没有到期」。", renewal: "请选择续订方式。", ownerEmail: "负责人邮箱格式有误。", url: "链接须以 https:// 开头。", category: "请选择分类。", audience: "请选择可见范围。", ownerUnit: "请选择你负责的部门。",
     coOwner: "请选择第二位所有者。", coOwner_guest: "所有者须有 AWDPI 正式账号，请更换。", prefix: "地址只能包含小写字母、数字和连字符，以字母开头，3 到 32 位。", name_used: "名称已被使用，请更换。", endOn: "结束日期须晚于今天，最长 3 年。", members: "请选择成员，且不超过上限。",
@@ -996,7 +996,7 @@
   // ------------------------------------------------------------ 通讯录：组织架构
   // The changes keep the names the backend knows; the page shows these.
   const ORG_ACT = { 新增部门: "新建部门", 新增处: "新建下级部门", 改名: "重命名", 移动: "调整上级", 改设置: "设置", 合并: "合并", 停用: "停用", 恢复: "启用" };
-  const ORG_LEVEL = { 部门: "部", 处: "处", 办公室: "办公室", 治理机构: "治理机构" };
+  const ORG_LEVEL = { 部门: "部", 处: "处", 办公室: "办公室", 治理机构: "治理机构", 执行机构: "执行机构" }; // 执行机构 = a 部 under its own name (12-24)
   let ORG_SEL = null; let ORG_Q = ""; let ORG_OFF = false; const ORG_OPEN = new Set();
   async function pageOrg() {
     const [org, roleData] = await Promise.all([api("/v1/org"), api("/v1/roles").catch((e) => { if (e === STALE) throw e; return null; })]);
@@ -1026,7 +1026,7 @@
         if (!on(u) || (keep && !keep.has(u.id))) return;
         const ch = (kids.get(u.id) || []).filter((k) => on(k) && (!keep || keep.has(k.id)));
         const open = keep ? true : ORG_OPEN.has(u.id);
-        const kind = u.kind === "治理机构" || u.kind === "办公室" ? u.kind : "";
+        const kind = ["治理机构", "执行机构", "办公室"].includes(u.kind) ? u.kind : "";
         out.push(el("div", { class: `node d${Math.min(depth, 6)}${ORG_SEL === u.id ? " on" : ""}${u.active ? "" : " off"}` },
           el("button", { class: `caret${ch.length ? "" : " leaf"}`, type: "button", tabindex: ch.length ? null : "-1", "aria-expanded": ch.length ? String(open) : null, "aria-label": ch.length ? `${open ? "收起" : "展开"} ${u.name}` : null,
             onclick: () => { if (ORG_OPEN.has(u.id)) ORG_OPEN.delete(u.id); else ORG_OPEN.add(u.id); drawTree(); } }),
@@ -1048,7 +1048,7 @@
       if (!u) {
         const live = org.units.filter((x) => x.active);
         panel.replaceChildren(card(h2("组织概况"),
-          el("div", { class: "overview" }, ["治理机构", "部门", "办公室", "处"].map((k) => el("div", null, el("b", null, live.filter((x) => x.kind === k).length), el("span", null, ORG_LEVEL[k]))))));
+          el("div", { class: "overview" }, ["治理机构", "执行机构", "部门", "办公室", "处"].map((k) => el("div", null, el("b", null, live.filter((x) => x.kind === k).length), el("span", null, ORG_LEVEL[k]))))));
         return;
       }
       const parent = byId.get(u.parentId);
@@ -1076,7 +1076,7 @@
       if (kind === "新增部门" || kind === "新增处") {
         f.append(field("名称", el("input", { name: "name", maxlength: 60 })), field("英文名称", el("input", { name: "nameEn", maxlength: 120 })));
         if (kind === "新增部门") {
-          f.append(field("层级", sel("kind", ["部门", "办公室", "治理机构"].map((k) => [k, ORG_LEVEL[k]]))), field("上级部门", sel("parentId", [["", "无"], ...unitOpts((x) => x.kind !== "处")], u?.id || "")),
+          f.append(field("层级", sel("kind", ["部门", "执行机构", "办公室", "治理机构"].map((k) => [k, ORG_LEVEL[k]]))), field("上级部门", sel("parentId", [["", "无"], ...unitOpts((x) => x.kind !== "处")], u?.id || "")),
             field("Team 所在地区", sel("tenant", ["英国", "美国", "比利时", "澳洲"])), field("岗位编号前缀", el("input", { name: "prefix", maxlength: 8, placeholder: "PQ" }), "大写字母"));
         } else {
           f.append(el("input", { type: "hidden", name: "parentId", value: u.id }), field("频道类型", sel("channelType", ["标准", "私有"]), "标准：上级部门可见；私有：仅本部门可见"),
@@ -1089,6 +1089,7 @@
         f.append(field("新的上级部门", sel("parentId", [...topOpt, ...unitOpts((x) => !below(x) && x.id !== u.parentId && (u.kind !== "处" || x.kind !== "治理机构"))])));
       } else if (kind === "改设置") {
         if (u.kind === "处") f.append(field("频道类型", sel("channelType", ["标准", "私有"], u.channelType)), check(el("input", { type: "checkbox", name: "ownTeam", checked: u.ownTeamFlag }), "建立独立 Team"));
+        if (["部门", "执行机构"].includes(u.kind)) f.append(field("层级", sel("kind", ["部门", "执行机构"].map((k) => [k, ORG_LEVEL[k]]), u.kind)));
         if (u.kind !== "治理机构") f.append(field("Team 所在地区", sel("tenant", ["英国", "美国", "比利时", "澳洲"], u.tenant)));
         f.append(field("岗位编号前缀", el("input", { name: "prefix", value: u.prefix, maxlength: 8 })), field("排序", el("input", { name: "sort", type: "number", value: u.sort, min: 0 })));
         if (org.can.admin && u.kind !== "处") f.append(field("Team ID（选填）", el("input", { name: "teamId", value: u.team?.id || "", maxlength: 60 }), "关联已有 Team"));
@@ -1096,7 +1097,7 @@
         f.append(field("合并到", sel("intoId", unitOpts((x) => !below(x) && !mine(x)))));
       }
       f.append(field("生效日期", el("input", { name: "effectiveDate", type: "date", value: today(), min: today() })));
-      const top = u && ["部门", "办公室", "治理机构"].includes(u.kind);
+      const top = u && u.kind !== "处";
       const needDecision = kind === "新增部门" || ((kind === "停用" || kind === "合并") && top);
       f.append(wide(needDecision ? "决议编号或日期" : "决议编号或日期（选填）", el("input", { name: "decision", maxlength: 1000, placeholder: "例如：2026-12-20 理事会" })));
       const m = msgLine();
