@@ -406,42 +406,42 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
 .tline .i-pause, .tline.is-playing .i-play { display: none; }
 .tline.is-playing .i-pause { display: block; }
 
-/* About: how we're organized. Governance as a small drawn tree; the nine departments open like tabs. */
-.org { --g: 22px; --v: 36px; --ln: #dccab6; }
+/* About: how we're organized (chart of 2026-12-24). The board with its advisers beside it, two committees and the
+   Global Secretariat under it; the departments and offices follow as a table. */
+.org { --g: 22px; --v: 36px; --ln: #dccab6; --watch: #e0603a; }
 .gov { position: relative; display: grid; gap: var(--v); }
-.gov__top { display: flex; justify-content: center; }
-.gov__row { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--g); }
-/* The tree: plain tone blocks joined by lines. The board and the Chief Representatives are solid, with their layer named under the name. */
+.gov__top, .gov__row { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; gap: var(--g); }
+/* Plain tone blocks joined by lines. The board and the secretariat are solid, with their layer named under the name. */
 .gnode { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 78px; padding: 14px 16px; border-radius: 6px; background: var(--bg); text-align: center; }
 .gnode b { font: 600 16px/1.3 var(--f-d); }
-.gnode--sub { background: var(--sunk); }
 .gnode--main { min-width: 300px; padding: 18px 28px; background: var(--ink); color: #fff; }
 .gnode--main span { font: 600 14px/1.2 var(--f-t); color: rgba(255, 255, 255, .72); }
-.gnode--main b { font-size: 22px; }
-.gnode--chief { min-width: 0; padding-inline: 12px; background: var(--red-d); }
-.gnode--main b { white-space: nowrap; }
+.gnode--main b { font-size: 22px; white-space: nowrap; }
+.gov__top .gnode--main { grid-column: 2 / 5; justify-self: center; z-index: 1; }
+.gnode--aside { grid-column: 5; align-self: center; }
+.gnode--chief { min-width: 0; padding-inline: 8px; background: var(--red-d); }
+.gnode--chief b { font-size: 20px; }
 .gnode--chief span { color: rgba(255, 255, 255, .82); }
-/* connectors: Board → bus → four committees; trunk → Chief Representatives; Secretary and Audit → their departments */
-.gov__top .gnode::after, .gov__row:not(.gov__row--low)::before, .gov__row:not(.gov__row--low)::after,
-.gov__row:not(.gov__row--low) > .gnode::before, .gnode--has::after, .gnode--chief::after, .org__facts::after {
+/* connectors: board → advisers; board → bus → committees and secretariat; secretariat → facts; audit → what it oversees (dashed) */
+.gov__top .gnode::after, .gnode--aside::before, .gov__row::before, .gov__row > .gnode::before, .gnode--chief::after, .org__facts::after {
   content: ""; position: absolute; background: var(--ln); transform-origin: top; }
+.gnode--aside::before { right: 100%; top: 50%; width: calc(150% + 2 * var(--g)); height: 2px; margin-top: -1px; transform-origin: left; }
+.gov__top .gnode--aside::after { display: none; }
 .gov__top .gnode::after { left: 50%; top: 100%; width: 2px; height: calc(var(--v) / 2); margin-left: -1px; }
-.gov__row:not(.gov__row--low)::before { top: calc(var(--v) / -2 - 1px); left: calc(10% - .4 * var(--g)); right: calc(10% - .4 * var(--g)); height: 2px; transform-origin: center; }
-.gov__row:not(.gov__row--low)::after { left: 50%; top: calc(var(--v) / -2); bottom: calc(var(--v) * -1); width: 2px; margin-left: -1px; }
-.gov__row:not(.gov__row--low) > .gnode::before { left: 50%; bottom: 100%; width: 2px; height: calc(var(--v) / 2); margin-left: -1px; margin-bottom: 1px; }
-.gnode--has::after, .gnode--chief::after, .org__facts::after { left: 50%; top: 100%; width: 2px; height: var(--v); margin-left: -1px; }
-.gnode--has::after { margin-top: 1px; }
+.gov__row::before { top: calc(var(--v) / -2 - 1px); left: calc(10% - .4 * var(--g)); right: 50%; height: 2px; transform-origin: right; }
+.gov__row > .gnode::before { left: 50%; bottom: 100%; width: 2px; height: calc(var(--v) / 2); margin-left: -1px; margin-bottom: 1px; }
+.gnode--chief::after, .org__facts::after { left: 50%; top: 100%; width: 2px; height: var(--v); margin-left: -1px; }
+.gnode--audit::after { content: ""; position: absolute; left: 50%; top: 100%; height: calc(2 * var(--v) + 40px); border-left: 2px dashed var(--watch); margin-left: -1px; transform-origin: top; }
 @media (min-width: 681px) {
-  .js .gov .gnode::before, .js .gov .gnode::after, .js .gov .gov__row::before, .js .gov .gov__row::after, .js .org__facts::after { transform: scale(0); transition: transform .55s var(--ease); }
-  .js .gov__top .gnode::after { transition-delay: .2s; }
+  .js .gov .gnode::before, .js .gov .gnode::after, .js .gov .gov__row::before, .js .org__facts::after { transform: scale(0); transition: transform .55s var(--ease); }
+  .js .gov .gov__top .gnode::before, .js .gov .gov__top .gnode::after { transition-delay: .2s; }
   .js .gov .gov__row::before { transition-delay: .35s; }
-  .js .gov .gov__row > .gnode::before, .js .gov .gov__row::after { transition-delay: .5s; }
-  .js .gov .gnode--has::after { transition-delay: .75s; }
-  .js .gov .gnode--chief::after { transition-delay: .9s; }
+  .js .gov .gov__row > .gnode::before { transition-delay: .5s; }
+  .js .gov .gnode--audit::after, .js .gov .gnode--chief::after { transition-delay: .75s; }
   .js .org__facts::after { transition-delay: .3s; }
-  .js .gov.is-in .gnode::before, .js .gov.is-in .gnode::after, .js .gov.is-in .gov__row::before, .js .gov.is-in .gov__row::after, .js .org__facts.is-in::after { transform: none; }
+  .js .gov.is-in .gnode::before, .js .gov.is-in .gnode::after, .js .gov.is-in .gov__row::before, .js .org__facts.is-in::after { transform: none; }
 }
-.org__facts { position: relative; width: max-content; max-width: 100%; margin: var(--v) auto; padding: 4px 0; font-size: 18px; line-height: 1.4; text-align: center; }
+.org__facts { position: relative; z-index: 1; display: flow-root; background: var(--surface); width: max-content; max-width: 100%; min-height: 40px; margin: var(--v) auto; padding: 4px 0; font-size: 18px; line-height: 1.4; text-align: center; }
 .org__facts b { font: 700 30px/1 var(--f-d); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 /* Every department, one row each, like the table in an annual report: the department on a tinted tab at the left,
    its teams set out along a pale band in equal columns, split by dotted rules. Three groups, each one colour,
@@ -452,6 +452,11 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
 .ds__row { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); align-items: stretch; }
 .ds__name { display: flex; align-items: center; justify-content: center; min-height: 58px; padding: 12px 18px; border-top: 3px solid var(--c); border-radius: 8px 0 0 8px; background: color-mix(in srgb, var(--c) 40%, #fff); font: 600 18px/1.3 var(--f-d); text-align: center; color: var(--ink); }
 .ds__teams, .ds__none, .ds__offices { margin: 0; padding: 10px 24px; border-radius: 0 8px 8px 0; background: var(--c-t); }
+/* the four departments the Audit & Risk Committee oversees, in a dashed frame as on the chart */
+.ds__grp--watched { padding: 14px; border: 2px dashed var(--watch); border-radius: 14px; }
+.ds__note { margin: 0 0 2px; font: 600 14.5px/1.3 var(--f-t); color: #a63d1c; }
+.ds__name--has { flex-direction: column; gap: 3px; }
+.ds__name small { font: 500 13px/1.3 var(--f-t); color: var(--ink); }
 /* a department with no teams: the band stays, empty, so the rows still read as one table */
 .ds__teams { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: center; gap: 8px 0; }
 .ds__teams li { padding: 6px 12px; border-left: 2px dotted var(--c); font: 600 16px/1.35 var(--f-d); }
@@ -788,8 +793,10 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
   .gnode { min-height: 68px; padding: 12px 10px; border-radius: 14px; }
   .gnode b { font-size: 14px; }
   .gnode--main { min-width: 0; padding: 16px 22px 14px; }
-  .gov__top .gnode--main { min-width: 280px; }
+  .gov__top .gnode--main { min-width: 0; }
   .gnode--main b { font-size: 18px; }
+  .gnode--audit::after { display: none; }
+  .gnode--chief b { font-size: 15px; white-space: normal; text-wrap: balance; }
   .ds__name { min-height: 0; }
   .ds__teams { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ds__offices > li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -904,19 +911,19 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
   .dir .arrow { width: 36px; height: 36px; }
   .grid.g4:has(.dir) { gap: 12px; }
   .way__id { font-size: 19px; }
-  /* the tree becomes one indented column: Board, its committees (with their departments tucked under), then the Chief Representatives */
+  /* the tree becomes one indented column: board, advisers and committees, then the secretariat */
   .org { --v: 24px; }
   .gov { display: flex; flex-direction: column; gap: 10px; }
   .gov__top, .gov__row { display: contents; }
-  .gov__gap { display: none; }
-  .gnode { order: var(--o); margin-left: 28px; min-height: 0; padding: 13px 16px; text-align: left; }
+  .gnode { margin-left: 28px; min-height: 0; padding: 13px 16px; text-align: left; }
+  .gnode--aside { align-self: stretch; }
   .gnode b { font-size: 15.5px; }
-  .gnode--main, .gov__top .gnode--main { margin-left: 0; min-width: 0; height: 84px; text-align: center; }
-  .gnode--sub { margin-left: 58px; }
+  .gnode--main, .gov__top .gnode--main { align-self: stretch; margin-left: 0; min-width: 0; height: 84px; text-align: center; }
+  .gnode--chief b { font-size: 18px; }
   .gov::before { content: ""; position: absolute; left: 13px; top: 84px; bottom: 84px; width: 2px; background: var(--ln); }
-  .gov__top .gnode::after, .gov__row:not(.gov__row--low)::before, .gov__row:not(.gov__row--low)::after, .gnode--has::after { display: none; }
-  .gov__row:not(.gov__row--low) > .gnode::before { left: -15px; top: 50%; bottom: auto; width: 15px; height: 2px; margin: -1px 0 0; }
-  .gnode--sub::before { content: ""; position: absolute; left: -17px; top: -11px; width: 17px; height: calc(50% + 11px); border: solid var(--ln); border-width: 0 0 2px 2px; border-radius: 0 0 0 9px; }
+  .gov__top .gnode::after, .gov__row::before, .gnode--audit::after, .gov__row > .gnode--chief::before { display: none; }
+  .gnode--aside::before, .gov__row > .gnode::before { left: -15px; right: auto; top: 50%; bottom: auto; width: 15px; height: 2px; margin: -1px 0 0; }
+  .ds__grp--watched { padding: 10px; }
   .org__facts { font-size: 16px; }
   .org__facts b { font-size: 24px; }
   /* phone: the tab sits on top of its band */
