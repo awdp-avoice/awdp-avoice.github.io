@@ -254,3 +254,9 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 .filters.tight .grow { flex: 1 1 200px; }
 .ticks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; align-self: end; min-height: 36px; }
 .head > select { width: auto; margin-left: auto; } .head > select ~ .btn { margin-left: 0; }
+/* 问卷和报名 (12-24) */
+.sv-acts { margin: 0 0 16px; }
+.sv-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.sv-stats .bars li { grid-template-columns: minmax(0, 10em) minmax(0, 1fr) auto; }
+.sv-qs { margin: 0; padding-left: 1.6em; display: grid; gap: 8px; }
+.sv-note { margin-bottom: 14px; }
