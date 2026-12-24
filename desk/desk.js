@@ -2505,111 +2505,19 @@
   }
 
   // ------------------------------------------------------------ 问卷和报名 (12-24)
-  // Forms anybody with the link fills in on awdpi.org/form/. The backend (surveys.mjs) says what this person may do: `can`.
-  const SV = "/v1/desk/surveys";
-  const SV_TYPES = [["text", "单行文字"], ["long", "多行文字"], ["choice", "单选"], ["multi", "多选"], ["scale", "评分"], ["email", "邮箱"], ["phone", "电话"], ["number", "数字"], ["date", "日期"], ["file", "附件"], ["note", "说明文字"]];
-  // The first questions of a new form, in the form's own language: they are its content, so the page does not translate them.
-  const SV_START = {
-    signup: { name: "活动报名", zh: ["活动报名和通知", [["姓名", "text", 1], ["邮箱", "email", 1], ["参加方式", "choice", 1, ["线上", "线下"]], ["想了解的内容", "long"]]], en: ["event sign-up and updates about the event", [["Name", "text", 1], ["Email", "email", 1], ["How will you join?", "choice", 1, ["Online", "In person"]], ["What would you like to hear about?", "long"]]] },
-    feedback: { name: "活动反馈", zh: ["改进以后的活动", [["整体评价", "scale", 1], ["最有帮助的部分", "long"], ["从哪里得知这次活动", "choice", 0, ["官网", "公众号", "小红书", "朋友推荐"], 1], ["建议", "long"]]], en: ["improving our events", [["How was it overall?", "scale", 1], ["What helped you most?", "long"], ["How did you hear about it?", "choice", 0, ["Website", "WeChat", "Instagram", "A friend"], 1], ["Suggestions", "long"]]] },
-    blank: { name: "空白", zh: ["", [["", "text"]]], en: ["", [["", "text"]]] },
-  };
-  const svStart = (kind, lang) => { const [purpose, qs] = SV_START[kind][lang]; return { purpose, fields: qs.map(([label, type, required, options, other], i) => ({ key: `f${i + 1}`, label, type, required: !!required, ...(options ? { options } : {}), ...(other ? { other: true } : {}) })) }; };
+  // The list and the editor are in forms.js, the drawing of a form in /js/form.js. Both are read only when somebody opens them.
   const own = (v, cls) => el("span", { translate: "no", class: cls || null }, v); // people's words, never translated
-  async function pageSurveys(id, sub) {
-    if (id === "new") return surveyEdit(null, await api(`${SV}/options`));
-    if (id) { const d = await api(`${SV}/${id}`); return sub === "edit" ? surveyEdit(d, d) : sub ? surveyAnswer(d, sub) : surveyView(d); }
-    const r = await api(SV);
-    show(top(r.canAdd ? el("a", { class: "btn primary", href: "#/surveys/new" }, "新建") : null), card(null, r.surveys.length ? tbl([["名称", "id"], ["状态", "st"], ["回复数", "nowrap", true], ["截止日期", "nowrap", true]], r.surveys.map((s) => ({ href: `#/surveys/${s.id}`,
-      cells: [[el("a", { href: `#/surveys/${s.id}` }, own(s.name)), el("span", { class: "sub2" }, dots(s.unit, own(s.creator)))], tag(s.status), s.max ? `${s.count} / ${s.max}` : String(s.count), s.closeOn] }))) : empty("暂无问卷")));
-  }
-  const svValue = (f, v) => (v === undefined ? "" : Array.isArray(v) ? v.join("、") : f.type === "scale" ? `${v} / ${f.max}` : String(v));
-  const svLabel = (f) => [own(f.label), f.off ? el("small", { class: "muted" }, "（已移除）") : null];
-  const svCopy = (label, text, m, cls = "btn") => el("button", { class: cls, type: "button", onclick: () => navigator.clipboard?.writeText(text).then(() => m.say("已复制"), () => m.say("复制失败，请手动选择链接", true)) }, label);
-
-  function surveyView(d) {
-    const m = msgLine(); const can = d.can; const go = `#/surveys/${d.id}`; const asked = d.fields.filter((f) => f.type !== "note");
-    const send = (action, ask, extra = () => ({})) => (e) => { if (ask && !confirm(ask)) return null; const x = extra(); if (x === null) return null; return act(e.currentTarget, m, async () => { const r = await api(`${SV}/${d.id}`, { method: "POST", body: { action, ...x } }); if (r.deleted) location.hash = "#/surveys"; return r; }, { reload: action !== "delete", ok: (r) => (r.deleted ? "已删除" : `状态：${shown(r.status)}`) }); };
-    const b = (label, fn, cls = "") => el("button", { class: `btn${cls}`, type: "button", onclick: fn }, label);
-    const publish = d.status === "已截止" ? "重新开放" : "发布";
-    const acts = [d.status === "收集中" ? svCopy("复制链接", d.url, m, "btn primary") : null,
-      can.publish ? b(publish, send("publish", `${publish}「${d.name}」？任何有链接的人都能填写`), " primary") : can.submit ? b("提交发布", send("publish"), " primary") : null,
-      can.back ? b("退回", send("back", null, () => { const note = prompt("请填写退回原因"); return note === null ? null : { note }; })) : null, can.withdraw ? b("撤回", send("withdraw")) : null,
-      can.edit ? el("a", { class: "btn", href: `${go}/edit` }, "编辑") : null, el("a", { class: "btn", href: d.status === "收集中" ? d.url : `${d.url}&preview=1`, target: "_blank", rel: "noopener" }, d.status === "收集中" ? "打开" : "预览"),
-      can.close ? b("结束收集", send("close", "结束后不能再填写，结束？")) : null, can.remove ? b("删除", send("delete", d.answers.length ? `删除「${d.name}」和 ${d.answers.length} 份回复？` : `删除「${d.name}」？`), " danger") : null].filter(Boolean);
-    const facts = kv([["填写链接", d.status === "收集中" ? el("a", { href: d.url, target: "_blank", rel: "noopener", translate: "no" }, d.url) : ""], ["待处理", d.status === "待发布" && d.reviewer ? `待 ${d.reviewer} 发布` : ""], ["截止日期", d.closeOn], ["名额", d.max ? `${d.max}` : "不限"],
-      ["回复保留", d.gone !== null ? `已删除 ${d.gone} 份回复` : d.deleteOn ? `${d.deleteOn} 删除` : `截止 ${d.keep} 个月后删除`], ["收集目的", own(d.purpose)], ["协作人", d.editors.length ? own(d.editors.join("、")) : ""]]);
-    const bars = d.answers.length ? d.stats.filter((q) => q.answered).map((q) => { const most = Math.max(1, ...q.rows.map((x) => x.n)); const fig = el("span", { class: "bt", "aria-hidden": "true" });
-      return card(el("h2", null, own(q.label), el("small", null, q.average ? `平均 ${q.average}` : `${q.answered} 人回答`)), el("ul", { class: "bars" }, q.rows.map((x) => { const t = fig.cloneNode(); const i = el("i"); i.style.width = `${x.n ? Math.max(1.5, (x.n / most) * 100) : 0}%`; t.append(i); return el("li", null, el("span", { class: "bl" }, x.other ? "其他" : own(x.name)), t, el("b", { class: "num" }, String(x.n))); }))); }) : [];
-    const box = el("div"); const m2 = msgLine(); const search = el("input", { type: "search", placeholder: "搜索回复", "aria-label": "搜索回复" }); let rows = d.answers;
-    const text = (a, f) => (f.type === "file" ? a.files.filter((x) => x.key === f.key).map((x) => x.name).join("、") : svValue(f, a.values[f.key]));
-    const draw = () => {
-      const q = search.value.trim().toLowerCase(); rows = q ? d.answers.filter((a) => [a.no, ...asked.map((f) => text(a, f))].some((v) => v.toLowerCase().includes(q))) : d.answers;
-      const t = rows.length ? tbl([["编号", "id"], ["提交时间", "nowrap"], ...asked.map((f, i) => [svLabel(f), i < 3 ? "long" : "long x", f.label])], rows.slice(0, REC_MAX).map((a) => ({ href: `${go}/${a.id}`, cells: [el("a", { href: `${go}/${a.id}` }, a.no), fmtTime(a.at), ...asked.map((f) => { const v = text(a, f); return el("span", { class: "clip", title: v, translate: "no" }, v); })] }))) : empty(d.answers.length ? "没有符合条件的回复" : "暂无回复");
-      if (rows.length) t.firstChild.classList.add("rec"); box.replaceChildren(t, rows.length > REC_MAX ? el("p", { class: "sub" }, `显示最近 ${REC_MAX} 份，导出包含全部`) : "");
-    };
-    search.addEventListener("input", draw); draw();
-    const out = el("button", { class: "btn small", type: "button", onclick: () => act(out, m2, () => saveAnswers(d, asked, rows, text), { reload: false, ok: "已导出" }) }, "导出 Excel");
-    show(back("问卷和报名", "#/surveys"), head(own(d.name), tag(d.status)), el("p", { class: "sub" }, dots(d.unit, own(d.creator), fmtDay(d.created))), el("div", { class: "actions sv-acts" }, acts, m),
-      el("div", { class: "grid" }, stack("s12", card(h2("信息"), facts)), bars.length ? el("div", { class: "s12 sv-stats" }, bars) : null,
-        stack("s12", d.gone !== null || (!d.answers.length && ["草稿", "待发布"].includes(d.status)) ? card(h2("题目", asked.length), el("ol", { class: "sv-qs" }, asked.filter((f) => !f.off).map((f) => el("li", null, own(f.label), " ", el("small", { class: "muted" }, dots(SV_TYPES.find((t) => t[0] === f.type)[1], f.required ? "必填" : null), f.options ? own(` ${f.options.join(" / ")}`) : null)))))
-          : card(h2("收到的回复", d.answers.length, d.answers.length ? out : null), m2, d.answers.length > 5 ? el("div", { class: "filters tight" }, el("label", { class: "grow" }, search)) : null, box),
-          d.log ? card(null, el("details", null, el("summary", null, "操作日志"), el("p", { class: "pre-line muted" }, d.log))) : null)));
-  }
-  async function saveAnswers(d, asked, rows, text) {
-    const tr = window.AWDPI_TR || ((x) => x); const T = { number: "number", scale: "number", date: "date" };
-    const sheet = { name: d.name, cols: [[tr("编号"), "text", 16], [tr("提交时间"), "text", 18], ...asked.map((f) => [f.label, T[f.type] || "text", f.type === "long" ? 40 : 22])].map(([label, type, width]) => ({ label, type, width })),
-      rows: rows.map((a) => [a.no, fmtTime(a.at), ...asked.map((f) => (T[f.type] ? a.values[f.key] : text(a, f)))]) };
-    await api(`${SV}/${d.id}/export`, { method: "POST", body: { n: rows.length } });
-    const url = URL.createObjectURL(window.AWDPI_XLSX([sheet])); const a = el("a", { href: url, download: `${d.name.replace(/[\\/:*?"<>|]/g, " ")}_${today()}.xlsx` });
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-  }
-  function surveyAnswer(d, aid) {
-    const a = d.answers.find((x) => x.id === aid); if (!a) return show(back(d.name, `#/surveys/${d.id}`), card(null, empty("暂无回复")));
-    const m = msgLine(); const files = (f) => { const l = a.files.filter((x) => x.key === f.key); return l.length ? el("div", { class: "actions" }, l.map((x) => fileBtn(own(x.name), `${SV}/${d.id}/answers/${a.id}/files/${x.id}`, "small"))) : ""; };
-    const drop = el("button", { class: "btn small danger", type: "button", onclick: () => { if (confirm(`删除回复 ${a.no}？`)) act(drop, m, async () => { await api(`${SV}/${d.id}/answers/${a.id}`, { method: "POST", body: { action: "delete" } }); location.hash = `#/surveys/${d.id}`; }, { reload: false, ok: "已删除" }); } }, "删除回复");
-    show(back(own(d.name), `#/surveys/${d.id}`), head(a.no), el("p", { class: "sub" }, fmtTime(a.at)),
-      card(null, kv(d.fields.filter((f) => f.type !== "note").map((f) => [svLabel(f), f.type === "file" ? files(f) : own(svValue(f, a.values[f.key]) || "—", "pre-line")])), el("div", { class: "actions" }, drop, m)));
-  }
-
-  function surveyEdit(old, r) {
-    let touched = !!old; let kind = "signup";
-    const F = old ? { ...JSON.parse(JSON.stringify(old)), fields: old.fields.filter((f) => !f.off).map((f) => ({ ...f })) } : { name: "", intro: "", done: "", lang: I18N_EN ? "en" : "zh", closeOn: addDays(r.today, 30), max: null, keep: 6, editors: [], notify: true, ownerUnit: r.units[0]?.id || "", ...svStart(kind, I18N_EN ? "en" : "zh") };
-    const live = !!old?.answers.length; const m = msgLine(); const fieldBox = el("div"); const topBox = el("div", { class: "form cols" });
-    const on = (node, fn, ev = "input") => { node.addEventListener(ev, () => { touched = touched || ev === "input"; fn(node.type === "checkbox" ? node.checked : node.value); }); return node; };
-    const begin = () => { if (!touched) { Object.assign(F, svStart(kind, F.lang)); drawTop(); draw(); } }; // until something is typed, another start or language brings its own questions
-    let n = F.fields.length; const newKey = () => { do n++; while ([...F.fields, ...(old?.fields || [])].some((x) => x.key === `f${n}`)); return `f${n}`; };
-    const move = (i, d) => { const [x] = F.fields.splice(i, 1); F.fields.splice(i + d, 0, x); touched = true; draw(); };
-    const tool = (label, i, off, fn) => el("button", { class: "btn small text", type: "button", disabled: off, "aria-label": `题目 ${i + 1} ${label}`, onclick: fn }, label);
-    function draw() {
-      fieldBox.replaceChildren(...F.fields.map((x, i) => { const note = x.type === "note", opts = ["choice", "multi"].includes(x.type);
-        return el("fieldset", { class: "edit-row" }, el("legend", null, `题目 ${i + 1}`), el("span", { class: "tools" }, tool("上移", i, i === 0, () => move(i, -1)), tool("下移", i, i === F.fields.length - 1, () => move(i, 1)), tool("移除", i, F.fields.length < 2, () => { F.fields.splice(i, 1); touched = true; draw(); })),
-          el("div", { class: "form cols" }, note ? wide("内容", on(el("textarea", { name: `fields.${i}`, rows: 3, maxlength: 1000 }, x.label || ""), (v) => { x.label = v; })) : field("题目内容", on(el("input", { name: `fields.${i}`, maxlength: 200, value: x.label || "" }), (v) => { x.label = v; })),
-            field("类型", on(sel("", SV_TYPES, x.type), (v) => { x.type = v; if (["choice", "multi"].includes(v)) x.options ||= []; touched = true; draw(); }, "change"), live && old.fields.some((f) => f.key === x.key) ? "修改类型后，已有回复保留在原题目下" : null),
-            opts ? wide("选项", on(el("textarea", { rows: 4 }, (x.options || []).join("\n")), (v) => { x.options = v.split("\n").map((t) => t.trim()).filter(Boolean); }), "每行一个") : null,
-            x.type === "scale" ? field("分数", on(sel("", [["5", "1 到 5"], ["10", "1 到 10"]], String(x.max || 5)), (v) => { x.max = Number(v); }, "change")) : null,
-            note ? null : field("提示（选填）", on(el("input", { maxlength: 300, value: x.help || "" }), (v) => { x.help = v; })),
-            note ? null : el("div", { class: "ticks" }, check(on(el("input", { type: "checkbox", checked: !!x.required }), (v) => { x.required = v; touched = true; }, "change"), "必填"), opts ? check(on(el("input", { type: "checkbox", checked: !!x.other }), (v) => { x.other = v; touched = true; }, "change"), "可填写其他") : null))); }));
-    }
-    function drawTop() {
-      topBox.replaceChildren(...[old ? null : field("模板", on(sel("", Object.entries(SV_START).map(([k, v]) => [k, v.name]), kind), (v) => { if (touched && !confirm("更换模板会清空已填写的题目，更换？")) { drawTop(); return; } kind = v; touched = false; begin(); }, "change")),
-        field("名称", on(el("input", { name: "name", maxlength: 100, value: F.name }), (v) => { F.name = v; })), field("部门", on(sel("ownerUnit", r.units.map((u) => [u.id, u.name]), F.ownerUnit), (v) => { F.ownerUnit = v; }, "change"), "由部门负责人发布"),
-        field("表单语言", on(sel("lang", [["zh", "中文"], ["en", "English"]], F.lang), (v) => { F.lang = v; begin(); }, "change")), field("截止日期", on(el("input", { name: "closeOn", type: "date", value: F.closeOn, min: r.today, max: addDays(r.today, 366) }), (v) => { F.closeOn = v; }, "change")),
-        field("名额（选填）", on(el("input", { name: "max", inputmode: "numeric", value: F.max ?? "" }), (v) => { F.max = v.trim(); }), "满额后自动停止填写"), field("回复保留", on(sel("keep", [1, 3, 6, 12].map((k) => [k, `截止 ${k} 个月后删除`]), F.keep), (v) => { F.keep = Number(v); }, "change")),
-        field("收集目的", on(el("input", { name: "purpose", maxlength: 200, value: F.purpose }), (v) => { F.purpose = v; }), "显示在填写页"), wide("填写说明（选填）", on(el("textarea", { rows: 4, maxlength: 3000 }, F.intro), (v) => { F.intro = v; })),
-        wide("提交后显示（选填）", on(el("textarea", { rows: 2, maxlength: 1000 }, F.done), (v) => { F.done = v; })), wide("协作人（选填）", on(el("input", { name: "editors", value: F.editors.join(", ") }), (v) => { F.editors = v.split(/[;,，；\s]+/).filter(Boolean); }), "填写工作邮箱，可编辑和查看回复，多人用逗号分隔"),
-        check(on(el("input", { type: "checkbox", checked: F.notify }), (v) => { F.notify = v; }, "change"), "有新回复时每天邮件提醒")].filter(Boolean));
-    }
-    drawTop(); draw();
-    const all = el("form", { class: "stack", onsubmit: (e) => e.preventDefault() }, card(h2("基本信息"), topBox),
-      card(h2("题目"), el("p", { class: "note sv-note" }, "请勿收集证件、银行、健康或求助者信息"), fieldBox, el("div", { class: "actions" }, el("button", { class: "btn small", type: "button", onclick: () => { F.fields.push({ key: newKey(), label: "", type: "text", required: false }); touched = true; draw(); fieldBox.lastChild.querySelector("input")?.focus(); } }, "添加题目"))));
-    const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, async () => { const x = await api(old ? `${SV}/${old.id}` : SV, { method: old ? "PATCH" : "POST", form: all, body: F }); setTimeout(() => { location.hash = `#/surveys/${x.id}`; }, 500); return x; }, { reload: false, ok: "已保存" }) }, "保存");
-    show(back(old ? own(old.name) : "问卷和报名", old ? `#/surveys/${old.id}` : "#/surveys"), head(old ? "编辑表单" : "新建表单"), all, el("div", { class: "actions" }, go, m));
-  }
+  let FORMS = null;
+  const asset = (n) => new Promise((ok, no) => { n.addEventListener("load", ok); n.addEventListener("error", () => { n.remove(); no(new Error("页面文件没有加载成功，请检查网络后重试。")); }); document.head.append(n); });
+  const forms = () => (FORMS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/css/form.css?v=1" })), asset(el("link", { rel: "stylesheet", href: "/desk/forms.css?v=1" })), asset(el("script", { src: "/js/form.js?v=1" }))]).then(() => asset(el("script", { src: "/desk/forms.js?v=1" }))).then(() => window.AWDPIForms({
+    el, api, call, forget, refreshHome, show, act, msgLine, fileBtn, own, tag, dots, shown, fmtTime, addDays, top, EN: I18N_EN, route: () => route(),
+  })).catch((e) => { FORMS = null; throw e; }));
+  async function pageSurveys(id, a, b) { const seq = SEQ; const f = await forms(); if (seq !== SEQ) throw STALE; return f.page(id, a, b); }
+  async function pageFill(code, mode) { const seq = SEQ; const f = await forms(); if (seq !== SEQ) throw STALE; return f.fill(code || "", mode); }
 
   // ------------------------------------------------------------ router
   const PAGES = { "": pageHome, me: pageMe, people: pagePeople, org: pageOrg, it: pageIT, requests: pageRequests, approvals: pageApprovals, reviews: pageReviews, tenants: pageTenants, news: pageNews,
-    links: () => { location.replace("#/"); }, calendar: pageCalendar, assets: pageAssets, groups: pageGroups, board: pageBoard, hours: pageHours, publish: pagePublish, surveys: pageSurveys, files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
+    links: () => { location.replace("#/"); }, calendar: pageCalendar, assets: pageAssets, groups: pageGroups, board: pageBoard, hours: pageHours, publish: pagePublish, surveys: pageSurveys, fill: pageFill, files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
   // The tab an address belongs to, and whether it is a page under a tab (a form, one record) rather than the tab itself.
   function whereIs([a = "", b = "", c = ""]) {
     const tab = `${a}-${b}`; const isTab = MENU.some((m) => m.tabs?.some((t) => t[0] === tab));
@@ -2624,9 +2532,11 @@
   let WARMED = false;
   async function route(opt = {}) {
     const seq = ++SEQ; USED = new Set(); QUIET = !!opt.quiet;
-    closeMenu();
+    closeMenu(); if (FORMS) FORMS.then((f) => f.leave()).catch(() => {});
     const [path] = (location.hash.replace(/^#/, "") || "/").split("?");
     const parts = path.split("/").filter(Boolean);
+    // The form editor, and a form being filled in, have the whole window.
+    document.body.classList.toggle("fe-on", parts[0] === "fill" || (parts[0] === "surveys" && !!parts[1]));
     let [key, detail] = whereIs(parts); DETAIL = detail;
     if (key.startsWith("requests") && !detail) REQ_TAB = `#${path}`;
     setNav(key);
@@ -2635,7 +2545,7 @@
     const timer = SKEL = QUIET ? null : setTimeout(() => { if (seq === SEQ) skeleton(); }, 150);
     try {
       if (!page) { DETAIL = true; return show(head("页面不存在"), card(null, el("a", { class: "btn", href: "#/" }, "返回首页"))); }
-      if (!HOME && parts[0]) {
+      if (!HOME && parts[0] && parts[0] !== "fill") {
         prefetch(PAGE_DATA[itemOf(key).tabs[0][0]] || []); HOME = await api("/v1/desk/home"); drawShell();
         [key, DETAIL] = whereIs(parts); if (key !== CUR) setNav(key); // some places depend on what the person may see
       }
