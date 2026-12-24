@@ -135,7 +135,13 @@ details.menu > .actions { flex-basis: 100%; margin-top: 0; }
 /* 所在地、电话 (12-18): two boxes side by side, each a search box with its list under it. */
 .form .field > span { display: block; }
 .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-.pair.phone { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.pair.phone { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; }
+.phone-rows { display: grid; gap: 12px; }
+.phone-row > small { display: block; margin-top: 6px; font-size: 13px; font-weight: 400; color: var(--muted); line-height: 1.5; }
+.phone-row > small:empty { display: none; }
+.phone-row > small.err { color: var(--bad-text); font-weight: 700; }
+.phone-row .btn { height: 40px; }
+.phones > .btn { margin-top: 12px; }
 .pick { position: relative; min-width: 0; }
 .pick-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 280px; overflow-y: auto; margin: 0; padding: 6px; list-style: none;
   background: var(--sheet); border: 1px solid var(--control); border-radius: var(--r-ctl); box-shadow: 0 8px 24px rgba(38, 24, 14, .12); }   /* a floating list */  /* taste-skill-ignore */
@@ -144,7 +150,7 @@ details.menu > .actions { flex-basis: 100%; margin-top: 0; }
 .pick-list li[aria-selected="true"] { background: var(--active); }
 .pick-list li:hover { background: var(--hover); }
 .pick-list li.none { color: var(--muted); cursor: default; background: none; }
-@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } .pair.phone { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } }
+@media (max-width: 640px) { .pair { grid-template-columns: minmax(0, 1fr); } .pair.phone { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } .phone-row .btn { grid-column: 1 / -1; justify-self: start; height: 32px; } }
 
 /* 角色与授权, 文件 (12-19): blocks per role or unit, a scrollable list of unit checkboxes. */
 .role-block + .role-block { margin-top: 22px; }

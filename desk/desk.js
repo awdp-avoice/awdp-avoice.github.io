@@ -274,8 +274,8 @@
     closeOn: "截止日期须在今天起 1 年内。", max: "名额须为 1 到 5000。", editors: "协作人须为在职成员的工作邮箱。", questions: "至少添加一道题目。", questions_long: "题目和选项过多，请精简或分成两份。", sensitive: "公开表单不能收集证件、银行、密码、健康或受害经历信息。", survey_state: "状态已变化，请刷新页面。",
     form_in_use: "该表单已启用，请先停用。", table: "请填写能查看多维表格的成员邮箱。", steps_all_when: "至少一个步骤的触发条件须为「始终」。", need_entity: "使用「机构负责人」时，表单须包含「机构」字段。", form_name_taken: "已有同名表单。", fields: "至少添加一个字段。", steps: "至少添加一个步骤。",
     legalNameZh: "中文法定姓名不能包含数字或符号。", givenNameEn: "英文名格式有误，请使用拉丁字母。",
-    familyNameEn: "英文姓格式有误，请使用拉丁字母。", deptId: "请选择部门。", role: "请选择岗位。", startDate: "开始日期不能晚于今天。",
-    location: "请从列表中选择国家和城市。", phone: "请选择国家或地区，并填写正确的手机号。",
+    familyNameEn: "英文姓格式有误，请使用拉丁字母。", deptId: "请选择部门。", role: "请选择岗位。", extra: "兼任岗位须选择部门和岗位，不能重复，最多 5 个。", startDate: "开始日期不能晚于今天。",
+    location: "请从列表中选择国家和城市。", phone: "请选择国家或地区，并填写正确的手机号，最多 5 个。",
     confirmed: "请勾选确认姓名。", reason: "请填写原因。", what: "请填写申请内容。", description: "请填写问题描述。", resourceId: "请选择申请对象。",
     guestName: "请填写访客姓名。", guestEmail: "访客邮箱有误，请填写外部邮箱。",
     scopeKind: "请选择范围。", units: "请选择你负责的部门。", entity: "请选择机构。", end: "结束日期须晚于今天，角色最长 24 个月，代理最长 3 个月。",
@@ -673,10 +673,28 @@
     return group("所在地（选填）", el("div", { class: "pair" }, hidden, ctry.el, city.el), hint, "wide");
   }
 
-  // The phone: country (its calling code) + the mobile number. A leading trunk 0 (UK 07…) or the code typed again is
-  // dropped. Returns the field; check() says "" (empty), "+…" (valid) or null (wrong), and shows why under the field.
+  // Phones: up to MAX_PHONES numbers (12-24), one row each; saved in one text, joined with 「；」. "?" stands for a row that
+  // is not right yet, so the form does not send it.
+  const MAX_PHONES = 5;
   function phoneField(current, C) {
     const hidden = el("input", { type: "hidden", name: "phone", value: current || "" });
+    const rows = []; const list = el("div", { class: "phone-rows" });
+    const sum = () => { const v = rows.map((r) => r.value).filter(Boolean); hidden.value = v.includes("?") ? "?" : [...new Set(v)].join("；"); };
+    const sync = () => { add.hidden = rows.length >= MAX_PHONES; rows.forEach((r) => { r.gone.hidden = rows.length < 2; }); };
+    const row = (v, focus) => {
+      const r = phoneRow(v, C, sum); rows.push(r);
+      r.gone = el("button", { class: "btn small", type: "button", "aria-label": "移除手机号", onclick: () => { rows.splice(rows.indexOf(r), 1); r.el.remove(); sum(); sync(); add.focus(); } }, "移除");
+      r.line.append(r.gone); list.append(r.el); sync(); if (focus) r.first.focus();
+    };
+    const add = el("button", { class: "btn small", type: "button", onclick: () => row("", true) }, "添加手机号");
+    const old = String(current || "").split("；").map((x) => x.trim()).filter(Boolean);
+    (old.length ? old : [""]).forEach((v) => row(v)); // hidden keeps the saved text until something changes
+    return group("手机（选填）", el("div", { class: "phones" }, hidden, list, add), null, "wide");
+  }
+  // One number: country (its calling code) + the mobile number. A leading trunk 0 (UK 07…) or the code typed again is
+  // dropped. value: "" (empty), "+…" (valid), "?" (wrong, with the reason under it) or an old text nobody touched.
+  function phoneRow(current, C, changed) {
+    const out = { value: current || "" };
     const note = el("small", null, "");
     let x = null;
     const num = el("input", { type: "tel", inputmode: "tel", autocomplete: "tel-national", "aria-label": "手机号", placeholder: "手机号", maxlength: 20 });
@@ -704,15 +722,18 @@
     // While typing a number that is still too short, only say how long it should be; the red line comes on leaving the box.
     const update = (live) => {
       const r = read();
-      if (r.err) { hidden.value = "?"; const soft = live && r.short && x; note.textContent = soft ? want(x) : r.err; note.className = soft ? "" : "err"; }
-      else { hidden.value = r.v; note.className = ""; note.textContent = r.v || (x ? want(x) : ""); }
+      if (r.err) { out.value = "?"; const soft = live && r.short && x; note.textContent = soft ? want(x) : r.err; note.className = soft ? "" : "err"; }
+      else { out.value = r.v; note.className = ""; note.textContent = r.v || (x ? want(x) : ""); }
+      if (live !== null) changed();
     };
     num.addEventListener("input", () => { num.classList.remove("bad-field"); update(true); });
     num.addEventListener("blur", () => update(false));
     // An old free-text number that fits no rule stays as it is until the person changes it.
     if (current && !old) { num.value = current; note.textContent = `原内容「${current}」格式有误，请重新填写`; }
-    else if (old) update();
-    return group("手机（选填）", el("div", { class: "pair phone" }, hidden, code.el, num), note, "wide");
+    else if (old) update(null);
+    out.line = el("div", { class: "pair phone" }, code.el, num); out.first = code.input;
+    out.el = el("div", { class: "phone-row" }, out.line, note);
+    return out;
   }
   // Before sending: "?" marks a country picked without a city, or a phone number that does not fit.
   const contactErrors = (d) => [d.location === "?" ? "location" : null, d.phone === "?" ? "phone" : null].filter(Boolean);
@@ -732,9 +753,11 @@
       roleSel.replaceChildren(...(roles.length === 1 ? [] : [el("option", { value: "" }, roles.length ? "请选择" : "请先选择部门")]), ...roles.map((x) => el("option", { value: x.id }, x.name)));
       roleSel.disabled = !roles.length;
     });
+    const posts = AWDPIRoles.posts(el, { units: r.units.map((u) => ({ id: u.id, name: u.label })), rolesOf: (id) => r.units.find((u) => u.id === id)?.roles });
     const fb = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
       field("部门", deptSel, "列表中没有时，请联系人力资源部"),
-      field("岗位", roleSel),
+      field("岗位", roleSel, "有多个岗位时，这里选主岗"),
+      posts.el,
       field("开始日期（选填）", el("input", { name: "startDate", type: "date", max: today() })));
     const fc = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
       field("常用名（选填）", el("input", { name: "preferredName", maxlength: 60 })),
@@ -757,13 +780,14 @@
       const bad = nameErrors(d, true);
       if (!d.deptId) bad.push("deptId");
       if (!d.role) bad.push("role");
+      if (!posts.check(d.role)) bad.push("extra");
       bad.push(...contactErrors(d));
-      markForms(forms, bad);
+      markForms(forms, bad); posts.check(d.role); // marks its own rows, after the form's marks are cleared
       if (bad.length) return m.say(bad.map((f) => FIELD[f]).filter(Boolean).join(" ") || ERR.invalid, true);
       m.say("");
       show(top(), card(h2("核对法定姓名"),
         nameCheck({ zh: d.legalNameZh, given: d.givenNameEn, family: d.familyNameEn },
-          () => api("/v1/desk/me/profile", { method: "POST", body: { ...d, roleId: d.role, role: undefined, confirmed: true } }).catch((e) => { markForms(forms, e.fields); throw e; }),
+          () => api("/v1/desk/me/profile", { method: "POST", body: { ...d, roleId: d.role, role: undefined, extra: posts.value(), confirmed: true } }).catch((e) => { markForms(forms, e.fields); throw e; }),
           back, (x) => `已提交，待人力资源部审批。你的 NetID：${x.netId}`)));
     } }, "下一步");
     back();
@@ -2365,6 +2389,7 @@
         ...list.map((x) => el("option", { value: x.id }, ["负责人", "管理层"].includes(x.kind) && !x.name.includes(x.kind) ? `${x.name}（${x.kind}）` : x.name)));
       roleSel.disabled = !list.length;
     });
+    const posts = AWDPIRoles.posts(el, { units: o.departments.filter((d) => (o.roles[d.id] || []).length), rolesOf: (id) => o.roles[id] });
     const psych = el("input", { type: "checkbox", name: "psych", value: "1" });
     const qual = wide("专业资质", el("input", { name: "qualification", maxlength: 250 }), "执照名称和编号，没有请填写「无」");
     qual.hidden = true;
@@ -2372,7 +2397,7 @@
     const entitySel = sel("entity", [["", "请选择"], ...C.entity]);
     const typeSel = sel("personType", [["", "请选择"], ...C.personType]);
     const fb = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
-      field("部门", deptSel), field("岗位", roleSel, "负责人岗位需另签《负责人入职协议》"),
+      field("部门", deptSel), field("岗位", roleSel, "有多个岗位时，这里选主岗。负责人岗位须选为主岗，并另签《负责人入职协议》"), posts.el,
       field("签约机构", entitySel), field("人员类型", typeSel),
       field("开始日期", el("input", { name: "startDate", type: "date", value: today(), min: addDays(today(), -30) })),
       field("适应期", sel("probation", C.probation, "三个月")),
@@ -2415,7 +2440,7 @@
     const m = msgLine();
     const body = (extra) => {
       const d = Object.assign({}, ...forms.map(formData));
-      return { ...d, psych: psych.checked, qualification: psych.checked ? d.qualification : "", termEnd: d.termEnd || "", ...extra };
+      return { ...d, extra: posts.value(), psych: psych.checked, qualification: psych.checked ? d.qualification : "", termEnd: d.termEnd || "", ...extra };
     };
     const page = [
       back("通讯录", "#/people"), head("添加成员"),
@@ -2447,6 +2472,7 @@
           el("a", { class: "btn primary", href: "#/onboard", onclick: () => setTimeout(() => route(), 0) }, "继续添加"))));
     }
     const preview = async () => {
+      if (!posts.check(roleSel.value)) return m.say(FIELD.extra, true);
       m.say(""); next.disabled = true;
       try {
         const pv = await api("/v1/desk/onboard", { method: "POST", body: body({ preview: true, duplicateOk: dupOk }) });
@@ -2454,7 +2480,7 @@
         const m2 = msgLine();
         const go = el("button", { class: "btn primary", type: "button", onclick: () => submit(go, m2) }, "确认并发送协议");
         show(back("通讯录", "#/people"), head("核对信息"), el("p", { class: "sub" }, "确认后立即发送协议"), card(h2(pv.title),
-          kv([["部门", pv.unit], ["岗位", ["负责人", "管理层"].includes(pv.roleKind) && !pv.role.includes(pv.roleKind) ? `${pv.role}（${pv.roleKind}）` : pv.role], ["签约机构", pv.entity], ["人员类型", pv.personType],
+          kv([["部门", pv.unit], ["岗位", ["负责人", "管理层"].includes(pv.roleKind) && !pv.role.includes(pv.roleKind) ? `${pv.role}（${pv.roleKind}）` : pv.role], ["兼任", (pv.extra || []).map((x) => `${x.unit} · ${x.role}`).join("、")], ["签约机构", pv.entity], ["人员类型", pv.personType],
             ["账号", pv.account], ["协议", pv.agreements.map((k) => `《${k}》`).join("")],
             ["临时版本", pv.interim.length ? pv.interim.map((k) => `《${k}》`).join("") : ""],
             ["待定内容", pv.pending.join("、")]]),

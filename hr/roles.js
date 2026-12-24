@@ -146,5 +146,48 @@ window.AWDPIRoles = (() => {
     }));
   }
 
-  return { block, waiting, errText };
+  // 兼任 (12-24): more positions for one person, one row each, up to MAX_POSTS. units: [{ id, name }] that have positions;
+  // rolesOf(unitId) → [{ id, name, kind }]; value: [{ deptId, roleId | role }] to start with. The main position is not here.
+  // → { el, value(): [{ deptId, roleId }] (rows left empty are dropped), check(mainRoleId): marks what is wrong, true when fine }
+  const MAX_POSTS = 5;
+  function posts(el, { units, rolesOf, value = [], onChange = () => {} }) {
+    const rows = []; const list = el("div", { class: "post-rows" });
+    const add = el("button", { class: "btn small", type: "button", onclick: () => { row({}, true); onChange(); } }, "添加兼任岗位");
+    const opt = (v, t) => el("option", { value: v }, t);
+    const label = (x) => (["负责人", "管理层"].includes(x.kind) && !x.name.includes(x.kind) ? `${x.name}（${x.kind}）` : x.name);
+    const sync = () => { add.hidden = rows.length >= MAX_POSTS; };
+    function row(v, focus) {
+      const dept = el("select", {}, opt("", "请选择"), units.map((u) => opt(u.id, u.name)));
+      const role = el("select", {});
+      const fillRoles = (want) => {
+        const rs = rolesOf(dept.value) || [];
+        role.replaceChildren(...(rs.length === 1 ? [] : [opt("", dept.value ? "请选择" : "请先选择部门")]), ...rs.map((x) => opt(x.id, label(x))));
+        role.disabled = !rs.length;
+        const hit = rs.find((x) => x.id === want || x.name === want); if (hit) role.value = hit.id;
+      };
+      dept.value = v.deptId || ""; fillRoles(v.roleId || v.role);
+      const r = { dept, role };
+      const gone = el("button", { class: "btn small", type: "button", onclick: () => { rows.splice(rows.indexOf(r), 1); box.remove(); sync(); onChange(); add.focus(); } }, "移除");
+      const box = el("div", { class: "post-row" }, el("label", {}, "兼任部门", dept), el("label", {}, "兼任岗位", role), gone);
+      dept.addEventListener("change", () => { fillRoles(); dept.classList.remove("bad-field"); onChange(); });
+      role.addEventListener("change", () => { role.classList.remove("bad-field"); onChange(); });
+      rows.push(r); list.append(box); sync(); if (focus) dept.focus();
+    }
+    value.forEach((v) => row(v)); sync();
+    return {
+      el: el("div", { class: "posts wide" }, list, add),
+      value: () => rows.filter((r) => r.dept.value || r.role.value).map((r) => ({ deptId: r.dept.value, roleId: r.role.value })),
+      // Rows with a unit but no position, or a position chosen twice (main: the main position's id).
+      check(main) {
+        const seen = new Set([main].filter(Boolean)); let ok = true;
+        for (const r of rows) {
+          const half = !!r.dept.value && !r.role.value; const twice = !!r.role.value && seen.has(r.role.value); if (r.role.value) seen.add(r.role.value);
+          r.role.classList.toggle("bad-field", half || twice); if (half || twice) ok = false;
+        }
+        return ok;
+      },
+    };
+  }
+
+  return { block, waiting, errText, posts };
 })();

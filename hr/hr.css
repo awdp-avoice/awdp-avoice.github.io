@@ -248,6 +248,12 @@ input:disabled, select:disabled, textarea:disabled { background: var(--panel); c
 label.check > small { grid-column: 2; }
 .form label.check { align-self: end; padding-bottom: 10px; }
 .form label.check.wide { align-self: start; padding-bottom: 0; }
+/* 兼任岗位, 多个手机号 (12-24): one row each, 移除 at the end */
+.post-rows { display: grid; gap: 14px; }
+.post-rows:not(:empty) + .btn { margin-top: 14px; }
+.post-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: end; }
+.post-row .btn { justify-self: start; }
+@container (min-width: 540px) { .post-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px 20px; } .post-row .btn { height: 40px; } }
 .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 .actions > input, .actions > select { width: auto; flex: 1 1 200px; max-width: 320px; }
 .actions > input[type="file"] { max-width: 300px; }
