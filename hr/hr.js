@@ -1440,9 +1440,9 @@
   const choose = (list, value, first = "请选择") => el("select", {}, first ? el("option", { value: "" }, first) : null,
     list.map((x) => { const [v, t] = Array.isArray(x) ? x : [x, x]; return el("option", { value: v, selected: String(v) === String(value || "") }, t); }));
   const errText = (e) => e.message + (e.fields?.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : "");
-  const postThen = (btn, m, path, body, ok) => async () => {
+  const postThen = (btn, m, path, body, ok, after = () => route({ quiet: true })) => async () => {
     btn.disabled = true;
-    try { const r = await api(path, { method: "POST", body: body() }); m.textContent = typeof ok === "function" ? ok(r) : ok; m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
+    try { const r = await api(path, { method: "POST", body: body() }); m.textContent = typeof ok === "function" ? ok(r) : ok; m.className = "msg ok"; setTimeout(after, 900); }
     catch (e) { m.textContent = errText(e); m.className = "msg bad"; btn.disabled = false; }
   };
   // A <select> of a unit's roles in 岗位清单 (12-18); refill(unitId) when the unit changes.
@@ -1497,11 +1497,13 @@
     const m = el("p", { class: "msg", role: "status" });
     const ok = el("button", { class: "btn primary", type: "button" }, "同意");
     ok.addEventListener("click", (e) => { if (!posts.check(role.value)) { m.textContent = "兼任岗位须选择部门和岗位，不能重复"; m.className = "msg bad"; return; } return send(e); });
+    // A 超级管理员 outside HR no longer sees the record once it is decided: back to the list.
+    const decided = () => { if (ME.hrPeople) route({ quiet: true }); else location.hash = "#/people"; };
     const send = postThen(ok, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "confirm", entity: entity.value, personType: type.value,
       deptId: dept.value, roleId: role.value, extra: posts.value(), startDate: start.value, probation: prob.value, termEnd: term.value, makeHead: !headRow.hidden && !headBox.disabled && headBox.checked }),
-      (r) => (r.lead?.state === "待发" ? "已同意，《负责人入职协议》暂未发送，请在「协议」中查看" : r.lead?.state === "已发" ? "已同意，《负责人入职协议》已发送给本人" : "已同意"));
+      (r) => (r.lead?.state === "待发" ? "已同意，《负责人入职协议》暂未发送，请在「协议」中查看" : r.lead?.state === "已发" ? "已同意，《负责人入职协议》已发送给本人" : "已同意"), decided);
     const no = el("button", { class: "btn danger", type: "button" }, "拒绝");
-    no.addEventListener("click", (e) => { if (!note.value.trim()) { m.textContent = "请填写拒绝原因"; m.className = "msg bad"; return; } if (confirm("确认拒绝？拒绝后，本人不能再次提交人员档案。")) postThen(no, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "reject", note: note.value }), "已拒绝")(e); });
+    no.addEventListener("click", (e) => { if (!note.value.trim()) { m.textContent = "请填写拒绝原因"; m.className = "msg bad"; return; } if (confirm("确认拒绝？拒绝后，本人不能再次提交人员档案。")) postThen(no, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "reject", note: note.value }), "已拒绝", decided)(e); });
     return el("section", { class: "card accent" }, el("h2", {}, "待审批档案"),
       el("p", { class: "muted small" }, "由本人提交。请核对部门和岗位，并补充以下信息。"),
       el("div", { class: "form" }, el("label", {}, "签约机构", entity), el("label", {}, "人员类型", type), el("label", {}, "部门", dept),
