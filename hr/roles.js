@@ -7,7 +7,7 @@ window.AWDPIRoles = (() => {
   const KINDS = ["成员", "负责人", "顾问", "管理层"];
   const ERR = {
     mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。",
-    forbidden: "没有权限，请联系人力资源部。", not_found: "岗位不存在，请刷新页面。", not_open: "该申请已处理。", already: "状态未变化。",
+    forbidden: "没有权限，请联系人力资源与行政部。", not_found: "岗位不存在，请刷新页面。", not_open: "该申请已处理。", already: "状态未变化。",
     role_in_use: "该岗位已有任职或招募记录，不能删除，可以停用。",
     pending_exists: "该岗位已有一项待审批的申请。", invalid: "请检查填写内容。",
   };
@@ -50,7 +50,7 @@ window.AWDPIRoles = (() => {
       const note = can.propose ? el("input", { maxlength: 500, "aria-label": "原因（选填）" }) : null;
       const m = msg();
       const save = button(saveText, () => run(save, m, () => onSave({ name: name.value, nameEn: nameEn.value, kind: kind.value, note: note?.value || "" }),
-        (x) => (x.status === "待确认" ? "已提交，待人力资源部审批" : x.people || x.jobs ? `已保存，同步更新 ${x.people || 0} 份档案、${x.jobs || 0} 个招募岗位` : "已保存")), "primary");
+        (x) => (x.status === "待确认" ? "已提交，待人力资源与行政部审批" : x.people || x.jobs ? `已保存，同步更新 ${x.people || 0} 份档案、${x.jobs || 0} 个招募岗位` : "已保存")), "primary");
       const f = el("div", { class: "role-form" },
         el("div", { class: "form" },
           el("label", null, "岗位名称", name), el("label", null, "英文名", nameEn, el("small", null, "用于英文证明和招募页")),
@@ -96,9 +96,9 @@ window.AWDPIRoles = (() => {
         const toggle = r.status === "启用"
           ? button(`${p}停用`, (e) => {
             if (!confirm(`${p}停用「${r.name}」？停用后不可再选，现任成员不受影响`)) return;
-            run(e.currentTarget, m, () => post(`/v1/roles/${r.id}`, { action: "停用" }), (x) => (x.status === "待确认" ? "已提交，待人力资源部审批" : "已停用"));
+            run(e.currentTarget, m, () => post(`/v1/roles/${r.id}`, { action: "停用" }), (x) => (x.status === "待确认" ? "已提交，待人力资源与行政部审批" : "已停用"));
           })
-          : button(`${p}启用`, (e) => run(e.currentTarget, m, () => post(`/v1/roles/${r.id}`, { action: "恢复" }), (x) => (x.status === "待确认" ? "已提交，待人力资源部审批" : "已启用")));
+          : button(`${p}启用`, (e) => run(e.currentTarget, m, () => post(`/v1/roles/${r.id}`, { action: "恢复" }), (x) => (x.status === "待确认" ? "已提交，待人力资源与行政部审批" : "已启用")));
         const del = can.edit && r.canDelete ? button("删除", (e) => {
           if (!confirm(`删除「${r.name}」？删除后可在 SharePoint 回收站恢复`)) return;
           run(e.currentTarget, m, () => post(`/v1/roles/${r.id}`, { action: "删除" }), "已删除");

@@ -143,7 +143,7 @@
     "待 IT 审核": "待审批", "待 IT 执行": "待办理", 执行中: "办理中", 已生效: "生效中", 已到期收回: "已过期", 失败: "办理失败",
     待确认: "待审批", 待人力确认: "待审批", 已确认: "已同意", 已执行: "已完成", 已办结: "已完成", 审批中: "待审批", 没到: "未开始", 同意: "已同意", 拒绝: "已拒绝", 退回: "已退回", 跳过: "已跳过",
     新建: "待处理", 等待提问人: "待回复", 已关闭: "已解决", 生效: "生效中", 已到期: "已过期", 已撤销: "已收回", 驳回: "已拒绝", 作废: "已作废", 离任: "已离任", 已下线: "已停用", 该复核了: "待复核",
-    待原负责人审批: "待原部门审批", 待新负责人审批: "待新部门审批", 待人力负责人审批: "待人力资源部审批", 待办理账号: "待办理", "等 IT 加组": "待办理", 临时例外: "临时权限", 启用: "已启用", 停用: "已停用", 规则: "岗位自动", 手动: "手动添加", 已由规则接替: "已转为自动",
+    待原负责人审批: "待原部门审批", 待新负责人审批: "待新部门审批", 待人力负责人审批: "待人力资源与行政部审批", 待办理账号: "待办理", "等 IT 加组": "待办理", 临时例外: "临时权限", 启用: "已启用", 停用: "已停用", 规则: "岗位自动", 手动: "手动添加", 已由规则接替: "已转为自动",
     待复查: "待复查", 保留: "已保留", 移出: "已移除", 发布: "已发布", 已撤下: "未发布", 未接入: "待接入", 已授权应用: "接入中", 已加只读组: "已接入", 出错: "接入失败", 建立中: "新建中", 待启用: "待启用",
     单位协理: "部门协理", 单位负责人: "部门负责人", 主体负责人: "机构负责人",
   };
@@ -248,7 +248,7 @@
 
   // ------------------------------------------------------------ API
   const ERR = {
-    left: "你已离任，工作台已关闭。如需证明，请联系人力资源部。",
+    left: "你已离任，工作台已关闭。如需证明，请联系人力资源与行政部。",
     forbidden: "没有权限，请联系部门负责人。", not_found: "记录不存在，或你没有查看权限。", invalid: "请检查标红的字段。",
     changed: "该记录刚被其他人修改，你的内容尚未保存。请先复制，再刷新页面重试。", offline: "网络连接失败，请检查网络后重试。", sharepoint_busy: "当前访问人数较多，请 1 分钟后重试。",
     internal: "操作失败，请稍后重试。", sharepoint_unavailable: "SharePoint 暂时无法连接，请稍后重试。",
@@ -259,7 +259,7 @@
     agreements_unavailable: "协议服务暂时无法连接，请稍后重试。", change_open: "已有一条进行中的人员变动，完成后可再次申请。",
     teams_unavailable: "Teams 暂时无法连接，请稍后重试。", report_unavailable: "租户数据暂时无法读取，请稍后重试。", org_blocked: "该部门仍有成员、招募岗位、人员变动或下级部门，请先处理。",
     not_open: "该记录已处理。", accounts_unavailable: "账号服务暂时无法连接，请稍后重试。",
-    record_exists: "人员档案已存在，请刷新页面。", possible_duplicate: "已有同名人员档案，请联系人力资源部关联账号。",
+    record_exists: "人员档案已存在，请刷新页面。", possible_duplicate: "已有同名人员档案，请联系人力资源与行政部关联账号。",
     record_unconfirmed: "人员档案通过审批后可用。",
     roles_not_on: "角色管理尚未启用。", duplicate: "此人在该范围内已有此角色。", last_org_admin: "至少保留一位超级管理员。",
     mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。",
@@ -758,7 +758,7 @@
     });
     const posts = AWDPIRoles.posts(el, { units: r.units.map((u) => ({ id: u.id, name: u.label })), rolesOf: (id) => r.units.find((u) => u.id === id)?.roles });
     const fb = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
-      field("部门", deptSel, "列表中没有时，请联系人力资源部"),
+      field("部门", deptSel, "列表中没有时，请联系人力资源与行政部"),
       field("岗位", roleSel, "有多个岗位时，这里选主岗"),
       posts.el,
       field("开始日期（选填）", el("input", { name: "startDate", type: "date", max: today() })));
@@ -770,7 +770,7 @@
     const forms = [fa, fb, fc];
     const m = msgLine();
     const page = [
-      top(), el("p", { class: "sub" }, "填写后由人力资源部审批"),
+      top(), el("p", { class: "sub" }, "填写后由人力资源与行政部审批"),
       section("账号", null, kv([["登录邮箱", r.email], ["账号地区", r.tenant]])),
       section("法定姓名", "与证件一致，提交后不可自行修改", fa),
       section("任职信息", null, fb),
@@ -791,7 +791,7 @@
       show(top(), card(h2("核对法定姓名"),
         nameCheck({ zh: d.legalNameZh, given: d.givenNameEn, family: d.familyNameEn },
           () => api("/v1/desk/me/profile", { method: "POST", body: { ...d, roleId: d.role, role: undefined, extra: posts.value(), confirmed: true } }).catch((e) => { markForms(forms, e.fields); throw e; }),
-          back, (x) => `已提交，待人力资源部审批。你的 NetID：${x.netId}`)));
+          back, (x) => `已提交，待人力资源与行政部审批。你的 NetID：${x.netId}`)));
     } }, "下一步");
     back();
   }
@@ -883,10 +883,10 @@
       if (r.canCreate && !sub) return pageMeCreate(r, C);
       return show(top(), r.canCreate ? card(null, empty("填写人员档案后可用"), el("div", { class: "actions" }, el("a", { class: "btn primary", href: "#/me" }, "填写人员档案")))
         : card(h2(r.rejected ? "人员档案未通过" : "暂无人员档案"),
-          el("p", null, r.rejected ? "如需了解原因，请联系人力资源部。" : "有 AWDPI 工作账号时，请切换到该账号填写；使用个人邮箱时，请联系人力资源部建立。"),
+          el("p", null, r.rejected ? "如需了解原因，请联系人力资源与行政部。" : "有 AWDPI 工作账号时，请切换到该账号填写；使用个人邮箱时，请联系人力资源与行政部建立。"),
           el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: switchAccount }, "切换账号"))));
     }
-    const pending = p.unconfirmed ? el("p", { class: "note" }, "人员档案待人力资源部审批") : null;
+    const pending = p.unconfirmed ? el("p", { class: "note" }, "人员档案待人力资源与行政部审批") : null;
     if (sub === "job") return meJob(r, p, pending);
     if (sub === "docs") return meDocs(r, p, pending);
 
@@ -895,7 +895,7 @@
       field("微信（选填）", el("input", { name: "wechat", value: p.wechat, maxlength: 60 })),
       locationField(p.location, C),
       phoneField(p.phone, C),
-      wide("紧急联系人（选填）", el("input", { name: "emergencyContact", value: p.emergencyContact, maxlength: 200, placeholder: "姓名、关系、电话" }), "仅人力资源部可见"));
+      wide("紧急联系人（选填）", el("input", { name: "emergencyContact", value: p.emergencyContact, maxlength: 200, placeholder: "姓名、关系、电话" }), "仅人力资源与行政部可见"));
     const cm = msgLine();
     const cb = el("button", { class: "btn primary", type: "button", onclick: () => {
       const d = formData(cf);
@@ -922,7 +922,7 @@
 
   // 任职: what HR keeps, and 续约 / 离任.
   function meJob(r, p, pending) {
-    const info = section("任职信息", "如有错误，请联系人力资源部",
+    const info = section("任职信息", "如有错误，请联系人力资源与行政部",
       kv([["状态", tag(p.unconfirmed ? "待人力确认" : p.status)], ["部门", p.department], ["兼任", p.concurrent.join("、")], ["岗位", p.role], ["岗位类型", p.roleType],
         ["人员类型", p.personType], ["签约机构", p.entity], ["开始日期", p.startDate], ["适应期", p.probation], ["任期结束", p.termEnd],
         ["账号", p.workAccount || (p.accountMode === "访客" ? "英国访客账号" : "")]], "cols2"));

@@ -179,8 +179,8 @@
   // ------------------------------------------------------------ API
   const ERR = {
     onboard_running: "账号正在开通，请 1 分钟后刷新页面。", changed: "该记录刚被其他人修改，你的内容尚未保存。请先复制，再刷新页面重试。", offline: "网络连接失败，请检查网络后重试。", sharepoint_busy: "当前访问人数较多，请 1 分钟后重试。",
-    left: "你已离任，工作台已关闭。如需证明，请联系人力资源部。",
-    forbidden: "没有权限，请联系人力资源部。", not_found: "记录不存在，或你没有查看权限。", invalid: "请检查标红的字段。",
+    left: "你已离任，工作台已关闭。如需证明，请联系人力资源与行政部。",
+    forbidden: "没有权限，请联系人力资源与行政部。", not_found: "记录不存在，或你没有查看权限。", invalid: "请检查标红的字段。",
     person_not_found: "未找到该账号，请检查工作邮箱或联系 IT。", sharepoint_unavailable: "SharePoint 暂时无法连接，请稍后重试。",
     not_confirmable: "当前阶段不能确认录用。", contract_sent: "录用通知已发送，不能修改确认信息。", code_taken: "岗位编号重复，请重新保存。",
     file_too_large: "文件过大。笔试材料不超过 2.5 MB，答卷不超过 4 MB。", file_type: "仅支持 PDF 和 Word（.docx）。", internal: "操作失败，请稍后重试。",
@@ -190,7 +190,7 @@
     no_tenant: "该机构暂无正式账号，请选择访客账号。", tenant_not_ready: "该机构尚未启用账号自动开通，请联系 IT 或选择访客账号。",
     account_check_failed: "暂时无法检查用户名，请稍后重试。", alias_taken: "用户名已被占用，请更换。",
     no_free_license: "该机构许可证已用完，请联系 IT 或选择访客账号。", accounts_unavailable: "账号服务暂时无法连接，请稍后重试。",
-    already_done: "账号已开通。", not_confirmed: "请先由人力资源部确认录用。", not_ready: "当前阶段不能开通账号。",
+    already_done: "账号已开通。", not_confirmed: "请先由人力资源与行政部确认录用。", not_ready: "当前阶段不能开通账号。",
     already_left: "该成员已离任。", change_open: "已有一条进行中的人员变动，完成后可再次发起。",
     dept_not_confirmed: "部门尚未确认录用。", not_click_sign: "带薪和实习人员线下签署，请将协议上传至协议库后标记已签署。",
     start_missing: "请先在「确认录用」中填写开始日期。", no_email: "申请中没有有效邮箱。", already_signed: "协议已签署。",
@@ -321,7 +321,7 @@
   };
   // What a stored state is called on the page (12-22, same words as the workbench); the lists keep the stored value.
   const SHOWN = {
-    待原负责人审批: "待原部门审批", 待新负责人审批: "待新部门审批", 待人力负责人审批: "待人力资源部审批", 待办理账号: "待办理", 驳回: "已拒绝", 离任: "已离任",
+    待原负责人审批: "待原部门审批", 待新负责人审批: "待新部门审批", 待人力负责人审批: "待人力资源与行政部审批", 待办理账号: "待办理", 驳回: "已拒绝", 离任: "已离任",
     开正式账号: "正式账号", 访客: "访客账号", 未发: "未发送", 待发: "待发送", 已发: "已发送", 已签: "已签署", 暂停: "已暂停",
   };
   const shown = (v) => SHOWN[v] || v || "";
@@ -514,7 +514,7 @@
         try { await api(`/v1/applications/${a.id}/confirm`, { method: "POST", body }); csay("已保存"); setTimeout(() => route({ quiet: true }), 600); }
         catch (e) { csay(e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""), true); btn.disabled = false; }
       };
-      const state = el("p", { class: "statusbar" }, el("span", { class: `tag t-${a.HRConfirmed ? "ok" : "wait"}` }, `人力资源部${a.HRConfirmed ? "已确认" : "未确认"}`),
+      const state = el("p", { class: "statusbar" }, el("span", { class: `tag t-${a.HRConfirmed ? "ok" : "wait"}` }, `人力资源与行政部${a.HRConfirmed ? "已确认" : "未确认"}`),
         el("span", { class: `tag t-${a.DeptConfirmed ? "ok" : "wait"}` }, `部门${a.DeptConfirmed ? "已确认" : "未确认"}`),
         a.HRConfirmed && a.DeptConfirmed && !["已发", "已签"].includes(a.ContractStatus) ? el("span", {}, "可发送录用通知") : null);
       let body;
@@ -569,7 +569,7 @@
           el("div", { class: "actions" }, b1, b2, cmsg)];
       } else if (!ME.isHR && d.can.confirm) {
         const b = el("button", { class: a.DeptConfirmed ? "btn" : "btn primary", onclick: () => post({ undo: !!a.DeptConfirmed }, b) }, a.DeptConfirmed ? "撤回确认" : "确认录用");
-        body = [d.can.lead && !a.DeptConfirmed ? el("p", { class: "muted small" }, "确认后由人力资源部办理录用手续") : null, el("div", { class: "actions" }, b, cmsg)];
+        body = [d.can.lead && !a.DeptConfirmed ? el("p", { class: "muted small" }, "确认后由人力资源与行政部办理录用手续") : null, el("div", { class: "actions" }, b, cmsg)];
       } else {
         body = [kv([["签约机构", a.HireEntity], ["人员类型", a.PersonType], ["开始日期", day(a.StartDate)], ["适应期", a.HireProbation], ["任期结束日期", day(a.HireTermEnd)],
           ["心理支持岗位", a.HRConfirmed ? yes(a.Psych) : ""], ["工作账号", shown(a.AccountMode)], ["账号用户名", a.AccountName], ["协议状态", shown(a.ContractStatus)]])];
@@ -1588,7 +1588,7 @@
       form = el("section", { class: "card" }, el("h2", {}, "发起人员变动"),
         el("div", { class: "form" }, el("label", {}, "变动类型", type), el("label", {}, "生效日期", eff, el("small", {}, "离任和清退当日自动停用账号")),
           fEnd, fDept, fRole, fTerm, el("label", { class: "wide" }, "原因", reason)),
-        el("p", { class: "muted small" }, "审批顺序：原部门 → 新部门（如有）→ 人力资源部"),
+        el("p", { class: "muted small" }, "审批顺序：原部门 → 新部门（如有）→ 人力资源与行政部"),
         el("div", { class: "actions" }, b, m));
     }
     show(
@@ -1886,14 +1886,14 @@
       ME = await api("/v1/me");
       const t = store.get();
       document.getElementById("who").replaceChildren(
-        el("b", {}, ME.name || t?.name || ""), el("span", {}, ME.isHR || ME.hrPeople || ME.hrRoster ? "人力资源部" : ME.isHead ? "部门负责人" : ME.isAssessor ? "笔试、面试负责人" : ME.email || ""),
+        el("b", {}, ME.name || t?.name || ""), el("span", {}, ME.isHR || ME.hrPeople || ME.hrRoster ? "人力资源与行政部" : ME.isHead ? "部门负责人" : ME.isAssessor ? "笔试、面试负责人" : ME.email || ""),
         el("div", { class: "who-actions" }, el("button", { class: "btn small text", type: "button", onclick: switchAccount }, "切换账号"), el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"),
           window.AWDPI_I18N ? window.AWDPI_I18N.button((to) => api("/v1/desk/me/language", { method: "POST", body: { lang: to } }), "btn small text") : null));
       window.AWDPI_I18N?.names(() => api("/v1/desk/names")).catch(() => {});
       if (!ME.isHR && !ME.isAssessor && !ME.isHead && !ME.hrPeople && !ME.hrRoster) {
         show(head("人事工作台"), card("暂无访问权限",
           kv([["当前账号", ME.email]]),
-          el("p", { class: "muted" }, "如需访问，请联系人力资源部。"),
+          el("p", { class: "muted" }, "如需访问，请联系人力资源与行政部。"),
           el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: switchAccount }, "切换账号"), el("a", { class: "btn", href: "/desk/" }, "返回工作台"))));
         return;
       }
