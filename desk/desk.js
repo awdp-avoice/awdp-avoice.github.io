@@ -113,9 +113,10 @@
   // 说明 (12-25): the article of 支持中心 (support.awdpi.org, tools/support) for the page that is open, next to its title.
   // By the tab's key, or by the title where one page serves many things; every other page: what each page does.
   const SUPPORT = "https://support.awdpi.org/";
-  const HELP = { hours: "hours", "hours-team": "hours", "me-job": "leaving", "me-account": "new-phone", requests: "requests-overview", "requests-todo": "requests-overview", "requests-done": "requests-overview", "requests-mine": "requests-overview", "requests-records": "requests-overview", reviews: "head-duties", files: "where-files-go", "": "workbench-pages" };
-  const HELP_TITLE = [[/^报销/, "expenses"], [/^添加成员$/, "joining"], [/^登录失败$/, "cannot-sign-in"]];
-  const helpFor = (title) => HELP_TITLE.find(([re]) => re.test(String(title)))?.[1] || (CUR === "me-access" && HOME?.roles.unitHead ? "head-duties" : HELP[CUR]) || HELP[""];
+  const HELP = { "": "workbench-pages", requests: "requests-overview", "requests-mine": "requests-overview", "requests-todo": "approving", "requests-done": "approving", "requests-records": "finance", hours: "hours", "hours-team": "hours", surveys: "surveys",
+    "me-job": "leaving", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", files: "where-files-go", assets: "it-desk", access: "permissions" };
+  const HELP_TITLE = [[/^报销/, "expenses"], [/^用印/, "seal"], [/^发文需求$/, "publishing"], [/^密码库$/, "vault"], [/^外部访客$/, "guests"], [/^新建 Team$/, "chat-or-team"], [/^(共享邮箱|软件|许可证|站点访问)$/, "access-requests"], [/^(添加成员|核对信息|可能重复)$/, "adding-people"], [/^登录失败$/, "cannot-sign-in"]];
+  const helpFor = (title) => HELP_TITLE.find(([re]) => re.test(String(title)))?.[1] || (CUR === "org" && HOME?.roles.unitHead ? "org-changes" : HELP[CUR]) || HELP[""];
   const helpLink = (slug, text = "说明") => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("it"), el("span", null, I18N_EN && text === "说明" ? "Help (Chinese)" : text)); // 「说明」 is a column elsewhere, with another English word
   const head = (title, ...right) => el("div", { class: "head" }, el("h1", null, title), helpLink(helpFor(title)), ...right);
   const kv = (rows, cls) => el("dl", { class: cls ? `kv ${cls}` : "kv" },
