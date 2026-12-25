@@ -21,7 +21,7 @@
     const u = new URL(l.getAttribute('href'), location.href);
     if (u.origin === location.origin && /\/join\/sign\/$/.test(u.pathname) && u.pathname !== location.pathname) { u.search = `?c=${code}`; l.href = u.href; }
   });
-  const pageEn = document.documentElement.lang === 'en';
+  const pageEn = document.documentElement.lang === 'en'; // the words come from the front matter: Hugo writes its keys in lower case
   const errText = (k) => S.err[k] || S.err.unavailable;
   const fatal = (k) => { loading.hidden = true; form.hidden = true; errBox.textContent = errText(k); errBox.hidden = false; };
   const say = (t, kind) => { status.textContent = t || ''; status.dataset.kind = kind || ''; };
@@ -64,13 +64,13 @@
       const name = () => (pageEn ? d.en : `《${d.key}》`);
       const confirms = d.confirms.map((c) => el('label', { class: 'ap-check sg-confirm' },
         el('input', { type: 'checkbox', 'data-confirm': c.id }),
-        el('span', {}, el('b', {}, el('span', { class: 'sg-badge' }, S.separate), ' ', S.confirmPrefix, (pageEn && c.label.English) || c.label['中文'] || Object.values(c.label)[0]))));
+        el('span', {}, el('b', {}, el('span', { class: 'sg-badge' }, S.separate), ' ', S.confirmprefix, (pageEn && c.label.English) || c.label['中文'] || Object.values(c.label)[0]))));
       box.append(el('section', { class: 'ap-card sg-doc', 'data-doc': d.key },
         el('h2', { class: 'sg-h', 'data-title': true }, d.key),
         el('p', { class: 'ap-hint' }, `${S.version}${pageEn ? ': ' : '：'}${d.version || '—'}`, d.draft ? el('span', { class: 'sg-badge sg-badge--draft' }, S.draft) : null, d.interim ? el('span', { class: 'sg-badge sg-badge--draft' }, S.interim || 'Interim') : null),
         el('div', { class: 'sg-text', tabindex: '0', role: 'document' }, texts),
         confirms,
-        el('label', { class: 'ap-check' }, el('input', { type: 'checkbox', 'data-agree': d.key }), el('span', {}, el('b', {}, S.agreePrefix, name())))));
+        el('label', { class: 'ap-check' }, el('input', { type: 'checkbox', 'data-agree': d.key }), el('span', {}, el('b', {}, S.agreeprefix, name())))));
     }
     setLang(start);
   }
