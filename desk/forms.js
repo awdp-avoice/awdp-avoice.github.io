@@ -51,15 +51,22 @@ window.AWDPIForms = (H) => {
 
   // ---------------------------------------------------------------- the list, like the front page of Google Forms
   const mini = (t, picture, big) => { const n = el("span", { class: "fh-mini", "aria-hidden": "true" }); V.paint(n, t); const src = picture || V.coverSrc(t, ""); n.append(src ? el("img", { src, alt: "", loading: "lazy" }) : el("i", { class: "band" }), el("i", { class: "c a" }), el("i", { class: "c b" }), ...(big ? [el("i", { class: "c d" })] : [])); return n; };
+  // Clicking a card or a template should open it at once, so what it needs is read a little before: the choices for a new form
+  // with the list, a form when the pointer rests on its card.
+  const ahead = new Map(); const FRESH = { options: 600000, form: 8000 };
+  const early = (k, path) => { const h = ahead.get(k); if (h && Date.now() - h.at < 5000) return; const p = H.call(path); p.catch(() => ahead.delete(k)); ahead.set(k, { at: Date.now(), p }); };
+  const taken = async (k, path, max) => { const h = ahead.get(k); if (k !== "options") ahead.delete(k); if (h && Date.now() - h.at < max) { try { return await h.p; } catch { /* asked again */ } } return api(path, { nocache: true }); };
   async function home() {
-    if (last) { await last; last = null; } const r = await api(SV); let q = "", only = ""; const box = el("div", { class: "fh-grid" });
+    const seq = H.seq(); if (last) { await last; last = null; } if (seq !== H.seq()) throw H.STALE; for (const k of [...ahead.keys()]) if (k !== "options") ahead.delete(k); const r = await api(SV); let q = "", only = ""; const box = el("div", { class: "fh-grid" });
     const st = { 草稿: "", 待发布: "wait", 收集中: "on", 已截止: "off" };
     const draw = () => { const l = r.surveys.filter((s) => (!only || s.status === only) && (!q || `${s.name} ${s.unit} ${s.creator}`.toLowerCase().includes(q)));
-      box.replaceChildren(...(l.length ? l.map((s) => el("a", { class: "fh-card", href: `#/surveys/${s.id}${s.status === "收集中" || s.count ? "/responses" : ""}` }, mini(s.theme, s.picture, true), el("span", { class: "fh-t" }, el("b", { translate: "no" }, s.name), el("span", { class: `fh-s ${st[s.status] || ""}` }, el("i"), H.shown(s.status), " · ", s.max ? `${s.count} / ${s.max} 份回复` : `${s.count} 份回复`), el("small", null, dots(s.unit, own(s.creator), s.closeOn ? `${s.closeOn} 截止` : null))))) : [el("p", { class: "fh-none" }, r.surveys.length ? "没有符合条件的表单" : "还没有表单。从上面选一个模板开始。")])); };
+      box.replaceChildren(...(l.length ? l.map((s) => el("a", { class: "fh-card", "data-id": s.id, href: `#/surveys/${s.id}${s.status === "收集中" || s.count ? "/responses" : ""}` }, mini(s.theme, s.picture, true), el("span", { class: "fh-t" }, el("b", { translate: "no" }, s.name), el("span", { class: `fh-s ${st[s.status] || ""}` }, el("i"), H.shown(s.status), " · ", s.max ? `${s.count} / ${s.max} 份回复` : `${s.count} 份回复`), el("small", null, dots(s.unit, own(s.creator), s.closeOn ? `${s.closeOn} 截止` : null))))) : [el("p", { class: "fh-none" }, r.surveys.length ? "没有符合条件的表单" : "还没有表单。从上面选一个模板开始。")])); };
     const search = el("input", { type: "search", placeholder: "搜索表单", "aria-label": "搜索表单", oninput: () => { q = search.value.trim().toLowerCase(); draw(); } });
     const kinds = ["", ...new Set(r.surveys.map((s) => s.status))]; const chips = el("div", { class: "fh-chips", role: "group", "aria-label": "状态" }); const pick = () => chips.replaceChildren(...kinds.map((k) => el("button", { type: "button", class: "fh-chip", "aria-pressed": String(k === only), onclick: () => { only = k; pick(); draw(); } }, k ? H.shown(k) : "全部"))); pick(); draw();
     show(H.top(), r.canAdd ? el("section", { class: "fh-new" }, el("h2", null, "新建表单"), el("div", { class: "fh-tpls" }, TPL.map((t) => el("a", { class: "fh-tpl", href: `#/surveys/new/${t.id}` }, t.id === "blank" ? el("span", { class: "fh-mini plus" }, ic("plus")) : mini(themeOf(t.head)), el("b", null, t.name))))) : null,
       el("section", { class: "fh-mine" }, el("div", { class: "fh-head" }, el("h2", null, "我能看到的表单"), kinds.length > 2 ? chips : null, r.surveys.length > 5 ? search : null), box));
+    if (r.canAdd && !(Date.now() - ahead.get("options")?.at < FRESH.options / 2)) { ahead.delete("options"); early("options", `${SV}/options`); }
+    let rest = 0; const near = (e, wait) => { clearTimeout(rest); const id = e.target.closest?.(".fh-card")?.dataset.id; if (id) rest = setTimeout(() => early(id, `${SV}/${id}`), wait); }; box.addEventListener("pointerover", (e) => near(e, 120)); box.addEventListener("pointerdown", (e) => near(e, 0)); box.addEventListener("focusin", (e) => near(e, 120)); box.addEventListener("pointerleave", () => clearTimeout(rest));
   }
 
   // ---------------------------------------------------------------- the editor
@@ -80,8 +87,8 @@ window.AWDPIForms = (H) => {
   const SAVE_ERR = { max: "名额须为 1 到 5000", editors: "协作人须为在职成员的工作邮箱，最多 10 人", ownerUnit: "请选择部门", items_max: "题目最多 200 道", questions_long: "题目和选项过多，请精简或分成两份", access_units: "所选部门已停用" };
 
   async function editor(sid, sub, sub2) {
-    const fresh = sid === "new"; const D = fresh ? await api(`${SV}/options`, { nocache: true }) : await api(`${SV}/${sid}`, { nocache: true });
-    if (fresh && !D.units.length) return show(H.top(), el("p", { class: "fh-none" }, "你还没有所在部门，不能新建表单。请先在个人中心填写人员档案。"));
+    const fresh = sid === "new"; const seq = H.seq(); const D = fresh ? await taken("options", `${SV}/options`, FRESH.options) : await taken(sid, `${SV}/${sid}`, FRESH.form); if (seq !== H.seq()) throw H.STALE; // somebody has gone elsewhere meanwhile
+    if (fresh && !D.units.length) return H.narrow(), show(H.top(), el("p", { class: "fh-none" }, "你还没有所在部门，不能新建表单。请先在个人中心填写人员档案。"));
     const KEYS = ["name", "intro", "purpose", "done", "lang", "items", "after", "theme", "set", "access", "table", "closeOn", "max", "keep", "editors", "notify", "ownerUnit"];
     let F = fresh ? fromTemplate(sub, D) : { ...Object.fromEntries(KEYS.map((k) => [k, copyOf(D[k] ?? "")])), items: copyOf(D.items.filter((x) => !x.off)) };
     let S = fresh ? { id: "", ver: "", status: "草稿", can: { edit: true, submit: true }, images: "", url: "", answers: [], issues: [], sheet: D.sheet } : { ...D };

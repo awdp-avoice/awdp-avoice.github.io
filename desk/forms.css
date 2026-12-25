@@ -2,9 +2,7 @@
    Forms: a bar of 64px with the tabs under it, a column of 770px on the tinted ground, the open card with a coloured edge on
    its left and a shadow, and the tool bar that follows it. The look of the questions themselves is css/form.css. */
 
-/* ---- the editor takes the whole window */
-.fe-on #app { display: block; } .fe-on .side, .fe-on .topbar { display: none; }
-.fe-on .sheet { margin: 0; border: 0; border-radius: 0; min-height: 100vh; background: none; } .fe-on .page { max-width: none; margin: 0; padding: 0; }
+/* ---- the editor takes the whole window: .fe-on in desk.css */
 .fe-dragging, .fe-dragging * { cursor: grabbing !important; user-select: none; }
 
 /* ---- the list */

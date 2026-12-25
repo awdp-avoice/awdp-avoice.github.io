@@ -261,3 +261,10 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 .ticks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; align-self: end; min-height: 36px; }
 .head > select { width: auto; margin-left: auto; } .head > select ~ .btn { margin-left: 0; }
 /* 问卷和报名 (12-24) */
+
+/* ---- the form editor and a form being filled in take the whole window (desk.js, frame); a line at the top while one opens */
+.fe-on #app { display: block; } .fe-on .side, .fe-on .topbar { display: none; }
+.fe-on .sheet { margin: 0; border: 0; border-radius: 0; min-height: 100vh; background: none; } .fe-on .page { max-width: none; margin: 0; padding: 0; }
+.opening::before { content: ""; position: fixed; z-index: 60; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, transparent, var(--coral-d), transparent) 0 0 / 40% 100% no-repeat; animation: opening 1s linear infinite; }
+@keyframes opening { from { background-position: -66% 0; } to { background-position: 166% 0; } }
+@media (prefers-reduced-motion: reduce) { .opening::before { background: var(--coral-d); animation: none; } }

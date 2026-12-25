@@ -71,8 +71,11 @@
   }
   // A redraw that only refreshes data already on screen keeps the scroll position (QUIET).
   let QUIET = false; let DIRTY = false; let SKEL = null;
+  // Whether the next page wants the whole window (the form editor, a form being filled in). The menu goes and comes back
+  // together with the page itself, never before it: what is on screen would jump to the full width first.
+  let WIDE = false; const frame = () => { document.body.classList.toggle("fe-on", WIDE); document.body.classList.remove("opening"); };
   const show = (...nodes) => {
-    clearTimeout(SKEL);
+    clearTimeout(SKEL); frame();
     view.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false));
     view.removeAttribute("aria-busy");
     DIRTY = false;
@@ -459,7 +462,7 @@
 
   function skeleton() {
     const rows = Array.from({ length: 6 }, () => el("div", null, el("span", { class: "sk" }), el("span", { class: "sk" }), el("span", { class: "sk" }), el("span", { class: "sk" })));
-    view.replaceChildren(...(DETAIL ? [head(TITLE)] : top()).filter(Boolean), el("section", { class: "card sk-rows" }, rows));
+    frame(); view.replaceChildren(...(DETAIL ? [head(TITLE)] : top()).filter(Boolean), el("section", { class: "card sk-rows" }, rows));
     view.setAttribute("aria-busy", "true");
   }
   function fail(e) {
@@ -2509,8 +2512,8 @@
   const own = (v, cls) => el("span", { translate: "no", class: cls || null }, v); // people's words, never translated
   let FORMS = null;
   const asset = (n) => new Promise((ok, no) => { n.addEventListener("load", ok); n.addEventListener("error", () => { n.remove(); no(new Error("页面文件没有加载成功，请检查网络后重试。")); }); document.head.append(n); });
-  const forms = () => (FORMS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/css/form.css?v=1" })), asset(el("link", { rel: "stylesheet", href: "/desk/forms.css?v=1" })), asset(el("script", { src: "/js/form.js?v=1" }))]).then(() => asset(el("script", { src: "/desk/forms.js?v=1" }))).then(() => window.AWDPIForms({
-    el, api, call, forget, refreshHome, show, act, msgLine, fileBtn, own, tag, dots, shown, fmtTime, addDays, top, EN: I18N_EN, route: () => route(),
+  const forms = () => (FORMS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/css/form.css?v=1" })), asset(el("link", { rel: "stylesheet", href: "/desk/forms.css?v=2" })), asset(el("script", { src: "/js/form.js?v=1" }))]).then(() => asset(el("script", { src: "/desk/forms.js?v=2" }))).then(() => window.AWDPIForms({
+    el, api, call, forget, refreshHome, show, act, msgLine, fileBtn, own, tag, dots, shown, fmtTime, addDays, top, EN: I18N_EN, route: () => route(), seq: () => SEQ, STALE, narrow: () => { WIDE = false; },
   })).catch((e) => { FORMS = null; throw e; }));
   async function pageSurveys(id, a, b) { const seq = SEQ; const f = await forms(); if (seq !== SEQ) throw STALE; return f.page(id, a, b); }
   async function pageFill(code, mode) { const seq = SEQ; const f = await forms(); if (seq !== SEQ) throw STALE; return f.fill(code || "", mode); }
@@ -2535,14 +2538,14 @@
     closeMenu(); if (FORMS) FORMS.then((f) => f.leave()).catch(() => {});
     const [path] = (location.hash.replace(/^#/, "") || "/").split("?");
     const parts = path.split("/").filter(Boolean);
-    // The form editor, and a form being filled in, have the whole window.
-    document.body.classList.toggle("fe-on", parts[0] === "fill" || (parts[0] === "surveys" && !!parts[1]));
+    WIDE = parts[0] === "fill" || (parts[0] === "surveys" && !!parts[1]); document.body.classList.remove("opening");
+    if (WIDE && !HOME) { frame(); view.replaceChildren(); } // opened by its address: there is no page before it
     let [key, detail] = whereIs(parts); DETAIL = detail;
     if (key.startsWith("requests") && !detail) REQ_TAB = `#${path}`;
     setNav(key);
     view.className = key === "home" ? "page narrow" : "page";
     const page = PAGES[parts[0] || ""];
-    const timer = SKEL = QUIET ? null : setTimeout(() => { if (seq === SEQ) skeleton(); }, 150);
+    const timer = SKEL = QUIET ? null : setTimeout(() => { if (seq !== SEQ) return; if (WIDE) document.body.classList.add("opening"); else skeleton(); }, 150);
     try {
       if (!page) { DETAIL = true; return show(head("页面不存在"), card(null, el("a", { class: "btn", href: "#/" }, "返回首页"))); }
       if (!HOME && parts[0] && parts[0] !== "fill") {
@@ -2553,7 +2556,7 @@
       // After the first page, the pages most people open next are read one at a time in the background.
       if (!WARMED && HOME?.roles.open) { WARMED = true; setTimeout(() => warm(["/v1/desk/me", "/v1/org", "/v1/desk/tickets", "/v1/desk/requests", "/v1/desk/requests/options", "/v1/desk/approvals", "/v1/desk/directory"]), 800); }
     } catch (e) {
-      if (e !== STALE) fail(e);
+      if (e !== STALE) { if (parts[0] !== "fill") WIDE = false; fail(e); }
     } finally { clearTimeout(timer); QUIET = false; }
   }
 
