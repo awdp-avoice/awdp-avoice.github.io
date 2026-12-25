@@ -979,6 +979,7 @@
     const has = new Set(rows.map((r) => r.unit?.id)); const order = [];
     const walk = (u, d) => { if (below(u.id).some((x) => has.has(x))) order.push([u, d]); (kids.get(u.id) || []).forEach((k) => walk(k, d + 1)); };
     (kids.get("") || []).forEach((u) => walk(u, 0));
+    const place = new Map(order.map(([u], i) => [u.id, i])); rows.sort((a, b) => (place.get(a.unit?.id) ?? 999) - (place.get(b.unit?.id) ?? 999)); // unit by unit, as in 组织架构
 
     const tabs = el("div", { class: "tabs", role: "tablist", "aria-label": "按状态筛选" }); const out = el("div", {});
     const keep = () => { const q = new URLSearchParams(Object.entries(st).filter(([k, v]) => v && !(k === "f" && v === "all"))); history.replaceState(null, "", `#/jobs${q.toString() ? `?${q}` : ""}`); };
