@@ -44,7 +44,7 @@
   const places = (u) => el("ul", { class: "places" }, PLACES.map((p) => place(u, p)));
   // 「项目质量部 · IT信息处」: the department's own name, and the one above it.
   const own = (u) => u.name.split(" · ").at(-1); const above = (u) => u.name.split(" · ").slice(0, -1).join(" · ");
-  const foot = () => el("p", { class: "foot" }, el("span", {}, "文档和表格中请勿存放个人信息"), el("span", {}, "无法访问？ ", el("a", { href: "/desk/#/requests/new/it", target: "_blank", rel: "noopener" }, "联系 IT 支持")));
+  const foot = () => el("p", { class: "foot" }, el("span", {}, "文档和表格中请勿存放个人信息 ", el("a", { href: "https://support.awdpi.org/#/what-not-to-store", target: "_blank", rel: "noopener" }, I?.lang === "en" ? "Help (Chinese)" : "说明")), el("span", {}, "无法访问？ ", el("a", { href: "/desk/#/requests/new/it", target: "_blank", rel: "noopener" }, "联系 IT 支持")));
   const show = (...nodes) => { out.removeAttribute("aria-busy"); out.replaceChildren(...[notice(), ...nodes].filter(Boolean)); };
 
   function draw(list, chosen) {

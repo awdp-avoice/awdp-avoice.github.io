@@ -110,7 +110,14 @@
   const card = (title, ...kids) => el("section", { class: "card" }, typeof title === "string" ? el("h2", null, title) : title, ...kids);
   const empty = (t, ...more) => el("p", { class: "empty" }, t, ...more);
   const stack = (cls, ...kids) => el("div", { class: `stack ${cls || ""}` }, ...kids);
-  const head = (title, ...right) => el("div", { class: "head" }, el("h1", null, title), ...right);
+  // 说明 (12-25): the article of 支持中心 (support.awdpi.org, tools/support) for the page that is open, next to its title.
+  // By the tab's key, or by the title where one page serves many things; every other page: what each page does.
+  const SUPPORT = "https://support.awdpi.org/";
+  const HELP = { hours: "hours", "hours-team": "hours", "me-job": "leaving", "me-account": "new-phone", requests: "requests-overview", "requests-todo": "requests-overview", "requests-done": "requests-overview", "requests-mine": "requests-overview", "requests-records": "requests-overview", reviews: "head-duties", files: "where-files-go", "": "workbench-pages" };
+  const HELP_TITLE = [[/^报销/, "expenses"], [/^添加成员$/, "joining"], [/^登录失败$/, "cannot-sign-in"]];
+  const helpFor = (title) => HELP_TITLE.find(([re]) => re.test(String(title)))?.[1] || (CUR === "me-access" && HOME?.roles.unitHead ? "head-duties" : HELP[CUR]) || HELP[""];
+  const helpLink = (slug, text = "说明") => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("it"), el("span", null, I18N_EN && text === "说明" ? "Help (Chinese)" : text)); // 「说明」 is a column elsewhere, with another English word
+  const head = (title, ...right) => el("div", { class: "head" }, el("h1", null, title), helpLink(helpFor(title)), ...right);
   const kv = (rows, cls) => el("dl", { class: cls ? `kv ${cls}` : "kv" },
     rows.filter(([, v]) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length)).flatMap(([k, v]) => [el("dt", null, k), el("dd", null, v)]));
   // A table that becomes a list of two-line rows on a phone. cols: [header, kind ("id", "st", "date", "act"), label it on a phone: true, or the words]
@@ -411,7 +418,8 @@
       return el("a", { href: tabs ? tabs[0][1] : m.href, "data-nav": m.tabs ? m.tabs[0][0] : null }, icon(m.icon), el("span", null, m.label), badge(n));
     };
     const admin = MENU.filter((m) => m.admin).map(link).filter(Boolean);
-    navEl.replaceChildren(...[el("div", { class: "nav-group" }, MENU.filter((m) => !m.admin).map(link)), admin.length ? el("div", { class: "nav-group" }, el("p", null, "管理"), admin) : null].filter(Boolean));
+    navEl.replaceChildren(...[el("div", { class: "nav-group" }, MENU.filter((m) => !m.admin).map(link)), admin.length ? el("div", { class: "nav-group" }, el("p", null, "管理"), admin) : null,
+      el("div", { class: "nav-group" }, el("a", { href: SUPPORT, target: "_blank", rel: "noopener" }, icon("it"), el("span", null, "支持中心"), el("span", { class: "ext" }, icon("out"))))].filter(Boolean));
     navEl.hidden = false;
     document.getElementById("who").replaceChildren(el("b", null, HOME.name), el("span", null, HOME.email),
       el("div", { class: "who-actions" }, el("button", { class: "btn small text", type: "button", onclick: switchAccount }, "切换账号"), el("button", { class: "btn small text", type: "button", onclick: logout }, "退出"), langButton()));
@@ -527,7 +535,7 @@
     drawShell();
     const h = HOME; const on = h.roles.open; const n = h.todos.length;
     const date = new Date().toLocaleDateString("zh-CN", { timeZone: "Europe/London", month: "long", day: "numeric", weekday: "short" });
-    const greet = el("div", { class: "greet" }, el("h1", null, `你好，${firstName(h.name)}`), el("p", { class: "sub" }, date));
+    const greet = el("div", { class: "greet" }, head(`你好，${firstName(h.name)}`), el("p", { class: "sub" }, date));
     const quick = on ? el("div", { class: "quick" }, [...(h.forms || []).slice(0, 2).map((f) => [f.name, `#/approvals/new/${f.id}`, formIcon(f.name)[0]]), ["IT 支持", "#/requests/new/it", "it"], ["登记时长", "#/hours/new", "hours"], ["全部申请", "#/requests", null]]
       .map(([label, href, ic]) => el("a", { class: "btn", href }, ic ? icon(ic) : null, label))) : null;
     const row = (t) => el("li", null, el("a", { href: t.link }, el("span", null, t.text), el("span", null, "处理")));
@@ -884,7 +892,7 @@
       return show(top(), r.canCreate ? card(null, empty("填写人员档案后可用"), el("div", { class: "actions" }, el("a", { class: "btn primary", href: "#/me" }, "填写人员档案")))
         : card(h2(r.rejected ? "人员档案未通过" : "暂无人员档案"),
           el("p", null, r.rejected ? "如需了解原因，请联系人力资源与行政部。" : "有 AWDPI 工作账号时，请切换到该账号填写；使用个人邮箱时，请联系人力资源与行政部建立。"),
-          el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: switchAccount }, "切换账号"))));
+          el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: switchAccount }, "切换账号"), helpLink("cannot-sign-in", "登录说明"))));
     }
     const pending = p.unconfirmed ? el("p", { class: "note" }, "人员档案待人力资源与行政部审批") : null;
     if (sub === "job") return meJob(r, p, pending);

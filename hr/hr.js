@@ -40,6 +40,7 @@
     roles: ["M9 6h11", "M9 12h11", "M9 18h11", "M4.5 6h.01", "M4.5 12h.01", "M4.5 18h.01"],
     desk: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
     out: ["M7 17 17 7", "M8.5 7H17v8.5"],
+    help: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M9.6 9.3a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.6", "M12 16.8v.2"],
   };
   function icon(name) {
     const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -57,7 +58,12 @@
     if (!QUIET) window.scrollTo(0, 0);
   };
   for (const t of ["input", "pointerdown", "keydown"]) view.addEventListener(t, () => { DIRTY = true; }, true);
-  const head = (title, ...right) => el("div", { class: "head" }, el("h1", {}, title), ...right);
+  // 说明 (12-25): the article of 支持中心 (support.awdpi.org) for the page that is open, as on the workbench.
+  const SUPPORT = "https://support.awdpi.org/";
+  const HELP = { home: "hiring", jobs: "hiring", apps: "hiring", people: "head-duties", "": "workbench-pages" };
+  const helpFor = (title) => (title === "登录失败" ? "cannot-sign-in" : title === "人事工作台" ? HELP[""] : HELP[CUR] || HELP[""]);
+  const helpLink = (slug) => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("help"), el("span", {}, window.AWDPI_I18N?.lang === "en" ? "Help (Chinese)" : "说明"));
+  const head = (title, ...right) => el("div", { class: "head" }, el("h1", {}, title), helpLink(helpFor(title)), ...right);
   const h2c = (text, n, tools) => el("h2", {}, text, n != null ? el("span", { class: "count" }, String(n)) : null, tools ? el("span", { class: "tools" }, tools) : null);
   const card = (title, ...kids) => el("section", { class: "card" }, typeof title === "string" ? el("h2", {}, title) : title, ...kids);
   const stack = (...kids) => el("div", { class: "stack" }, ...kids);
@@ -592,7 +598,7 @@
 
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/apps" }, "应聘申请"), " / ", a.Title || ""),
-      el("div", { class: "head" }, el("h1", {}, a.ApplicantName || "未填写姓名"), tag(a.RecruitStatus)),
+      head(a.ApplicantName || "未填写姓名", tag(a.RecruitStatus)),
       el("p", { class: "sub" }, [a.Title, a.CurrentRole, job?.name, a.CurrentChoice, `提交于 ${fmtTime(a.SubmittedAt)}`].filter(Boolean).map((x, i) => [i ? " · " : null, el("span", {}, x)])),
       el("div", { class: "grid2" },
         stack(
@@ -1909,7 +1915,8 @@
     const items = NAV.filter((n) => n[4]());
     navEl.replaceChildren(
       el("div", { class: "nav-group" }, items.map(([key, href, label, ic]) => el("a", { href, "data-nav": key }, icon(ic), el("span", {}, label), COUNTS[key] ? el("span", { class: "n" }, String(COUNTS[key])) : null))),
-      el("div", { class: "nav-group" }, el("p", {}, "其他"), el("a", { href: "/desk/" }, icon("desk"), el("span", {}, "工作台"), el("span", { class: "ext" }, icon("out")))));
+      el("div", { class: "nav-group" }, el("p", {}, "其他"), el("a", { href: "/desk/" }, icon("desk"), el("span", {}, "工作台"), el("span", { class: "ext" }, icon("out"))),
+        el("a", { href: SUPPORT, target: "_blank", rel: "noopener" }, icon("help"), el("span", {}, "支持中心"), el("span", { class: "ext" }, icon("out")))));
     navEl.hidden = false;
   }
   // Role proposals I can confirm (HR, admins); a head's own proposals wait on someone else, so they don't count.

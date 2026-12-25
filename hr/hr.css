@@ -79,6 +79,9 @@ main.sheet { background: var(--sheet); border: 1px solid var(--border); border-r
 .crumb a { color: var(--muted); }
 .head { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; min-height: 40px; }
 .head > .btn, .head > .tools { margin-left: auto; }
+/* 说明: the way to the article about this page, quiet beside the title. */
+.help { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px; border-radius: 8px; font-size: 13px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.help:hover { background: var(--hover); color: var(--ink); } .help svg.i { width: 15px; height: 15px; } .head > .help { margin-left: -4px; order: 1; } .head > .btn, .head > .tools, .head > select { order: 2; } /* after the count or state beside the title, before the buttons */
 .head > .btn ~ .btn { margin-left: 0; }
 .tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sub { color: var(--muted); }

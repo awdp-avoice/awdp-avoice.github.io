@@ -17,7 +17,7 @@ details.menu > .actions { flex-basis: 100%; margin-top: 0; }
 
 /* home: greeting, to-dos, links, announcements */
 .greet h1 { font-size: 28px; line-height: 1.3; }
-.greet .sub { margin-top: 6px; }
+.greet .sub { margin-top: 6px; } .greet .head { min-height: 0; }
 .todo { list-style: none; margin: 0; padding: 0; }
 .todo li + li { border-top: 1px solid var(--rule); }
 .todo a { display: flex; align-items: center; gap: 12px; padding: 12px 0; text-decoration: none; }
