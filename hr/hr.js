@@ -365,8 +365,8 @@
     const confirm = open.filter((a) => (a.RecruitStatus === "已过面试" || a.HRConfirmed || a.DeptConfirmed) && a.ContractStatus === "未发" && !(a.HRConfirmed && a.DeptConfirmed));
     const ready = open.filter((a) => a.HRConfirmed && a.DeptConfirmed && a.ContractStatus === "未发");
     const fresh = open.filter((a) => a.RecruitStatus === "等待筛选");
-    const live = jobs.filter((j) => j.status === "招募中"); const waiting = ME.isHR ? jobs.filter((j) => j.status === "待发布") : []; const back = jobs.filter((j) => j.right === "dept" && j.returnNote);
-    const needMaterials = live.filter(needsTask);
+    const live = jobs.filter((j) => j.status === "招募中" && j.own); const waiting = ME.isHR ? jobs.filter((j) => j.status === "待发布") : []; const back = jobs.filter((j) => j.right === "dept" && j.own && j.returnNote);
+    const needMaterials = live.filter((j) => j.own && needsTask(j));
     const toMark = open.filter((a) => a.RecruitStatus === "已提交笔试");
     const toInterview = open.filter((a) => a.RecruitStatus === "安排面试中");
 
@@ -936,7 +936,7 @@
   const dash = () => el("span", { class: "dash" }, "—");
   const testTag = (j) => (!j ? dash() : !j.settings?.hasTest ? "不需要" : tag(needsTask(j) ? "待上传" : "已上传"));
   const keeps = (data, deptId) => !!data.can.edit || (data.can.propose || []).includes(deptId);
-  const isOff = (r) => r.role?.status === "停用";
+  const isOff = (r) => r.role?.status === "停用" || r.unit?.active === false; // a stopped unit takes its positions with it
   const POS_TABS = [
     ["all", "全部", (r) => !isOff(r)],
     ["wait", "待发布", (r) => r.job?.status === "待发布"],
@@ -964,33 +964,41 @@
     return rows;
   }
   // What waits for me on this page: HR publishes and confirms positions, a department corrects and uploads.
-  const posCount = (data, jobs) => (ME.isHR ? jobs.filter((j) => j.status === "待发布").length : jobs.filter((j) => j.right && (j.returnNote || (j.status === "招募中" && needsTask(j)))).length) + roleAsks(data);
+  const posCount = (data, jobs) => (ME.isHR ? jobs.filter((j) => j.status === "待发布").length : jobs.filter((j) => j.right && j.own && (j.returnNote || (j.status === "招募中" && needsTask(j)))).length) + roleAsks(data);
 
+  // The units somebody heads. A 超级管理员 who also heads one may keep every position but starts with their own (12-25);
+  // 全部部门 is one choice away. One unit: that unit in the list; several: 我负责的部门.
+  function ownUnits(data) {
+    if (ME.isHR || !ME.isHead) return [];
+    const mine = new Set(data.can.propose || []); return data.units.filter((u) => u.active && mine.has(u.id) && !mine.has(u.parentId));
+  }
   async function positions(params, creating) {
     const [{ jobs }, data] = await Promise.all([api("/v1/jobs"), api("/v1/roles")]);
     const h = { el, api, refresh: () => route({ quiet: true }), me: ME.email };
-    const rows = posRows(data, jobs); const st = { f: params.get("f") || "all", dept: params.get("dept") || "", q: params.get("q") || "" };
+    const rows = posRows(data, jobs); const tops = data.can.edit ? ownUnits(data) : []; const first = tops.length > 1 ? "mine" : tops[0]?.id || "";
+    const st = { f: params.get("f") || "all", dept: params.get("dept") || first, q: params.get("q") || "" }; if (st.dept === "all" || (st.dept === "mine" && tops.length < 2)) st.dept = "";
     if (!POS_TABS.some(([k]) => k === st.f)) st.f = "all";
     setCount("jobs", posCount(data, jobs));
-    // Units as the tree draws them, only those with something in them.
+    // Units as the tree draws them: in use, and with something in them or below.
     const byId = new Map(data.units.map((u) => [u.id, u])); const kids = new Map();
     for (const u of data.units) { const k = byId.has(u.parentId) ? u.parentId : ""; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(u); }
     const below = (id) => [id, ...(kids.get(id) || []).flatMap((k) => below(k.id))];
     const has = new Set(rows.map((r) => r.unit?.id)); const order = [];
-    const walk = (u, d) => { if (below(u.id).some((x) => has.has(x))) order.push([u, d]); (kids.get(u.id) || []).forEach((k) => walk(k, d + 1)); };
+    const walk = (u, d) => { if (u.active && below(u.id).some((x) => has.has(x))) order.push([u, d]); (kids.get(u.id) || []).forEach((k) => walk(k, d + 1)); };
     (kids.get("") || []).forEach((u) => walk(u, 0));
     const place = new Map(order.map(([u], i) => [u.id, i])); rows.sort((a, b) => (place.get(a.unit?.id) ?? 999) - (place.get(b.unit?.id) ?? 999)); // unit by unit, as in 组织架构
 
-    const tabs = el("div", { class: "tabs", role: "tablist", "aria-label": "按状态筛选" }); const out = el("div", {});
-    const keep = () => { const q = new URLSearchParams(Object.entries(st).filter(([k, v]) => v && !(k === "f" && v === "all"))); history.replaceState(null, "", `#/jobs${q.toString() ? `?${q}` : ""}`); };
+    const total = el("span", { class: "count" }); const tabs = el("div", { class: "tabs", role: "tablist", "aria-label": "按状态筛选" }); const out = el("div", {});
+    const keep = () => { const q = new URLSearchParams(Object.entries({ ...st, dept: st.dept === first ? "" : st.dept || "all" }).filter(([k, v]) => v && !(k === "f" && v === "all"))); history.replaceState(null, "", `#/jobs${q.toString() ? `?${q}` : ""}`); };
     const draw = () => {
-      const inDept = st.dept ? new Set(below(st.dept)) : null; const q = st.q.toLowerCase();
+      const inDept = st.dept === "mine" ? new Set(tops.flatMap((u) => below(u.id))) : st.dept ? new Set(below(st.dept)) : null; const q = st.q.toLowerCase();
       const base = rows.filter((r) => (!inDept || inDept.has(r.unit?.id)) && (!q || [r.role?.name, r.role?.nameEn, r.job?.name, r.job?.nameEn, r.job?.code, r.unit?.label].some((x) => String(x || "").toLowerCase().includes(q))));
       fill(tabs, POS_TABS.map(([k, label, test]) => {
         const n = base.filter(test).length; if (!n && k !== st.f && !["all", "live", "draft"].includes(k)) return null;
         return el("button", { type: "button", role: "tab", class: k === st.f ? "on" : null, "aria-selected": k === st.f ? "true" : "false", onclick: () => { st.f = k; keep(); draw(); } }, el("span", {}, label), el("span", { class: "muted num" }, String(n)));
       }));
       const list = base.filter(POS_TABS.find(([k]) => k === st.f)[2]);
+      total.textContent = String((inDept ? rows.filter((r) => inDept.has(r.unit?.id)) : rows).filter((r) => !isOff(r)).length);
       const apps = list.some((r) => r.job?.seesApps);
       const cols = [["岗位", "id"], ["部门"], ["在任", null, true], ["笔试", null, true], ...(apps ? [["进行中申请", null, true]] : []), ["状态", "st"]];
       fill(out, card(null, list.length ? tbl(cols, list.map((r) => {
@@ -999,7 +1007,7 @@
         return { href, cells: [[el("a", { href }, r.role?.name || j.name), sub.length ? el("span", { class: "sub2" }, sub.map((x, i) => [i ? " · " : null, el("span", {}, x)])) : null], r.unit?.label || "—",
           r.role && r.role.status !== "待确认" ? String(r.role.people + r.role.concurrent) : dash(), testTag(j), ...(apps ? [j?.seesApps ? `${j.counts.active} / 共 ${j.counts.total}` : dash()] : []),
           isOff(r) ? tag("停用") : ask ? tag("待审批") : j ? tag(j.status) : el("span", { class: "muted" }, "未招募")] };
-      })) : empty(rows.length ? "暂无符合条件的岗位" : "暂无你负责的岗位", rows.length && (st.q || st.dept || st.f !== "all") ? [" ", el("a", { href: "#/jobs" }, "清除筛选")] : null)));
+      })) : empty(rows.length ? "暂无符合条件的岗位" : "暂无你负责的岗位", rows.length && (st.q || st.dept !== first || st.f !== "all") ? [" ", el("a", { href: "#/jobs" }, "清除筛选")] : null)));
     };
 
     // New position: the unit first, then name and type; then straight to its recruitment.
@@ -1016,12 +1024,12 @@
 
     const asks = AWDPIRoles.waiting(data);
     show(
-      head("岗位", el("span", { class: "count" }, String(rows.filter((r) => !isOff(r)).length)), canAdd ? el("button", { class: "btn primary", type: "button", onclick: openNew }, "新建岗位") : null),
+      head("岗位", total, canAdd ? el("button", { class: "btn primary", type: "button", onclick: openNew }, "新建岗位") : null),
       slot,
       asks.length ? el("section", { class: "card accent" }, el("h2", {}, data.can.edit ? "待审批" : "我的申请", el("span", { class: "count" }, String(asks.length))),
         el("ul", { class: "rows" }, asks.map((x) => el("li", {}, el("a", { class: "l1", href: `#/roles/${x.role.id}` }, el("span", {}, x.what)), el("div", { class: "l2" }, x.unit?.label || ""))))) : null,
       el("div", { class: "filters" },
-        order.length > 1 ? el("label", {}, "部门", el("select", { onchange: (e) => { st.dept = e.target.value; keep(); draw(); } }, el("option", { value: "" }, "全部部门"),
+        order.length > 1 ? el("label", {}, "部门", el("select", { onchange: (e) => { st.dept = e.target.value; keep(); draw(); } }, el("option", { value: "" }, "全部部门"), tops.length > 1 ? el("option", { value: "mine", selected: st.dept === "mine" }, "我负责的部门") : null,
           order.map(([u, d]) => el("option", { value: u.id, selected: u.id === st.dept }, `${"　".repeat(Math.min(d, 3))}${u.name}`)))) : null,
         el("label", {}, "搜索", el("input", { type: "search", value: st.q, placeholder: "岗位名称或编号", oninput: (e) => { clearTimeout(timer); timer = setTimeout(() => { st.q = e.target.value.trim(); keep(); draw(); }, 200); } }))),
       tabs, out,
