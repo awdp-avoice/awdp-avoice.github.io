@@ -948,7 +948,7 @@
     const syncType = () => {
       const quit = sType.value === "离任";
       fTerm.hidden = quit; fHand.hidden = !quit; fAck.hidden = !quit;
-      effHint.textContent = quit ? "最后工作日的次日" : "新任期的第一天";
+      effHint.textContent = quit ? "最后工作日的次日" : "新任期的第一天，当天生效";
     };
     sType.addEventListener("change", syncType); syncType();
     const sb = el("button", { class: "btn primary", type: "button", onclick: () => act(sb, sm, () => { const d = formData(sf); d.acknowledged = !!sf.acknowledged.checked; return api("/v1/desk/me/changes", { method: "POST", body: d, form: sf }); }, { ok: "已提交" }) }, "提交");

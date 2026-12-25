@@ -566,7 +566,7 @@
         const b1 = el("button", { class: "btn primary", onclick: () => post({ ver: a.hireVer, entity: entity.value, probation: prob.value, termEnd: term.value, accountMode: acct.value,
           personType: ptype.value, accountName: alias.value.trim().toLowerCase(), startDate: start.value, psych: psych.checked, qualification: qual.value }, b1) }, a.HRConfirmed ? "更新确认" : "确认录用");
         const b2 = a.HRConfirmed ? el("button", { class: "btn", onclick: () => post({ ver: a.hireVer, undo: true }, b2) }, "撤回确认") : null;
-        body = [el("div", { class: "form" },
+        body = [d.can.both ? el("p", { class: "muted small" }, "你也负责这个岗位的笔试和面试，确认后部门一并确认") : null, el("div", { class: "form" },
           el("label", {}, "签约机构", entity),
           el("label", {}, "开始日期", start, el("small", {}, "用于协议和录用通知")),
           el("label", {}, "适应期", prob),
@@ -1523,7 +1523,7 @@
   }
 
   // ------------------------------------------------------------ people and changes (batch 6)
-  const PROGRESS_TONE = { 已提交: "new", 待原负责人审批: "go", 待新负责人审批: "go", 待人力负责人审批: "go", 待办理账号: "warn", 已完成: "ok", 驳回: "stop" };
+  const PROGRESS_TONE = { 已提交: "new", 待原负责人审批: "go", 待新负责人审批: "go", 待人力负责人审批: "go", 待办理账号: "warn", 待生效: "go", 已完成: "ok", 驳回: "stop" };
   const ptag = (s) => el("span", { class: `tag t-${PROGRESS_TONE[s] || "wait"}` }, shown(s) || "—");
   const PERSON_TONE = { 在职: "ok", 休假: "warn", 离任: "stop", 已开通: "ok", 待开通: "warn", 已停用: "stop" };
   const stag = (s) => (s ? el("span", { class: `tag t-${PERSON_TONE[s] || "wait"}` }, shown(s)) : el("span", { class: "muted" }, "—"));
@@ -1548,11 +1548,23 @@
     return el("div", { class: "actions" }, note, y, n, m);
   }
 
+  // Agreed, and waiting for its date: HR can still call it off (12-25).
+  function cancelBox(c) {
+    const m = el("span", { class: "msg", role: "status" });
+    const b = el("button", { class: "btn small", type: "button", onclick: async () => {
+      if (!confirm("取消这项变动？取消后到期不会生效")) return;
+      b.disabled = true;
+      try { await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { opinion: "取消" } }); m.textContent = "已取消"; m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
+      catch (e) { m.textContent = e.message; m.className = "msg bad"; b.disabled = false; }
+    } }, "取消变动");
+    return el("div", { class: "actions" }, b, m);
+  }
+
   function changeItem(c, withPerson) {
     return el("div", { class: "round" },
       el("p", { class: "statusbar" }, withPerson ? el("a", { href: `#/people/${c.personId}` }, c.personName || "（未知）") : null, el("b", {}, c.ChangeType), ptag(c.Progress)),
       el("p", { class: "muted small" }, changeSummary(c), c.Reason ? `。原因：${c.Reason}` : ""),
-      c.mine ? decideBox(c) : null,
+      c.mine ? decideBox(c) : null, c.Progress === "待生效" && ME.hrPeople ? cancelBox(c) : null,
       c.OpLog ? el("details", {}, el("summary", {}, "操作记录"), logList(c.OpLog)) : null);
   }
 
@@ -1756,7 +1768,7 @@
         } catch (e) { m.textContent = e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""); m.className = "msg bad"; b.disabled = false; }
       } }, "提交");
       form = el("section", { class: "card" }, el("h2", {}, "发起人员变动"),
-        el("div", { class: "form" }, el("label", {}, "变动类型", type), el("label", {}, "生效日期", eff, el("small", {}, "离任和清退当日自动停用账号")),
+        el("div", { class: "form" }, el("label", {}, "变动类型", type), el("label", {}, "生效日期", eff, el("small", {}, "到当天生效；离任和清退当天停用账号")),
           fEnd, fDept, fRole, fTerm, el("label", { class: "wide" }, "原因", reason)),
         el("p", { class: "muted small" }, "审批顺序：原部门 → 新部门（如有）→ 人力资源与行政部"),
         el("div", { class: "actions" }, b, m));
