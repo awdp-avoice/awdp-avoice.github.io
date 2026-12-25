@@ -257,7 +257,7 @@
     group_owner: "不能移除所有者。", hours_decided: "该记录已处理，不能修改。", register_not_ready: "功能暂不可用，请稍后重试。", publish_unavailable: "提交失败，请稍后重试。",
     certificate_unavailable: "证明服务暂时无法连接，请稍后重试。", certificate_void: "该证明已作废。", already_left: "离任后只能生成志愿服务证明。",
     agreements_unavailable: "协议服务暂时无法连接，请稍后重试。", change_open: "已有一条进行中的人员变动，完成后可再次申请。",
-    teams_unavailable: "Teams 暂时无法连接，请稍后重试。", report_unavailable: "租户数据暂时无法读取，请稍后重试。", org_blocked: "该部门仍有成员、招募岗位、人员变动或下级部门，请先处理。",
+    teams_unavailable: "Teams 暂时无法连接，请稍后重试。", report_unavailable: "租户数据暂时无法读取，请稍后重试。", org_blocked: "该部门仍有成员、进行中的应聘申请、人员变动或下级部门，请先处理。",
     not_open: "该记录已处理。", accounts_unavailable: "账号服务暂时无法连接，请稍后重试。",
     record_exists: "人员档案已存在，请刷新页面。", possible_duplicate: "已有同名人员档案，请联系人力资源与行政部关联账号。",
     record_unconfirmed: "人员档案通过审批后可用。",
@@ -1004,7 +1004,7 @@
   async function pageOrg() {
     const [org, roleData] = await Promise.all([api("/v1/org"), api("/v1/roles").catch((e) => { if (e === STALE) throw e; return null; })]);
     if (!seesDrills()) org.units = org.units.filter((u) => !isDrill(u.name));
-    const roleHelpers = { el, api, refresh: () => route({ quiet: true }), me: HOME?.email || "" };
+    const roleHelpers = { el, api, base: "/hr/", refresh: () => route({ quiet: true }), me: HOME?.email || "" };
     const byId = new Map(org.units.map((u) => [u.id, u]));
     const kids = new Map();
     for (const u of org.units) { const k = byId.has(u.parentId) ? u.parentId : ""; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(u); }
@@ -1062,7 +1062,7 @@
       const first = u.canPropose.filter((k) => k === "新增处" || k === "恢复"), rest = u.canPropose.filter((k) => !first.includes(k));
       const acts = u.canPropose.length ? el("div", { class: "actions" }, first.map(act1), rest.length ? el("details", { class: "menu" }, el("summary", { class: "btn small" }, "编辑"), el("div", { class: "actions" }, rest.map(act1))) : null) : null;
       const nRoles = roleData ? roleData.roles.filter((r) => r.deptId === u.id && r.status === "启用").length : 0;
-      const rolesCard = roleData ? card(h2("岗位", nRoles, HOME?.roles?.hr ? el("a", { href: "/hr/#/roles" }, "管理岗位") : null),
+      const rolesCard = roleData ? card(h2("岗位", nRoles, HOME?.roles?.hr ? el("a", { href: `/hr/#/jobs?dept=${u.id}` }, "管理岗位") : null),
         AWDPIRoles.block(roleHelpers, roleData, u.id)) : null;
       const staff = u.canPropose.length > 0 || HOME?.roles.orgAdmin || HOME?.roles.it;
       panel.replaceChildren(card(h2(u.name, null, u.active ? null : tag("停用")),
@@ -1105,14 +1105,17 @@
       f.append(wide(needDecision ? "决议编号或日期" : "决议编号或日期（选填）", el("input", { name: "decision", maxlength: 1000, placeholder: "例如：2026-12-20 理事会" })));
       const m = msgLine();
       const impactBox = el("div");
+      // The recruitments that end with the unit, by status (12-25): 草稿 6 份、待发布 1 份.
+      const CLOSING = (list) => [["草稿", "草稿招募"], ["待发布", "待发布招募"], ["招募中", "招募中岗位"], ["暂停", "已暂停招募"]].map(([st, label]) => [label, list.filter((j) => j.status === st).length]).filter(([, k]) => k).map(([label, k], i) => [i ? "、" : null, `${label} ${k} 份`]);
       if ((kind === "停用" || kind === "合并") && u) {
         impactBox.append(loading());
         api(`/v1/org/${u.id}/impact`).then((x) => {
           const lines = [x.below ? `下级部门 ${x.below} 个，将一并${kind === "停用" ? "停用" : "合并"}` : null,
             x.people.length ? `成员 ${x.people.length} 人：${x.people.slice(0, 12).map((p) => p.name + (p.concurrent ? "（兼任）" : "")).join("、")}${x.people.length > 12 ? "……" : ""}` : null,
-            x.jobs.length ? `招募岗位 ${x.jobs.length} 个：${x.jobs.map((j) => j.code).join("、")}` : null, x.changes ? `进行中的人员变动 ${x.changes} 条` : null].filter(Boolean);
+            x.jobs.length ? [`有进行中申请的岗位 ${x.jobs.length} 个：`, x.jobs.map((j, i) => [i ? "、" : null, el("a", { href: `/hr/#/apps?job=${encodeURIComponent(j.code)}` }, `${j.title || j.code}（${j.apps}）`)])] : null, x.changes ? `进行中的人员变动 ${x.changes} 条` : null].filter(Boolean);
           impactBox.replaceChildren(el("div", { class: `note${x.blocked && kind === "停用" ? " bad" : ""}` },
             el("b", null, kind === "停用" ? (x.blocked ? "停用前需处理：" : "停用范围：") : "合并范围："), lines.length ? el("ul", null, lines.map((l) => el("li", null, l))) : " 仅本部门",
+            kind === "停用" && x.closing?.length ? [el("p", null, el("b", null, "将同时关闭："), CLOSING(x.closing)), x.closing.some((j) => j.status === "招募中") ? el("p", null, "官网将下架招募中的岗位") : null] : null,
             kind === "合并" && x.people.length ? el("p", null, "成员将自动发起调岗审批") : null,
             kind === "停用" && u.team?.id ? el("p", null, "Team 将转为只读") : null));
           if (kind === "停用" && x.blocked) go.disabled = true;

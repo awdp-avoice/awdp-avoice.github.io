@@ -1,6 +1,7 @@
 // 岗位清单 (12-18): the roles of one unit, shared by the HR desk (/hr/#/roles) and the workbench's 组织架构 (/desk/#/org).
-// HR and organisation admins change roles directly; a unit's head proposes and HR confirms. Each page passes its own
-// helpers: { el, api, refresh }. All text is built with DOM nodes, never innerHTML.
+// HR and organisation admins change roles directly. A unit's head does so for 成员 and 顾问 positions (12-25); 负责人 ones
+// are proposed and HR confirms. Each page passes its own helpers: { el, api, refresh, me, base } (base: where the HR
+// desk's pages are, "" on the HR desk itself). All text is built with DOM nodes, never innerHTML.
 "use strict";
 
 window.AWDPIRoles = (() => {
@@ -9,17 +10,20 @@ window.AWDPIRoles = (() => {
     mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。",
     forbidden: "没有权限，请联系人力资源与行政部。", not_found: "岗位不存在，请刷新页面。", not_open: "该申请已处理。", already: "状态未变化。",
     role_in_use: "该岗位已有任职或招募记录，不能删除，可以停用。",
+    apps_open: "该岗位有进行中的申请，处理完后才能停用：", job_live: "该岗位正在招募，请先由人力资源与行政部关闭招募：",
     pending_exists: "该岗位已有一项待审批的申请。", invalid: "请检查填写内容。",
   };
   const FIELD = {
     name: "岗位名称有误，最多 40 个字，不能包含「；」「|」，不能以「兼 」开头。", nameEn: "英文名有误，最多 80 个字符，不能包含「；」「|」。",
     name_taken: "该部门已有同名岗位。", no_change: "没有修改内容。", deptId: "该部门已停用。", kind: "请选择岗位类型。",
   };
-  const errText = (e) => [ERR[e.code] || e.message, ...(e.fields || []).map((f) => FIELD[f]).filter(Boolean)].join(" ");
+  const errText = (e) => [ERR[e.code] || e.message, ...(e.fields || []).map((f) => FIELD[f] || (/^[A-Z]+-\d+/.test(f) ? f.split(":")[0] : "")).filter(Boolean)].join(" ");
+  const OWN = ["成员", "顾问"];
 
-  // What a unit's head may do: propose. HR and admins: change directly.
+  // What a unit's head may do: change 成员 and 顾问 positions, propose the rest. HR and admins: change directly.
   const rights = (data, unitId) => ({ edit: !!data.can.edit, propose: !data.can.edit && (data.can.propose || []).includes(unitId) });
 
+  // opts: only = one position's id (its own page), create = { onDone, onCancel }: just the form for a new position.
   function block(h, data, unitId, opts = {}) {
     const { el } = h;
     const unit = data.units.find((u) => u.id === unitId);
@@ -41,23 +45,27 @@ window.AWDPIRoles = (() => {
     const button = (label, onclick, cls) => el("button", { class: `btn small${cls ? ` ${cls}` : ""}`, type: "button", onclick }, label);
 
     // Name, English name, type; and for a head, why.
-    function roleForm(r, onSave, onCancel, saveText) {
+    function roleForm(r, onSave, onCancel) {
       const name = el("input", { maxlength: 40, value: r?.name || "", "aria-label": "岗位名称" });
       const nameEn = el("input", { maxlength: 80, value: r?.nameEn || "", "aria-label": "英文名", placeholder: "例如：Coordinator" });
       // 管理层 (12-22) is a 超级管理员's to give or take away; the backend checks it.
       const mgmt = !!data.can.mgmt; const locked = r?.kind === "管理层" && !mgmt;
       const kind = el("select", { "aria-label": "岗位类型", disabled: locked }, KINDS.filter((k) => k !== "管理层" || mgmt || locked).map((k) => el("option", { value: k, selected: k === (r?.kind || "成员") }, k)));
       const note = can.propose ? el("input", { maxlength: 500, "aria-label": "原因（选填）" }) : null;
+      const noteRow = note ? el("label", { class: "wide" }, "原因（选填）", note, el("small", null, "负责人岗位由人力资源与行政部审批")) : null;
       const m = msg();
-      const save = button(saveText, () => run(save, m, () => onSave({ name: name.value, nameEn: nameEn.value, kind: kind.value, note: note?.value || "" }),
+      const save = button("保存", () => run(save, m, () => onSave({ name: name.value, nameEn: nameEn.value, kind: kind.value, note: asks() ? note.value : "" }),
         (x) => (x.status === "待确认" ? "已提交，待人力资源与行政部审批" : x.people || x.jobs ? `已保存，同步更新 ${x.people || 0} 份档案、${x.jobs || 0} 个招募岗位` : "已保存")), "primary");
       const f = el("div", { class: "role-form" },
         el("div", { class: "form" },
           el("label", null, "岗位名称", name), el("label", null, "英文名", nameEn, el("small", null, "用于英文证明和招募页")),
           el("label", null, "岗位类型", kind,
             mgmt ? el("small", null, "「管理层」用于理事等岗位，自动获得只读权限") : locked ? el("small", null, "仅超级管理员可修改") : null),
-          note ? el("label", { class: "wide" }, "原因（选填）", note) : null),
+          noteRow),
         el("div", { class: "actions" }, save, button("取消", onCancel), m));
+      const asks = () => can.propose && !(OWN.includes(kind.value) && (!r || OWN.includes(r.kind)));
+      const sync = () => { save.textContent = asks() ? "提交" : "保存"; if (noteRow) noteRow.hidden = !asks(); };
+      kind.addEventListener("change", sync); sync();
       setTimeout(() => name.focus(), 0);
       return f;
     }
@@ -76,6 +84,7 @@ window.AWDPIRoles = (() => {
         el("div", { class: "role-head" },
           el("b", null, r.name), r.nameEn ? el("span", { class: "en" }, r.nameEn) : null,
           el("span", { class: "kind" }, r.kind),
+          !opts.only && r.job && ["待发布", "招募中", "暂停"].includes(r.job.status) ? el("span", { class: `tag t-${r.job.status === "招募中" ? "ok" : "warn"}` }, r.job.status === "暂停" ? "已暂停" : r.job.status) : null,
           r.status !== "启用" ? el("span", { class: `tag t-${r.status === "停用" ? "stop" : "warn"}` }, r.status === "待确认" ? "待审批" : r.status) : null,
           el("span", { class: "ppl" }, r.status === "待确认" ? "" : ppl)),
       ];
@@ -88,22 +97,25 @@ window.AWDPIRoles = (() => {
           el("div", { class: "actions" }, can.edit ? [decide("同意", "确认", "primary"), decide("退回", "退回")] : null,
             r.pending.by === h.me ? decide("撤回", "撤回") : null, m));
       } else if (can.edit || can.propose) {
-        const p = can.propose ? "申请" : "";
+        const p = can.propose && !r.direct ? "申请" : "";
         const edit = button(p ? "申请修改" : "编辑", () => {
           acts.hidden = true;
-          slot.replaceChildren(roleForm(r, (v) => post(`/v1/roles/${r.id}`, { action: "修改", ver: r.ver, ...v }), () => { slot.replaceChildren(); acts.hidden = false; }, can.propose ? "提交" : "保存"));
+          slot.replaceChildren(roleForm(r, (v) => post(`/v1/roles/${r.id}`, { action: "修改", ver: r.ver, ...v }), () => { slot.replaceChildren(); acts.hidden = false; }));
         });
         const toggle = r.status === "启用"
           ? button(`${p}停用`, (e) => {
-            if (!confirm(`${p}停用「${r.name}」？停用后不可再选，现任成员不受影响`)) return;
-            run(e.currentTarget, m, () => post(`/v1/roles/${r.id}`, { action: "停用" }), (x) => (x.status === "待确认" ? "已提交，待人力资源与行政部审批" : "已停用"));
+            const open = r.job && r.job.status !== "已关闭";
+            if (!confirm(open ? `${p}停用「${r.name}」？停用后不可再选，现任成员不受影响，招募将同时关闭` : `${p}停用「${r.name}」？停用后不可再选，现任成员不受影响`)) return;
+            run(e.currentTarget, m, () => post(`/v1/roles/${r.id}`, { action: "停用" }), (x) => (x.status === "待确认" ? "已提交，待人力资源与行政部审批" : x.closed ? "已停用，招募已关闭" : "已停用"));
           })
           : button(`${p}启用`, (e) => run(e.currentTarget, m, () => post(`/v1/roles/${r.id}`, { action: "恢复" }), (x) => (x.status === "待确认" ? "已提交，待人力资源与行政部审批" : "已启用")));
         const del = can.edit && r.canDelete ? button("删除", (e) => {
           if (!confirm(`删除「${r.name}」？删除后可在 SharePoint 回收站恢复`)) return;
           run(e.currentTarget, m, () => post(`/v1/roles/${r.id}`, { action: "删除" }), "已删除");
         }, "danger") : null;
-        const acts = el("div", { class: "actions" }, edit, toggle, del, m);
+        // Its recruitment has a page of its own on the HR desk.
+        const go = opts.only || r.status !== "启用" ? null : el("a", { class: "btn small", href: `${h.base || ""}#/${r.job ? `jobs/${encodeURIComponent(r.job.code)}` : `roles/${r.id}`}` }, "招募内容");
+        const acts = el("div", { class: "actions" }, go, edit, toggle, del, m);
         parts.push(acts, slot);
       }
       if (r.log) {
@@ -118,14 +130,23 @@ window.AWDPIRoles = (() => {
       return li;
     }
 
+    if (opts.create) {
+      box.append(roleForm(null, (v) => post("/v1/roles", { deptId: unitId, ...v }).then((x) => { opts.create.onDone(x); return x; }), opts.create.onCancel));
+      return box;
+    }
+    if (opts.only) {
+      const r = all.find((x) => x.id === opts.only);
+      if (r) box.append(el("ul", { class: "role-list" }, row(r)));
+      return box;
+    }
     const draw = () => {
       const list = all.filter((r) => showOff || r.status !== "停用");
       const off = all.filter((r) => r.status === "停用").length;
       const addSlot = el("div");
-      const add = unit?.active && (can.edit || can.propose) ? button(can.edit ? "新建岗位" : "申请新岗位", () => {
+      const add = unit?.active && (can.edit || can.propose) ? button("新建岗位", () => {
         add.hidden = true;
-        addSlot.replaceChildren(roleForm(null, (v) => post("/v1/roles", { deptId: unitId, ...v }), () => { addSlot.replaceChildren(); add.hidden = false; }, can.edit ? "保存" : "提交"));
-      }, can.edit ? "primary" : "") : null;
+        addSlot.replaceChildren(roleForm(null, (v) => post("/v1/roles", { deptId: unitId, ...v }), () => { addSlot.replaceChildren(); add.hidden = false; }));
+      }, "primary") : null;
       box.replaceChildren(...[
         list.length ? el("ul", { class: "role-list" }, list.map(row))
           : el("p", { class: "empty" }, "暂无岗位"),
