@@ -1316,7 +1316,7 @@
     ];
     show(crumb,
       head(title, tag(j ? status : "未招募"), j?.seesApps && (live || j.counts.total) ? el("a", { class: "btn", href: `#/apps?job=${encodeURIComponent(j.code)}` }, `查看申请（${j.counts.total}）`) : null),
-      j ? el("p", { class: "sub" }, el("span", {}, j.code), j.name !== title ? [" · ", el("span", {}, `官网显示为「${j.name}」`)] : null) : null,
+      j ? el("p", { class: "sub" }, el("span", {}, j.code), j.publicName !== title ? [" · ", el("span", {}, `官网显示为「${j.publicName}」`)] : null) : null,
       note, pub, tests, flowCard, roleBox, j ? historyCard(j) : null, olderCard, reasonBox,
       bar.length ? el("div", { class: "actions sticky" }, bar, msg, need) : null);
     drawNeed();
