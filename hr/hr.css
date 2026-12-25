@@ -29,6 +29,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
+@media (min-width: 1024px) { html { scrollbar-gutter: stable; } } /* a page without a scroll bar starts at the same place as one with */
 body { margin: 0; background: var(--chrome); color: var(--ink); font: 14px/1.6 var(--f); }
 a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
 a:hover { text-decoration-color: currentColor; }
@@ -66,8 +67,8 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .who .who-actions .btn { grid-column: auto; grid-row: auto; }
 .topbar { display: none; }
 main.sheet { background: var(--sheet); border: 1px solid var(--border); border-radius: 16px; margin: 8px 8px 8px 0; min-height: calc(100vh - 16px); min-width: 0; }
+/* One width for every page of both workbenches (12-25, the user): no page has its own. */
 .page { max-width: 1200px; margin: 0 auto; padding: 32px 32px 72px; container: page / inline-size; }
-.page.narrow { max-width: 1100px; }
 
 /* page flow: one gap between blocks, a little more under the title */
 .page > * { margin-top: 0; margin-bottom: 0; }

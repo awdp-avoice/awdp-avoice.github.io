@@ -1316,7 +1316,7 @@
     }, { reload: false, ok: "已提交" }) }, "提交");
     if (t === "共享邮箱" && o.types.includes("新共享邮箱")) { const mode = sel("mode", [["共享邮箱", "使用已有邮箱"], ["新共享邮箱", "新建邮箱"]]); mode.addEventListener("change", () => { type = mode.value; draw(); }); f.append(field("申请类型", mode)); }
     f.append(extra, reason); draw();
-    show(back(), head(kind[2]), el("div", { class: "grid" }, el("div", { class: "s8" }, card(null, f, el("div", { class: "actions" }, go, m)))));
+    show(back(), head(kind[2]), card(null, f, el("div", { class: "actions" }, go, m)));
     return null;
   }
 
@@ -2555,7 +2555,6 @@
     let [key, detail] = whereIs(parts); DETAIL = detail;
     if (key.startsWith("requests") && !detail) REQ_TAB = `#${path}`;
     setNav(key);
-    view.className = key === "home" ? "page narrow" : "page";
     const page = PAGES[parts[0] || ""];
     const timer = SKEL = QUIET ? null : setTimeout(() => { if (seq !== SEQ) return; if (WIDE) document.body.classList.add("opening"); else skeleton(); }, 150);
     try {
