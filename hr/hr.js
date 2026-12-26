@@ -1605,7 +1605,7 @@
     return el("div", { class: "round" },
       el("p", { class: "statusbar" }, withPerson ? el("a", { href: `#/people/${c.personId}` }, c.personName || "（未知）") : null, el("b", {}, changeName(c.ChangeType)), ptag(c.Progress)),
       el("p", { class: "muted small" }, changeSummary(c), c.Reason ? `。原因：${c.Reason}` : ""),
-      c.mine ? decideBox(c) : null, c.Progress === "待生效" && ME.hrPeople ? cancelBox(c) : null,
+      c.mine ? decideBox(c) : null, (c.Progress === "待生效" || (c.Progress === "待办理账号" && !c.AccountDone && day(c.EffectiveDate) > t0())) && ME.hrPeople ? cancelBox(c) : null,
       c.OpLog ? el("details", {}, el("summary", {}, "操作记录"), logList(c.OpLog)) : null);
   }
 
@@ -1810,9 +1810,9 @@
         } catch (e) { m.textContent = e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""); m.className = "msg bad"; b.disabled = false; }
       } }, "提交");
       form = el("section", { class: "card" }, el("h2", {}, "发起人员变动"),
-        el("div", { class: "form" }, el("label", {}, "变动类型", type), el("label", {}, "生效日期", eff, el("small", {}, "到当天生效；离任和清退当天停用账号")),
+        el("div", { class: "form" }, el("label", {}, "变动类型", type), el("label", {}, "生效日期", eff, el("small", {}, "到当天生效；离任和清退当天停用账号，负责人离任后账号保留 60 天")),
           fEnd, fDept, fRole, fTerm, el("label", { class: "wide" }, "原因", reason)),
-        el("p", { class: "muted small" }, "审批顺序：原部门 → 新部门（如有）→ 人力资源与行政部"),
+        el("p", { class: "muted small" }, "审批顺序：原部门 → 新部门（如有）→ 人力资源与行政部。负责人本人的变动，由上级负责人代替原部门审批"),
         el("div", { class: "actions" }, b, m));
     }
     show(
@@ -1827,7 +1827,7 @@
           el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["主岗位", p.mainRole || p.Role], ["副岗位", (p.posts || []).map((x) => [x.unit, x.role].filter(Boolean).join(" · ")).join("、")], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
             ["签约机构", p.Entity], ["开始日期", day(p.StartDate)], ["适应期", p.ProbationTerm], ["任期结束日期", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]], "cols2")),
           el("section", { class: "card" }, el("h2", {}, "账号", p.AccountStatus ? stag(p.AccountStatus) : null), kv([["工作账号", p.WorkAccount], ["账号类型", shown(p.AccountMode)], ["账号地区", p.AccountTenant],
-            ["停用日期", day(p.DisabledOn)], ["许可证已收回", p.AccountStatus === "已停用" ? yes(p.LicenseRemoved) : ""]], "cols2"),
+            [p.AccountStatus === "已停用" ? "停用日期" : "离任日期", day(p.DisabledOn)], ["许可证已收回", p.AccountStatus === "已停用" ? yes(p.LicenseRemoved) : ""]], "cols2"),
             p.AccountError ? el("p", { class: "note bad" }, p.AccountError) : null, retryAccount(p)),
           ME.hrPeople ? el("section", { class: "card" }, el("h2", {}, "联系方式"), kv([["常用名", p.PreferredName], ["个人邮箱", p.PersonalEmail], ["电话", p.Phone], ["微信", p.WeChat], ["常驻地", p.Location],
             ["紧急联系人", p.EmergencyContact], ["更新时间", p.ContactUpdated ? fmtTime(p.ContactUpdated) : ""], ["申请编号", p.SourceApp]], "cols2"),
