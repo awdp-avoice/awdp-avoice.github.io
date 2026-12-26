@@ -257,3 +257,24 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 .opening::before { content: ""; position: fixed; z-index: 60; inset: 0 0 auto; height: 3px; background: linear-gradient(90deg, transparent, var(--coral-d), transparent) 0 0 / 40% 100% no-repeat; animation: opening 1s linear infinite; }
 @keyframes opening { from { background-position: -66% 0; } to { background-position: 166% 0; } }
 @media (prefers-reduced-motion: reduce) { .opening::before { background: var(--coral-d); animation: none; } }
+/* 推荐信: the signature (12-26, sign.js) */
+.sig { display: grid; gap: 14px; }
+.seg { display: inline-flex; justify-self: start; padding: 3px; gap: 2px; border-radius: 999px; background: #e9e6e2; }
+.seg button { font: inherit; font-size: 13px; font-weight: 700; padding: 7px 16px; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+.seg button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(38, 24, 14, .16); }
+.seg button:focus-visible, .sig-font:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.seg.bad-field { box-shadow: 0 0 0 2px var(--bad-text); }
+.sig-pane { display: grid; gap: 10px; }
+.sig-pane[hidden], .sig-box[hidden] { display: none; }
+.sig-pane > label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.sig-pane small { color: var(--muted); font-size: 13px; }
+.sig-pane .actions { margin-top: 0; }
+.sig-pad { display: block; width: 100%; height: 200px; border: 1px dashed var(--control); border-radius: var(--r-ctl); background: #fff; cursor: crosshair; touch-action: none; }
+.sig-fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.sig-fonts:empty { display: none; }
+.sig-font { display: grid; justify-items: center; align-content: space-between; gap: 8px; min-height: 104px; padding: 14px 12px 10px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: #fff; cursor: pointer; font: inherit; }
+.sig-font img { max-width: 100%; height: 48px; object-fit: contain; }
+.sig-font[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.sig-box { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: #fff; }
+.sig-box img { display: block; max-width: min(260px, 55%); max-height: 80px; }
+.sig-box small { color: var(--muted); font-size: 13px; }

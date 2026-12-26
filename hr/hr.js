@@ -1837,7 +1837,7 @@
         el("aside", { class: "stack" },
           el("section", { class: "card" }, h2c("人员变动", d.changes.length), d.changes.length ? d.changes.map((c) => changeItem({ ...c, mine: false }, false)) : empty("暂无人员变动")),
           ME.hrPeople && !p.unconfirmed ? agreementCard(p) : null,
-          ME.hrPeople && !p.unconfirmed ? certCard(p) : null,
+          ME.hrPeople && !p.unconfirmed ? certCard(p) : null, ME.hrPeople && !p.unconfirmed ? letterCard(p) : null,
           p.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), logList(p.OpLog)) : null)));
   }
   const t0 = today;
@@ -1957,6 +1957,23 @@
   }
 
   // 在任证明 / 志愿服务证明 (workbench, 12-17): HR can also issue them for people who have left, and withdraw one.
+  // 推荐信 (12-26): that there is one, by whom and when; what it says is for the two of them.
+  function letterCard(p) {
+    const box = el("section", { class: "card", hidden: true });
+    const load = async () => {
+      try {
+        const { letters: l } = await api(`/v1/people/${p.id}/letters`); box.hidden = !l.length;
+        box.replaceChildren(h2c("推荐信", l.length), el("ul", { class: "rows" }, l.map((c) => el("li", {},
+          el("div", { class: "l1" }, el("span", { class: "num" }, c.no), el("span", { class: `tag t-${c.status === "已完成" ? "ok" : "stop"}` }, c.status === "已完成" ? "有效" : "已作废")),
+          el("div", { class: "l2" }, [`推荐人 ${c.referee}`, c.lang, c.issued].filter(Boolean).join(" · ")),
+          c.status === "已完成" ? el("div", { class: "actions" }, el("button", { class: "btn small danger", type: "button", onclick: async (e) => {
+            const btn = e.currentTarget, reason = prompt(`作废 ${c.no}？两人都会收到通知，官网核验将显示「已作废」。请填写原因`); if (!reason?.trim()) return;
+            btn.disabled = true; try { await api(`/v1/letters/${c.id}/void`, { method: "POST", body: { reason } }); load(); } catch (er) { alert(er.message); btn.disabled = false; }
+          } }, "作废")) : null))));
+      } catch { box.hidden = true; }
+    };
+    load(); return box;
+  }
   function certCard(p) {
     const box = el("section", { class: "card" }, el("h2", {}, "证明"), el("span", { class: "sk sk-sub" }));
     const m = el("p", { class: "msg", role: "status" });
