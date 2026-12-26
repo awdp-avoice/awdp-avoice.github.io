@@ -1421,13 +1421,15 @@
         if (send) { say(`已发送，签署链接有效期至 ${fmtTime(r.due)}`); setTimeout(() => route({ quiet: true }), 1200); return; }
         say("");
         const warn = [];
-        if (r.problems.length) warn.push(`协议模板不完整：${r.problems.join("；")}`);
-        if (r.drafts.length) warn.push(r.test ? `测试岗位，使用草稿版本：${r.drafts.join("、")}` : `暂无生效版本：${r.drafts.join("、")}`);
+        const why = (p) => { const [k, v = ""] = String(p).split(":"); return k === "no_template" ? `《${v}》暂无文本` : k === "duplicate" ? `《${v.split("/")[0]}》有多个生效版本` : p; };
+        if (r.problems.length) warn.push(`协议模板不完整，请联系 IT：${r.problems.map(why).join("；")}`);
+        if (r.drafts.length) warn.push(r.test ? `测试岗位，使用草稿版本：${r.drafts.join("、")}` : `协议尚未定稿，将发送临时版本，正式版本生效后需重新签署：${r.drafts.map((k) => `《${k}》`).join("")}`);
+        if ((r.pending || []).length) warn.push(`协议中标为「待定」的内容：${r.pending.join("、")}`);
         if (r.missing.length) warn.push(`缺少信息：${r.missing.join("、")}。个人信息请在「确认录用」中补充，机构信息请联系 IT`);
         const sendBtn = el("button", { class: "btn primary", disabled: !r.ok, onclick: () => go(true, sendBtn) }, r.resend ? "重发签署链接" : "发送录用通知");
         fill(out,
           el("h3", {}, "待签署协议"),
-          el("ul", { class: "plain" }, r.agreements.map((x) => el("li", {}, `《${x.key}》${x.version ? " " + x.version : ""}（${x.langs.join("、") || "暂无文本"}）`, x.draft ? el("span", { class: "tag t-warn" }, "草稿") : null))),
+          el("ul", { class: "plain" }, r.agreements.map((x) => el("li", {}, `《${x.key}》${x.version ? " " + x.version : ""}（${x.langs.join("、") || "暂无文本"}）`, x.draft ? el("span", { class: "tag t-warn" }, r.test ? "草稿" : "临时版本") : null))),
           warn.length ? el("ul", { class: r.ok ? "plain warn" : "plain bad" }, warn.map((w) => el("li", {}, w))) : null,
           r.email ? [el("h3", {}, `邮件预览：${r.email.subject}`), preview(r.email.html)] : null,
           el("div", { class: "actions" }, sendBtn, r.ok ? el("small", { class: "muted" }, `收件人：${a.Email}，签署链接 14 天内有效`) : el("small", { class: "err" }, "请先处理以上问题")));
