@@ -44,6 +44,7 @@
     out: ["M7 17 17 7", "M8.5 7H17v8.5"],
     go: ["m9.5 5.5 6.5 6.5-6.5 6.5"],
     links: ["M4.5 4.5h6v6h-6z", "M13.5 4.5h6v6h-6z", "M4.5 13.5h6v6h-6z", "M13.5 13.5h6v6h-6z"],
+    voice: ["M4.5 5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H12l-4.5 3.5V17h-3A1.5 1.5 0 0 1 3 15.5v-9A1.5 1.5 0 0 1 4.5 5Z", "M12 8v3.5", "M12 14h.01"],
     calendar: ["M5.5 5h13a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z", "M3.5 10h17", "M8 3v4", "M16 3v4"],
     board: ["M4 20h16", "M7 16v-5", "M12 16V6", "M17 16v-8"],
     groups: ["M9 11.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", "M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6", "M16 8.5h5", "M18.5 6v5"],
@@ -114,7 +115,7 @@
   // By the tab's key, or by the title where one page serves many things; every other page: what each page does.
   const SUPPORT = "https://support.awdpi.org/";
   const HELP = { "": "workbench-pages", requests: "requests-overview", "requests-mine": "requests-overview", "requests-todo": "approving", "requests-done": "approving", "requests-records": "finance", hours: "hours", "hours-team": "hours", surveys: "surveys",
-    "me-info": "member-info", "me-job": "leaving", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", files: "where-files-go", assets: "it-desk", access: "permissions" };
+    "me-info": "member-info", "me-job": "leaving", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", voice: "complaints", "voice-cases": "complaints", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", files: "where-files-go", assets: "it-desk", access: "permissions" };
   const HELP_TITLE = [[/^报销/, "expenses"], [/^用印/, "seal"], [/^发文需求$/, "publishing"], [/^推荐信/, "recommendation"], [/^休假/, "time-off"], [/^密码库$/, "vault"], [/^外部访客$/, "guests"], [/^新建 Team$/, "chat-or-team"], [/^(共享邮箱|软件|许可证|站点访问)$/, "access-requests"], [/^(添加成员|核对信息|可能重复)$/, "adding-people"], [/^登录失败$/, "cannot-sign-in"]];
   const helpFor = (title) => HELP_TITLE.find(([re]) => re.test(String(title)))?.[1] || (CUR === "org" && HOME?.roles.unitHead ? "org-changes" : HELP[CUR]) || HELP[""];
   const helpLink = (slug, text = "说明") => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("it"), el("span", null, I18N_EN && text === "说明" ? "Help (Chinese)" : text)); // 「说明」 is a column elsewhere, with another English word
@@ -140,7 +141,7 @@
     在职: "ok", 休假: "warn", 离任: "stop", 待人力确认: "warn", 发布: "ok", 已撤下: "stop", 置顶: "new", 紧急: "warn",
     治理机构: "stop", 执行机构: "go", 部门: "go", 办公室: "new", 处: "wait",
     "等 IT 加组": "warn", 生效: "ok", 已到期: "stop", 已撤销: "stop", 代理: "new", 已由规则接替: "stop", 规则: "go", 手动: "new", 临时例外: "warn",
-    启用: "ok", 停用: "stop", 待启用: "warn", 待撰写: "warn", 已婉拒: "stop",
+    启用: "ok", 停用: "stop", 待启用: "warn", 待撰写: "warn", 已婉拒: "stop", 待处理: "warn", 已结案: "ok", 有新回复: "new", 新: "new",
     审批中: "go", 待办理: "warn", 已办结: "ok", 已退回: "warn", 进行中: "warn", 没到: "wait", 同意: "ok", 拒绝: "bad", 退回: "warn", 跳过: "stop", 已付款: "ok", 已盖章或签字: "ok", 已发出: "ok",
     建立中: "go", 已确认: "ok", 所有者: "new", 已过期: "bad", 已停用: "stop", 已取消: "stop", 已下线: "stop", 该复核了: "warn",
     未登记: "warn", L1: "ok", L2: "go", L3: "warn", L4: "bad",
@@ -272,7 +273,7 @@
     roles_not_on: "角色管理尚未启用。", duplicate: "此人在该范围内已有此角色。", last_org_admin: "至少保留一位超级管理员。",
     mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。",
     vault_unavailable: "密码库暂时无法连接，请稍后重试。", approvals_not_ready: "审批功能尚未启用。", surveys_not_ready: "问卷功能尚未启用。",
-    letters_not_ready: "推荐信功能尚未启用。", letter_unavailable: "PDF 生成失败，请稍后重试。", letter_void: "这封推荐信已作废。", letters_many: "同时最多 10 份待写的申请。",
+    voice_not_ready: "投诉建议尚未启用。", letters_not_ready: "推荐信功能尚未启用。", letter_unavailable: "PDF 生成失败，请稍后重试。", letter_void: "这封推荐信已作废。", letters_many: "同时最多 10 份待写的申请。",
     file_too_large: "文件超过 4 MB，请压缩后重试。", file_type: "仅支持 PDF、JPG、PNG、Word、Excel、PPT。", too_many_files: "每个申请最多 10 个附件。", file_gone: "部分附件已失效，请移除后重新上传。", site_readers_unavailable: "站点服务暂时无法连接，请稍后重试。",
   };
   const FIELD = {
@@ -287,6 +288,7 @@
     note: "请填写原因。", purpose: "请填写用途。", title: "请填写标题。", eventStart: "请填写开始时间。", eventEnd: "结束时间须晚于开始时间，最长 60 天。", reviewOn: "复核日期有误。", other_tenant: "你的账号无法使用此共享邮箱。", team_unit_name: "与部门名称重复，请更换。", until: "有效期须晚于今天，且不超过最长期限。", acknowledged: "请勾选离任须知。",
     closeOn: "截止日期须在今天起 1 年内。", max: "名额须为 1 到 5000。", editors: "协作人须为在职成员的工作邮箱。", questions: "至少添加一道题目。", questions_long: "题目和选项过多，请精简或分成两份。", sensitive: "公开表单不能收集证件、银行、密码、健康或受害经历信息。", survey_state: "状态已变化，请刷新页面。",
     leave_from: "开始日期不能早于今天。", leave_to: "结束日期不能早于开始日期。", leave_long: "单次休假最长 1 年。", leave_self: "代理人或交接人不能是自己。", leave_fields: "开始日期、结束日期、代理人或交接人为必填字段，不能移除或更改类型。",
+    voice_type: "请选择类型。", voice_text: "请填写内容，至少 10 个字。", voice_long: "内容过长，最多 5000 字。", voice_photo: "照片无法读取，请重新选择。", voice_photos: "最多 5 张照片。", voice_nobody: "所有能处理的人都被排除了。", voice_hide: "人员名单有变化，请刷新页面。", voice_named: "内容里有提交人的姓名，请删去。",
     referee: "请选择推荐人。", lang: "请选择语言。", delivery: "请选择交付方式。", letter_due: "希望完成日期须在今天起 1 年内。", signature: "请先签名。", letter_short: "正文太短，至少 50 个字符。", letter_long: "正文过长，最多 6000 个字符。", letter_empty: "请先写正文。",
     form_in_use: "该表单已启用，请先停用。", table: "请填写能查看多维表格的成员邮箱。", steps_all_when: "至少一个步骤的触发条件须为「始终」。", need_entity: "使用「机构负责人」时，表单须包含「机构」字段。", form_name_taken: "已有同名表单。", fields: "至少添加一个字段。", steps: "至少添加一个步骤。",
     legalNameZh: "中文法定姓名不能包含数字或符号。", givenNameEn: "英文名格式有误，请使用拉丁字母。",
@@ -402,6 +404,7 @@
     { label: "机构日程", icon: "calendar", tabs: [["calendar", "#/calendar", "即将开始", isOpen], ["calendar-past", "#/calendar/past", "已结束", isOpen]] },
     { label: "志愿时长", icon: "hours", tabs: [["hours", "#/hours", "我的时长", isOpen], ["hours-team", "#/hours/team", "部门汇总", (h) => h.roles.open && h.roles.unitHead]] },
     { label: "问卷和报名", icon: "survey", tabs: [["surveys", "#/surveys", "问卷和报名", (h) => h.roles.open && h.roles.surveys]] },
+    { label: "投诉建议", icon: "voice", tabs: [["voice", "#/voice", "提交", (h) => h.roles.open && h.roles.voice, "Submit"], ["voice-cases", "#/voice/cases", "处理", (h) => h.roles.open && h.roles.voiceReader, "Cases"]] },
     { label: "个人中心", icon: "me", tabs: [["me", "#/me", "个人信息", isOpen], ["me-info", "#/me/info", "成员信息", isOpen], ["me-job", "#/me/job", "任职", isOpen], ["me-docs", "#/me/docs", "协议与证明", isOpen], ["me-access", "#/me/access", "权限", isOpen], ["me-account", "#/me/account", "账号设置", isOpen]] },
     { label: "人事工作台", icon: "hr", admin: true, href: "/hr/", see: (h) => h.roles.hr || h.roles.hrRecruit || h.roles.hrPeople || h.roles.hrRoster || h.roles.head },
     { label: "团队与群组", icon: "groups", admin: true, tabs: [["groups", "#/groups", "项目组", mayGroup], ["groups-lists", "#/groups/lists", "群发邮箱", mayGroup], ["reviews", "#/reviews", "成员复查", (h) => h.roles.open && (h.roles.reviews ?? (h.roles.head || h.roles.it))]] },
@@ -1549,6 +1552,44 @@
           d.log ? card(null, el("details", null, el("summary", null, "操作日志"), el("p", { class: "pre-line muted" }, d.log))) : null)));
   }
 
+  // ------------------------------------------------------------ 投诉建议 (12-26)
+  // Everybody may say something, with their name here or without it on /feedback/. Only those the server names may read.
+  const VC = "/v1/desk/voice";
+  async function pageVoice(id) {
+    if (id === "cases") return voiceCases();
+    if (id) return voiceOne(id);
+    const r = await api(VC); if (!r.ready) return show(top(), card(null, empty("投诉建议尚未启用")));
+    const V = window.AWDPIVoiceForm, f = V.form({ people: r.people, anon: false }), m = msgLine();
+    const go = el("button", { class: "btn primary", type: "button", onclick: () => { const w = f.check(); if (w) return m.say(w, true); return confirm("实名提交？处理人会看到你的姓名和部门") ? act(go, m, async () => { const x = await api(VC, { method: "POST", body: { ...f.value(), lang: I18N_EN ? "en" : "zh" } }); location.hash = `#/voice/${x.id}`; return x; }, { reload: false, ok: "已提交" }) : null; } }, "实名提交");
+    show(top(), V.danger(), el("div", { class: "grid" }, stack("s8", card(h2("匿名提交"), el("p", null, "在单独的页面填写，不需要登录，系统不知道是谁写的。提交后会得到一个查询码，凭它看回复。"), el("div", { class: "actions" }, el("a", { class: "btn primary", href: "/feedback/", target: "_blank", rel: "noopener noreferrer", referrerpolicy: "no-referrer" }, "匿名提交", icon("out")))), card(h2("实名提交"), f.el, el("div", { class: "actions" }, go, m))),
+      stack("s4", card(h2("谁能看"), el("ul", { class: "rows" }, r.people.map((p) => el("li", null, el("div", { class: "l1" }, p.name), el("div", { class: "l2" }, p.role)))), el("p", { class: "muted small" }, "内容加密保存，超级管理员和 IT 都打不开。3 个工作日内会有初步回应")),
+        r.mine.length ? card(h2("我实名提交的", r.mine.length), el("ul", { class: "rows" }, r.mine.map((x) => el("li", null, el("a", { class: "l1", href: `#/voice/${x.id}` }, el("span", null, el("span", null, x.type), ` ${x.no}`), x.unread ? tag("有新回复") : tag(x.state)), el("div", { class: "l2" }, x.day))))) : null)));
+  }
+  let VC_ALL = false;
+  async function voiceCases() {
+    const r = await api(`${VC}/cases`); const box = el("div"); const all = el("input", { type: "checkbox", checked: VC_ALL });
+    const draw = () => { VC_ALL = all.checked; const l = r.cases.filter((x) => VC_ALL || x.state !== "已结案"); box.replaceChildren(l.length ? tbl([["编号", "id"], ["类型"], ["提交人"], ["日期", "date"], ["初步回应期限", "date"], ["状态", "st"]], l.map((x) => ({ href: `#/voice/${x.id}`, cells: [[el("a", { href: `#/voice/${x.id}` }, x.no), x.unread ? [" ", tag("新")] : null], x.type, x.anon ? "匿名" : x.name, x.day, x.answerBy ? el("span", { class: x.answerBy < r.today ? "msg bad" : null }, x.answerBy) : "—", tag(x.state)] }))) : empty("暂无投诉建议")); };
+    all.addEventListener("change", draw); draw(); show(top(), card(null, el("div", { class: "filters" }, check(all, "包含已结案")), box, el("p", { class: "muted small" }, "提交人排除了你的，这里不会显示")));
+  }
+  const voicePics = (d, ids) => (ids?.length ? el("div", { class: "actions" }, ids.map((f, i) => fileBtn(`照片 ${i + 1}`, `${VC}/${d.id}/photos/${f}`, "small"))) : null);
+  async function voiceOne(id) {
+    const d = await api(`${VC}/${id}`, { nocache: true }), writer = d.me === "writer", m = msgLine(), has = (a) => d.actions.includes(a); refreshHome();
+    const send = (action, body, ok) => api(`${VC}/${d.id}`, { method: "POST", body: { action, ver: d.ver, ...body } }).then((x) => { ok?.(); return x; });
+    const thread = d.notes.length ? el("div", { class: "thread" }, d.notes.map((n) => (["状态", "转交"].includes(n.kind) ? el("p", { class: "muted small" }, dots(n.day, n.by, n.kind === "转交" ? "转交" : n.text), n.kind === "转交" ? el("span", { class: "pre-line" }, `：${n.text}`) : null) : el("div", { class: `msg-item${n.kind === "回复" ? " it" : n.kind === "备注" ? " inner" : ""}` }, el("small", null, dots(n.kind === "备注" ? "内部备注" : n.kind === "补充" ? (writer ? "你" : "提交人补充") : "回复", n.by, n.day)), el("p", { class: "pre-line", translate: "no" }, n.text), voicePics(d, n.photos))))) : empty("暂无记录");
+    let work = null;
+    if (writer) { const f = window.AWDPIVoiceForm.more("补充情况"); const go = el("button", { class: "btn primary", type: "button", onclick: () => { const w = f.check(); return w ? m.say(w, true) : act(go, m, () => send("补充", f.value()), { ok: "已提交" }); } }, "提交补充"); work = card(null, f.el, el("div", { class: "actions" }, go, m)); }
+    else {
+      const t = el("textarea", { rows: 4, maxlength: 5000, name: "text" }), b = (label, action, cls, ask) => el("button", { class: `btn${cls ? ` ${cls}` : ""}`, type: "button", onclick: (e) => { if (["回复", "备注", "结案"].includes(action) && !t.value.trim()) { t.classList.add("bad-field"); t.focus(); return m.say(action === "结案" ? "请写明处理结果，提交人会看到" : "请填写内容", true); } return ask && !confirm(ask) ? null : act(e.currentTarget, m, () => send(action, { text: t.value }), { ok: "已保存" }); } }, label);
+      const unit = sel("unit", [["", "请选择"], ...(d.units || []).map((u) => [u.id, u.name])]), ft = el("textarea", { rows: 3, maxlength: 2000 }), fm = msgLine();
+      work = [card(h2("处理"), el("div", { class: "form" }, wide("内容", t, "「回复」和「结案」的内容提交人会看到，「内部备注」只有处理人看到")), el("div", { class: "actions" }, has("回复") ? b("回复", "回复", "primary") : null, has("备注") ? b("内部备注", "备注") : null, has("开始处理") ? b("开始处理", "开始处理") : null, has("结案") ? b("结案", "结案", "", "确认结案？提交人仍可补充，补充后会自动重新打开") : null, has("重新打开") ? b("重新打开", "重新打开") : null, m)),
+        has("转交") && d.units.length ? card(null, el("details", null, el("summary", null, "转交给部门"), el("div", { class: "form" }, field("部门", unit), wide("建议内容", ft, "请用自己的话重写，不要写出提交人或能看出是谁的细节")), el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: (e) => (!unit.value || !ft.value.trim() ? fm.say("请选择部门并填写建议内容", true) : act(e.currentTarget, fm, () => send("转交", { unit: unit.value, text: ft.value }), { ok: "已发送给部门负责人" })) }, "转交"), fm))) : null];
+    }
+    show(back("投诉建议", writer ? "#/voice" : "#/voice/cases"), head(d.no, tag(d.state)), el("p", { class: "sub" }, dots(d.type, `提交于 ${d.day}`, d.answerBy ? `${d.answerBy} 前作出初步回应` : null)),
+      el("div", { class: "grid" }, stack("s8", card(h2("内容"), el("p", { class: "pre-line", translate: "no" }, d.text), voicePics(d, d.photos)), card(h2(writer ? "回复" : "处理记录"), thread), work),
+        writer ? null : stack("s4", card(h2("提交人"), d.anon ? el("p", null, "匿名，系统没有记录是谁") : kv([["姓名", d.name], ["部门", d.unit], ["邮箱", d.email]])), card(h2("谁能看"), el("p", null, d.readers.join("、")), d.hidden.length ? el("p", { class: "note" }, `提交人要求不给 ${d.hidden.join("、")} 看，请勿告知`) : null),
+          card(null, el("details", null, el("summary", null, "打开记录"), el("ul", { class: "rows" }, d.views.map((v) => el("li", null, el("div", { class: "l2" }, `${v.day} · ${v.by}`))))))) ));
+  }
+
   // ------------------------------------------------------------ 推荐信 (12-26)
   // Asked of one colleague by name. The colleague writes here and signs; the server makes the PDF.
   const LTR = "/v1/desk/letters"; const LTR_LANG = { 中文: "中文", English: "英文" };
@@ -2676,7 +2717,7 @@
   async function pageFill(code, mode) { const seq = SEQ; const f = await forms(); if (seq !== SEQ) throw STALE; return f.fill(code || "", mode); }
 
   // ------------------------------------------------------------ router
-  const PAGES = { "": pageHome, me: pageMe, people: pagePeople, org: pageOrg, it: pageIT, requests: pageRequests, approvals: pageApprovals, letters: pageLetters, reviews: pageReviews, tenants: pageTenants, news: pageNews,
+  const PAGES = { "": pageHome, me: pageMe, people: pagePeople, org: pageOrg, it: pageIT, requests: pageRequests, approvals: pageApprovals, letters: pageLetters, voice: pageVoice, reviews: pageReviews, tenants: pageTenants, news: pageNews,
     links: () => { location.replace("#/"); }, calendar: pageCalendar, assets: pageAssets, groups: pageGroups, board: pageBoard, hours: pageHours, publish: pagePublish, surveys: pageSurveys, fill: pageFill, files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
   // The tab an address belongs to, and whether it is a page under a tab (a form, one record) rather than the tab itself.
   function whereIs([a = "", b = "", c = ""]) {
@@ -2685,6 +2726,7 @@
     if (a === "approvals") return b === "forms" && HOME?.roles.orgAdmin ? ["forms", !!c] : ["requests", true];
     if (a === "it" || a === "letters") return ["requests", true];
     if (a === "surveys") return ["surveys", !!b];
+    if (a === "voice" && b && b !== "cases") return [HOME?.roles.voiceReader ? "voice-cases" : "voice", true];
     if (a === "onboard") return ["people", true];
     if (isTab) return [tab, false];
     return [a || "home", a === "requests" && b === "new"];

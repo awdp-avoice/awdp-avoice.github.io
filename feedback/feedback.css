@@ -1,0 +1,17 @@
+/* awdpi.org/feedback/, on top of /hr/hr.css and /desk/desk.css, without the workbench shell (12-26) */
+.voice-page { display: block; }
+.voice-page #app { display: block; max-width: 760px; margin: 0 auto; padding: 0 28px 56px; }
+.voice-page .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
+.voice-page .brand { padding: 0; }
+.voice-page main { padding: 0; margin: 0; max-width: none; background: none; min-height: 0; border: 0; box-shadow: none; }
+.voice-page h1 { margin: 12px 0 14px; }
+.voice-page .tabs { margin-bottom: 18px; }
+.voice-page ul.plain ul.plain { margin-top: 6px; }
+.voice-page ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.voice-code { font: 700 24px/1.4 var(--mono, monospace); letter-spacing: .06em; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: #fff; user-select: all; overflow-wrap: anywhere; }
+.voice-find { display: flex; gap: 12px; align-items: end; }
+.voice-find label { flex: 1; display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.voice-in { font-family: var(--mono, monospace); letter-spacing: .06em; text-transform: uppercase; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.voice-more { margin-top: 24px; } .voice-more p { margin: 10px 0; }
+@media (max-width: 640px) { .voice-page #app { padding: 0 16px 40px; } .voice-find { flex-direction: column; align-items: stretch; } .voice-code { font-size: 19px; } }
