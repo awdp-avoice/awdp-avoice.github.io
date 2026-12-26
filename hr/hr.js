@@ -203,7 +203,7 @@
     agreements_unavailable: "协议服务暂时无法连接，请稍后重试。", mail_failed: "邮件发送失败，请稍后重试。", sign_pending: "签署链接已发送，申请人签署后自动开通账号。", not_next_choice: "当前志愿不是第二或第三志愿。",
     not_adjusted: "当前志愿不是调剂。", not_rejectable: "当前阶段不能发送未录用通知。",
     calendar_no_tenant: "面试安排人须使用 AWDPI 工作邮箱。", calendar_not_set_up: "面试安排人的账号地区尚未启用面试日历，请更换为英国账号的同事。",
-    calendar_not_in_group: "面试安排人未加入「面试官」组，请联系 IT 添加。", calendar_no_mailbox: "面试安排人的账号没有邮箱，无法创建会议。",
+    calendar_not_in_group: "系统无法使用面试安排人的日历，请联系 IT。", calendar_no_mailbox: "面试安排人的账号没有邮箱，无法创建会议。",
     calendar_unavailable: "日历暂时无法连接，请稍后重试。", booking_off: "该岗位尚未启用在线预约。", too_few: "请至少选择 3 个时间（群面的第二位面试官至少 1 个）。",
     slot_range: "请选择 24 小时后、4 周内的时间。", slot_overlap: "所选时间有重叠。", already_booked: "申请人已选定时间，如需修改请先取消会议。",
     round_done: "该轮面试已有结果。", no_scheduler: "该轮面试尚未指定安排人。",
@@ -1058,7 +1058,7 @@
   // the check also says whether their calendar can take the Teams meeting.
   let PICKER_SEQ = 0;
   const CAL_HINT = {
-    ok: "", calendar_not_in_group: "未加入「面试官」组，无法创建面试会议，请联系 IT 添加",
+    ok: "", calendar_not_in_group: "系统无法使用该账号的日历，请联系 IT",
     calendar_no_mailbox: "该账号没有邮箱，无法创建面试会议", calendar_no_tenant: "该邮箱不是 AWDPI 工作邮箱，无法创建面试会议",
     calendar_not_set_up: "该账号地区尚未启用面试日历，请联系 IT", calendar_unavailable: "暂时无法查询日历，不影响保存",
   };
