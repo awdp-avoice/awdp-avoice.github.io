@@ -17,9 +17,8 @@
     return n;
   };
   const rolesBox = $('[data-ap-roles]'), section = $('[data-ap-section]');
-  const status = $('[data-ap-status]', form), submit = form.querySelector('button[type="submit"]');
-  const say = (box, text, kind) => { box.textContent = text || ''; box.dataset.kind = kind || ''; };
-  const MAX_BYTES = 4 * 1024 * 1024;
+  const P = window.AWDPIPerson(form, S), { say, v, c, status } = P;
+  const submit = form.querySelector('button[type="submit"]');
   let jobs = [];
 
   // ---------------------------------------------------------------- roles
@@ -62,32 +61,13 @@
     if (want && jobs.some(j => j.code === want)) prefSelects[0].value = want;
   }).catch(() => { rolesBox.textContent = ''; rolesBox.append(el('p', { class: 'ap-note', text: S.roleserror })); });
 
-  // ---------------------------------------------------------------- show/hide helpers
-  form.querySelectorAll('[data-ap-toggle]').forEach(cb => cb.addEventListener('change', () => { $('#' + cb.dataset.apToggle).hidden = !cb.checked; }));
-  const channel = $('[data-ap-channel]', form), refBox = $('#ap-referrer-box');
-  channel.addEventListener('change', () => { refBox.hidden = channel.value !== S.referrerchannel; });
-
   // ---------------------------------------------------------------- CV and AI fields
-  const fileIn = form.elements.file, noAI = form.elements.noAI;
+  const noAI = form.elements.noAI;
   const aiBox = $('[data-ap-ai]', form), aiStatus = $('[data-ap-ai-status]', form), aiBody = $('[data-ap-ai-body]', form), cats = $('[data-ap-cats]', form);
-  let file = null, ai = null, parseRun = 0;   // ai: { fields, sig } | { manual, reason } | null
-
-  const toB64 = f => new Promise((ok, bad) => {
-    const r = new FileReader();
-    r.onload = () => ok(String(r.result).split(',')[1] || '');
-    r.onerror = () => bad(r.error);
-    r.readAsDataURL(f);
-  });
-  async function readFile() {
-    file = null; ai = null; aiBox.hidden = true; aiBody.hidden = true; cats.textContent = '';
-    fileIn.setCustomValidity('');
-    const f = fileIn.files[0]; if (!f) return;
-    if (f.size > MAX_BYTES) { fileIn.setCustomValidity(S.err.file_too_large); fileIn.reportValidity(); return; }
-    if (!/\.(pdf|docx)$/i.test(f.name)) { fileIn.setCustomValidity(S.err.file_type); fileIn.reportValidity(); return; }
-    file = { name: f.name, data: await toB64(f) };
-    parse();
-  }
+  let ai = null, parseRun = 0;   // ai: { fields, sig } | { manual, reason } | null
+  P.onFile = f => { parseRun++; ai = null; aiBox.hidden = true; aiBody.hidden = true; cats.textContent = ''; if (f) parse(); };
   async function parse() {
+    const file = P.file;
     if (!file || noAI.checked) { aiBox.hidden = true; return; }
     const run = ++parseRun;
     ai = null; aiBox.hidden = false; aiBody.hidden = true; cats.textContent = '';
@@ -99,7 +79,7 @@
     } catch (e) { r = null; }
     if (run !== parseRun) return;
     if (!r) { ai = { manual: true, reason: 'unavailable' }; say(aiStatus, S.aimanual.unavailable, 'warn'); return; }
-    if (r.status === 400 && d.error && S.err[d.error]) { file = null; ai = null; say(aiStatus, S.err[d.error], 'err'); fileIn.setCustomValidity(S.err[d.error]); return; }
+    if (r.status === 400 && d.error && S.err[d.error]) { ai = null; say(aiStatus, S.err[d.error], 'err'); P.refuseFile(S.err[d.error]); return; }
     if (r.status === 429) { ai = { manual: true, reason: 'unavailable' }; say(aiStatus, S.aimanual.rate, 'warn'); return; }
     if (!r.ok || d.manual) { ai = { manual: true, reason: d.reason || 'unavailable' }; say(aiStatus, S.aimanual[ai.reason] || S.aimanual.unavailable, 'warn'); return; }
     ai = { fields: d.fields || {}, sig: d.sig || '' };
@@ -107,8 +87,7 @@
     say(aiStatus, n ? S.aidone : S.ainone, 'ok');
     renderCats(); aiBody.hidden = false;
   }
-  fileIn.addEventListener('change', readFile);
-  noAI.addEventListener('change', () => { if (noAI.checked) { parseRun++; aiBox.hidden = true; } else if (file && !ai) parse(); else if (ai) aiBox.hidden = false; });
+  noAI.addEventListener('change', () => { if (noAI.checked) { parseRun++; aiBox.hidden = true; } else if (P.file && !ai) parse(); else if (ai) aiBox.hidden = false; });
 
   // Each category: rows of inputs. Evidence (the CV quote) stays with the row; added rows have none.
   const extra = { languages: [['level', S.level, 40]], experience: [['org', S.org, 80], ['years', S.years, 20]] };
@@ -146,61 +125,21 @@
   }
 
   // ---------------------------------------------------------------- submit
-  const v = name => (form.elements[name] ? String(form.elements[name].value).trim() : '');
-  const c = name => !!(form.elements[name] && form.elements[name].checked);
-  // Missing or wrong fields are written in red under each field and counted next to the button: the browser's own
-  // bubble is easy to miss, and some browsers do not show it at all.
-  const errs = new Map();
-  const shown = n => n.matches('input, select, textarea') && n.type !== 'hidden' && !n.closest('[hidden]') && !n.disabled;
-  const errText = n => n.type === 'file' ? (n.files[0] && n.validationMessage ? n.validationMessage : S.err.file_missing)
-    : n.type === 'checkbox' ? S.err.tick : n.validity.typeMismatch ? S.err.email : n.validity.valueMissing ? S.err.required : n.validationMessage;
-  const clearErr = n => { const m = errs.get(n); if (m) { m.remove(); errs.delete(n); } n.removeAttribute('aria-invalid'); (n.closest('.ap-check') || n).classList.remove('ap-bad'); };
-  const markErrors = () => {
-    [...errs.keys()].forEach(clearErr);
-    const bad = [...form.querySelectorAll(':invalid')].filter(shown);
-    bad.forEach(n => {
-      const m = el('p', { class: 'ap-field-err', text: errText(n) });
-      const check = n.closest('.ap-check');
-      if (check) { check.classList.add('ap-bad'); check.after(m); } else { n.classList.add('ap-bad'); (n.nextElementSibling && n.nextElementSibling.matches('.ap-hint') ? n.nextElementSibling : n).after(m); }
-      n.setAttribute('aria-invalid', 'true'); errs.set(n, m);
-    });
-    return bad;
-  };
-  const fixed = e => { const n = e.target; if (errs.has(n) && n.checkValidity()) { clearErr(n); say(status, errs.size ? S.err.missing.replace('{n}', errs.size) : '', errs.size ? 'err' : ''); } };
-  form.addEventListener('input', fixed); form.addEventListener('change', fixed);
-  const focusFirstBad = () => {
-    const bad = markErrors();
-    if (!bad.length) return true;
-    say(status, S.err.missing.replace('{n}', bad.length), 'err');
-    const first = bad[0];
-    (first.closest('.ap-check') || first.closest('div') || first).scrollIntoView({ block: 'center', behavior: 'smooth' });
-    first.focus({ preventScroll: true });
-    return false;
-  };
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     if (form.classList.contains('is-sending')) return;
     say(status, '');
-    if (!file) { fileIn.setCustomValidity(fileIn.validationMessage && fileIn.files[0] ? fileIn.validationMessage : S.err.file_missing); }
-    if (!focusFirstBad()) return;
+    if (!P.ready()) return;
     const prefs = [...new Set(prefSelects.map(s => s.value).filter(Boolean))];
     const first = jobs.find(j => j.code === prefs[0]);
     const body = {
-      applicant: {
-        name: v('name'), email: v('email'), wechat: v('wechat'), phone: v('phone'), location: v('location'), adult: c('adult'),
-        school: v('school'), major: v('major'), grade: v('grade'), occupation: v('occupation'), employer: v('employer'), workYears: v('workYears'),
-        formerMember: c('formerMember'), pastRole: c('formerMember') ? v('pastRole') : '',
-      },
-      application: {
-        roleType: first ? first.roleType : '', prefs, acceptAdjust: c('acceptAdjust'),
-        weeklyHours: v('weeklyHours'), commitMonths: v('commitMonths'), motivation: v('motivation'), portfolio: v('portfolio'), remarks: v('remarks'),
-        channel: v('channel'), referrer: v('channel') === S.referrerchannel ? v('referrer') : '',
-      },
+      applicant: { name: v('name'), email: v('email'), ...P.person() },
+      application: { roleType: first ? first.roleType : '', prefs, acceptAdjust: v('acceptAdjust'), motivation: v('motivation'), ...P.more() },
       ai: noAI.checked ? { noAI: true }
         : ai && ai.fields ? { noAI: false, fields: collectFields(), sig: ai.sig }
         : { noAI: false, flagged: !!(ai && ai.reason === 'flagged') },
       consent: { privacyAccepted: c('privacy'), privacyVersion: form.dataset.privacyVersion, talentPool: c('talentPool') },
-      file, website: v('website'),
+      file: P.file, website: v('website'),
     };
     form.classList.add('is-sending'); submit.disabled = true; say(status, S.sending, 'busy');
     let r, d = {};
@@ -218,7 +157,7 @@
     }
     if (!r) return say(status, S.err.network, 'err');
     if (r.status === 429) return say(status, S.err.rate_limited, 'err');
-    if (r.status === 400 && Array.isArray(d.fields)) return say(status, d.fields.map(f => S.err[String(f).toLowerCase()] || f).join(' '), 'err');
+    if (r.status === 400 && Array.isArray(d.fields)) return say(status, P.refused(d.fields), 'err');
     say(status, S.err.unavailable, 'err');
   });
 })();

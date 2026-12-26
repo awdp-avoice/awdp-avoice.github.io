@@ -197,7 +197,7 @@
     account_check_failed: "暂时无法检查用户名，请稍后重试。", alias_taken: "用户名已被占用，请更换。",
     no_free_license: "该机构许可证已用完，请联系 IT 或选择访客账号。", accounts_unavailable: "账号服务暂时无法连接，请稍后重试。",
     already_done: "账号已开通。", not_confirmed: "请先由人力资源与行政部确认录用。", not_ready: "当前阶段不能开通账号。",
-    already_left: "该成员已离任。", change_open: "已有一条进行中的人员变动，完成后可再次发起。",
+    already_left: "该成员已离任。", record_pending: "人员档案尚未通过审批。", person_no_email: "人员档案没有可用邮箱。", change_open: "已有一条进行中的人员变动，完成后可再次发起。",
     dept_not_confirmed: "部门尚未确认录用。", not_click_sign: "带薪和实习人员线下签署，请将协议上传至协议库后标记已签署。",
     start_missing: "请先在「确认录用」中填写开始日期。", no_email: "申请中没有有效邮箱。", already_signed: "协议已签署。",
     agreements_unavailable: "协议服务暂时无法连接，请稍后重试。", mail_failed: "邮件发送失败，请稍后重试。", sign_pending: "签署链接已发送，申请人签署后自动开通账号。", not_next_choice: "当前志愿不是第二或第三志愿。",
@@ -605,7 +605,7 @@
           handle, confirmBox, offerCard(a, d), accountCard(a, d), mailCard(a, d),
           el("section", { class: "card" }, el("h2", {}, "申请内容"), kv([
             ["意向岗位", [a.Pref1, a.Pref2, a.Pref3].filter(Boolean).join("、")], ["接受调剂", yes(a.AcceptAdjust)], ["招募批次", a.Batch], ["岗位类型", a.RoleType],
-            ["每周可投入时间", a.WeeklyHours != null ? `${a.WeeklyHours} 小时` : ""], ["计划服务时长", a.CommitMonths != null ? `${a.CommitMonths} 个月` : ""],
+            ["每周可投入时间", a.WeeklyHours != null ? `${a.WeeklyHours} 小时` : ""], ["计划服务时长", stay(a.CommitMonths)],
             ["申请动机", pre(a.Motivation)], ["作品集", a.Portfolio], ["申请备注", pre(a.Remarks)]])),
           el("section", { class: "card" }, el("h2", {}, "简历要点（AI 整理）"),
             a.NoAI ? empty("申请人未同意使用 AI") : pre(a.AIExtract) || empty("暂无内容"),
@@ -615,9 +615,13 @@
         el("aside", { class: "stack" },
           el("section", { class: "card" }, el("h2", {}, "申请人"), kv([
             ["邮箱", a.Email], ["微信", a.WeChat], ["电话", a.Phone], ["常驻地", a.Location], ["年满 18 岁", a.Adult != null ? yes(a.Adult) : ""],
-            ["学校", a.School], ["专业", a.Major], ["年级", a.Grade], ["职业", a.Occupation], ["工作单位", a.Employer], ["工作年限", a.WorkYears],
-            ["曾任职 AWDPI/Avoice", a.FormerMember ? `是${a.PastRole ? "，" + a.PastRole : ""}` : ""], ["社团", a.Club], ["来源", a.Channel], ["推荐人", a.Referrer],
-            ["加入人才库", a.TalentConsent != null ? yes(a.TalentConsent) : ""]])),
+            ["最高学历", a.Degree], ["入学年份", a.Grade], ["学校", a.School], ["专业", a.Major], ["职业", a.Occupation], ["工作单位", a.Employer], ["工作年限", a.WorkYears],
+            ["曾任职 AWDPI/Avoice", a.FormerMember ? `是${a.PastRole ? "，" + a.PastRole : ""}` : ""], ["过往参与和贡献", pre(a.PastWork)], ["社团", a.Club], ["来源", a.Channel], ["内部或合作方推荐", a.Referred], ["推荐人", a.Referrer],
+            ["加入人才库", a.TalentConsent != null ? yes(a.TalentConsent) : ""]]),
+            // 12-26: a referral with enough time skips the CV review; HR checks the referrer and moves the application on.
+            a.Referred === "是" && a.WeeklyHours >= 7 && a.CommitMonths >= 6 && a.RecruitStatus === "等待筛选" ? el("p", { class: "note" }, "符合内推条件，可跳过简历筛选。请先向推荐人核实") : null,
+            a.BirthDate || a.Gender || a.Hometown ? el("details", {}, el("summary", {}, "出生日期、性别和籍贯"), kv([["出生日期", day(a.BirthDate)], ["性别", a.Gender], ["籍贯", a.Hometown]]),
+              el("p", { class: "muted small" }, "仅人力资源与行政部可见，不得用于筛选")) : null),
           el("section", { class: "card" }, el("h2", {}, "进度"), kv([
             ["人力跟进人", who(a.HRLead)], ["笔试、面试负责人", who(a.Assessor)], ["简历筛选截止", day(a.ScreenDue)], ["笔试截止", day(a.TestDue)],
             ["面试安排截止", day(a.InterviewDue)], ["状态更新日期", day(a.StatusDate)]])),
@@ -630,6 +634,9 @@
   const waitingRound = (a, d, s) => !!s?.hasInterview && a.RecruitStatus === "安排面试中" && !d.interviews.some((x) => x.JobCode === a.CurrentRole);
   const waitingTest = (a, d, s) => !!s?.hasTest && a.RecruitStatus === "安排笔试中"
     && (!d.tests.some((x) => x.TestRole === a.CurrentRole) || (!a.TestSent && s.testMaterialStatus === "已上传"));
+
+  // Less than six months is short-term (the form asks for the months only).
+  const stay = (n) => (n == null || n === "" ? "" : n >= 6 ? `${n} 个月（长期）` : `${n} 个月（短期）`);
 
   // ------------------------------------------------------------ written test of one application
   function testCard(a, d, s, answerFiles) {
@@ -1573,9 +1580,9 @@
   async function people(params) {
     loading();
     const [{ people: list }, { changes }] = await Promise.all([api("/v1/people"), api("/v1/changes")]);
-    const all = params.get("all") === "1"; const q = (params.get("q") || "").trim(); const ql = q.toLowerCase();
+    const all = params.get("all") === "1"; const noInfo = ME.hrPeople && params.get("info") === "0"; const q = (params.get("q") || "").trim(); const ql = q.toLowerCase();
     const hay = (p) => [p.name, p.WorkAccount, p.Department, p.netId, p.legal?.zh, `${p.legal?.given || ""} ${p.legal?.family || ""}`];
-    const hits = list.filter((p) => (all || p.PersonStatus !== "离任") && (!q || hay(p).some((x) => String(x || "").toLowerCase().includes(ql))));
+    const hits = list.filter((p) => (all || p.PersonStatus !== "离任") && (!noInfo || p.InfoState !== "已填") && (!q || hay(p).some((x) => String(x || "").toLowerCase().includes(ql))));
     // A 超级管理员 outside HR gets the records filed for 管理层 positions: only they confirm those (12-22).
     const filed = list.filter((p) => p.unconfirmed && p.PersonStatus !== "离任" && (ME.hrPeople || (ME.isOrgAdmin && p.RoleType === "管理层")));
     const fixes = ME.hrPeople ? list.filter((p) => p.nameFix) : [];
@@ -1608,6 +1615,7 @@
         el("div", { class: "filters" },
           el("label", {}, "搜索", el("input", { type: "search", value: q, placeholder: "姓名、NetID、账号或部门", onchange: (e) => nav("q", e.target.value.trim()) })),
           ME.hrPeople ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: all, onchange: (e) => nav("all", e.target.checked ? "1" : "") }), el("span", {}, "包含已离任")) : null,
+          ME.hrPeople ? el("label", { class: "check" }, el("input", { type: "checkbox", checked: noInfo, onchange: (e) => nav("info", e.target.checked ? "0" : "") }), el("span", {}, "仅显示未填成员信息")) : null,
           ME.hrPeople ? el("div", { class: "actions" }, netBtn, nm) : null),
         hits.length ? tbl([["姓名", "id"], ["部门"], ["岗位"], ["人员类型", null, true], ["签约机构", null, true], ["任期结束", "date", true], ["账号", null, true], ["状态", "st"]],
           hits.map((p) => {
@@ -1617,7 +1625,7 @@
               p.Department || "—", p.Role || "—", p.PersonType || "—", p.Entity || "—",
               te ? el("span", { class: te < t ? "due over" : te <= soon ? "due today" : "" }, te) : "—", stag(p.AccountStatus), p.unconfirmed ? el("span", { class: "tag t-warn" }, "待审批") : stag(p.PersonStatus)] };
           }))
-          : empty("暂无符合条件的人员", q || all ? [" ", el("a", { href: "#/people" }, "清除筛选")] : null)));
+          : empty("暂无符合条件的人员", q || all || noInfo ? [" ", el("a", { href: "#/people" }, "清除筛选")] : null)));
   }
 
   // ------------------------------------------------------------ 本人建档、法定姓名、NetID (12-18)
@@ -1792,6 +1800,7 @@
           ME.hrPeople ? el("section", { class: "card" }, el("h2", {}, "联系方式"), kv([["常用名", p.PreferredName], ["个人邮箱", p.PersonalEmail], ["电话", p.Phone], ["微信", p.WeChat], ["常驻地", p.Location],
             ["紧急联系人", p.EmergencyContact], ["更新时间", p.ContactUpdated ? fmtTime(p.ContactUpdated) : ""], ["申请编号", p.SourceApp]], "cols2"),
             el("p", { class: "muted small" }, "由本人在工作台「个人中心」更新")) : null,
+          infoCard(p),
           form),
         el("aside", { class: "stack" },
           el("section", { class: "card" }, h2c("人员变动", d.changes.length), d.changes.length ? d.changes.map((c) => changeItem({ ...c, mine: false }, false)) : empty("暂无人员变动")),
@@ -1818,6 +1827,38 @@
     } }, "重试开通");
     return el("div", {}, alias || given ? el("div", { class: "form" }, alias ? el("label", {}, "账号用户名", alias) : null, given ? el("label", { class: "check wide" }, given, el("span", {}, "IT 已重置密码并交给本人")) : null) : null,
       el("div", { class: "actions" }, b, m));
+  }
+
+  // 成员信息表 (12-26): the application form's questions, answered afterwards by whoever joined without applying. Goes out by
+  // itself with 添加成员; HR can send it to anyone in post. Recruits' answers come from their application.
+  const INFO_TONE = { 待发: "warn", 待填: "go", 已填: "ok", 已停止: "stop" };
+  function infoCard(p) {
+    const f = p.info;
+    if (!ME.hrPeople || p.unconfirmed || !f || (p.PersonStatus === "离任" && !f.state)) return null;
+    const a = f.answers; const m = msgLine(); const done = f.state === "已填";
+    const act = (action, ok) => async (e) => {
+      if (action === "stop" && !confirm("停止提醒？已发出的链接将失效。")) return;
+      if (action === "send" && done && !confirm("本人已填写。确认再次通知？新填写的内容会覆盖现有内容。")) return;
+      if (action === "send" && f.state === "待填" && !confirm("确认重新通知？原链接将失效。")) return;
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        const r = await api(`/v1/people/${p.id}/info`, { method: "POST", body: { action } });
+        m.say(r.state === "待发" ? "邮件发送失败，系统将自动重试" : ok, r.state === "待发"); setTimeout(() => route({ quiet: true }), 1200);
+      } catch (er) { m.say(errText(er), true); b.disabled = false; }
+    };
+    const open = p.PersonStatus !== "离任";
+    return el("section", { class: "card" }, el("h2", {}, "成员信息", f.state ? el("span", { class: `tag t-${INFO_TONE[f.state] || "wait"}` }, shown(f.state)) : null),
+      f.state && !done ? kv([["收件邮箱", f.email], ["发送时间", f.sentAt ? fmtTime(f.sentAt) : ""], ["提醒次数", f.chases || ""], ["最近提醒", f.chasedAt ? fmtTime(f.chasedAt) : ""]], "cols2") : null,
+      !f.state ? el("p", { class: "muted" }, "尚未填写。已有账号的，本人在「个人中心」填写；没有账号的，通过邮件里的链接填写") : null,
+      a.Degree || a.School || done ? el("div", {}, kv([["出生日期", day(a.BirthDate)], ["性别", a.Gender], ["籍贯", a.Hometown], ["最高学历", a.Degree], ["入学年份", a.Grade], ["学校", a.School], ["专业", a.Major],
+        ["职业", a.Occupation], ["工作单位", a.Employer], ["工作年限", a.WorkYears], ["每周可投入时间", a.WeeklyHours !== "" ? `${a.WeeklyHours} 小时` : ""], ["计划服务时长", stay(a.CommitMonths)],
+        ["来源", a.Channel], ["内部或合作方推荐", a.Referred], ["推荐人", a.Referrer], ["其他常驻地", f.location], ["其他电话", f.phone]], "cols2"),
+      kv([["曾任职 AWDPI/Avoice", a.FormerMember === true ? `是${a.PastRole ? "，" + a.PastRole : ""}` : a.FormerMember === false ? "否" : ""], ["过往参与和贡献", pre(a.PastWork)], ["作品集", a.Portfolio], ["补充说明", pre(a.InfoNote)],
+        ["填写时间", f.filledAt ? fmtTime(f.filledAt) : ""], ["更新时间", f.updatedAt ? fmtTime(f.updatedAt) : ""], ["资料来源", f.from ? "招募申请" : ""]]),
+      el("p", { class: "muted small" }, "仅人力资源与行政部可见")) : null,
+      el("div", { class: "actions" }, f.hasCv ? fileButton("查看简历", `/v1/people/${p.id}/info/cv`, "small") : null,
+        open ? el("button", { class: `btn small${f.state ? "" : " primary"}`, type: "button", onclick: act("send", "已通知") }, f.state ? "重新通知" : "通知本人填写") : null,
+        ["待发", "待填"].includes(f.state) ? el("button", { class: "btn small danger", type: "button", onclick: act("stop", "已停止") }, "停止提醒") : null, m));
   }
 
   // 协议 (12-20): the person's signed agreements (from their application and 补签), and the lead agreement 《负责人入职协议》

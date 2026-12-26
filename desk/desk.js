@@ -114,7 +114,7 @@
   // By the tab's key, or by the title where one page serves many things; every other page: what each page does.
   const SUPPORT = "https://support.awdpi.org/";
   const HELP = { "": "workbench-pages", requests: "requests-overview", "requests-mine": "requests-overview", "requests-todo": "approving", "requests-done": "approving", "requests-records": "finance", hours: "hours", "hours-team": "hours", surveys: "surveys",
-    "me-job": "leaving", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", files: "where-files-go", assets: "it-desk", access: "permissions" };
+    "me-info": "member-info", "me-job": "leaving", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", files: "where-files-go", assets: "it-desk", access: "permissions" };
   const HELP_TITLE = [[/^报销/, "expenses"], [/^用印/, "seal"], [/^发文需求$/, "publishing"], [/^密码库$/, "vault"], [/^外部访客$/, "guests"], [/^新建 Team$/, "chat-or-team"], [/^(共享邮箱|软件|许可证|站点访问)$/, "access-requests"], [/^(添加成员|核对信息|可能重复)$/, "adding-people"], [/^登录失败$/, "cannot-sign-in"]];
   const helpFor = (title) => HELP_TITLE.find(([re]) => re.test(String(title)))?.[1] || (CUR === "org" && HOME?.roles.unitHead ? "org-changes" : HELP[CUR]) || HELP[""];
   const helpLink = (slug, text = "说明") => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("it"), el("span", null, I18N_EN && text === "说明" ? "Help (Chinese)" : text)); // 「说明」 is a column elsewhere, with another English word
@@ -275,6 +275,8 @@
     file_too_large: "文件超过 4 MB，请压缩后重试。", file_type: "仅支持 PDF、JPG、PNG、Word、Excel、PPT。", too_many_files: "每个申请最多 10 个附件。", file_gone: "部分附件已失效，请移除后重新上传。", site_readers_unavailable: "站点服务暂时无法连接，请稍后重试。",
   };
   const FIELD = {
+    gender: "请选择性别。", birthDate: "请填写正确的出生日期。", adult: "须年满 18 岁。", degree: "请选择最高学历。", enrolYear: "请填写四位数的入学年份。", school: "请填写学校。", major: "请填写专业。",
+    occupation: "请选择目前身份。", profession: "请填写职业。", employer: "请填写工作单位。", workYears: "请填写工作年限，0 到 60。", weeklyHours: "每周可投入时间须为 1 到 80 小时。", commitMonths: "计划服务时长须为 1 到 120 个月。", portfolio: "作品集链接须以 http:// 或 https:// 开头。",
     name_taken: "同级已有此名称。", parentId: "上级部门无效。", unitKind: "只能在「部」和「执行机构」之间更改。", decision: "请填写决议编号或日期。",
     no_change: "没有修改内容。", intoId: "合并目标无效。", effectiveDate: "生效日期不能早于今天。", already: "状态未变化。", parent_inactive: "上级部门已停用，请先启用。",
     no_owner: "该资源未设置负责人，请联系 IT。", card: "请勿填写完整卡号，填写尾号即可。", expireOn: "请填写到期日期；长期有效的，续订方式请选「没有到期」。", renewal: "请选择续订方式。", ownerEmail: "负责人邮箱格式有误。", url: "链接须以 https:// 开头。", category: "请选择分类。", audience: "请选择可见范围。", ownerUnit: "请选择你负责的部门。",
@@ -397,7 +399,7 @@
     { label: "机构日程", icon: "calendar", tabs: [["calendar", "#/calendar", "即将开始", isOpen], ["calendar-past", "#/calendar/past", "已结束", isOpen]] },
     { label: "志愿时长", icon: "hours", tabs: [["hours", "#/hours", "我的时长", isOpen], ["hours-team", "#/hours/team", "部门汇总", (h) => h.roles.open && h.roles.unitHead]] },
     { label: "问卷和报名", icon: "survey", tabs: [["surveys", "#/surveys", "问卷和报名", (h) => h.roles.open && h.roles.surveys]] },
-    { label: "个人中心", icon: "me", tabs: [["me", "#/me", "个人信息", isOpen], ["me-job", "#/me/job", "任职", isOpen], ["me-docs", "#/me/docs", "协议与证明", isOpen], ["me-access", "#/me/access", "权限", isOpen], ["me-account", "#/me/account", "账号设置", isOpen]] },
+    { label: "个人中心", icon: "me", tabs: [["me", "#/me", "个人信息", isOpen], ["me-info", "#/me/info", "成员信息", isOpen], ["me-job", "#/me/job", "任职", isOpen], ["me-docs", "#/me/docs", "协议与证明", isOpen], ["me-access", "#/me/access", "权限", isOpen], ["me-account", "#/me/account", "账号设置", isOpen]] },
     { label: "人事工作台", icon: "hr", admin: true, href: "/hr/", see: (h) => h.roles.hr || h.roles.hrRecruit || h.roles.hrPeople || h.roles.hrRoster || h.roles.head },
     { label: "团队与群组", icon: "groups", admin: true, tabs: [["groups", "#/groups", "项目组", mayGroup], ["groups-lists", "#/groups/lists", "群发邮箱", mayGroup], ["reviews", "#/reviews", "成员复查", (h) => h.roles.open && (h.roles.reviews ?? (h.roles.head || h.roles.it))]] },
     { label: "内容发布", icon: "news", admin: true, tabs: [["news", "#/news", "公告", (h) => h.roles.open && (h.roles.post ?? (h.roles.hr || h.roles.orgAdmin || h.roles.it))], ["publish-board", "#/publish/board", "发文需求", (h) => h.roles.open && h.roles.publish]] },
@@ -750,6 +752,60 @@
   // Before sending: "?" marks a country picked without a city, or a phone number that does not fit.
   const contactErrors = (d) => [d.location === "?" ? "location" : null, d.phone === "?" ? "phone" : null].filter(Boolean);
 
+  // ------------------------------------------------------------ 成员信息 (12-26)
+  // The questions applicants answer on the website, for people already here; the rules are the backend's memberPart
+  // (tools/hr-desk/src/person.mjs). Seen by the person and HR only. Used by 个人中心 → 成员信息 and by filing a record.
+  const OCC_JOB = ["在职", "自由职业"];
+  function infoFields(a = {}) {
+    const occ = sel("occupation", [["", "请选择"], "学生", ["在职", "在职工作"], "自由职业", "求职中", "其他"], a.occupation);
+    const job = field("职业", el("input", { name: "profession", maxlength: 50, value: a.profession || "", placeholder: "如：律师、市场、教师" }));
+    const employer = field("工作单位", el("input", { name: "employer", maxlength: 120, value: a.employer || "" }));
+    const years = field("工作年限（年）", el("input", { name: "workYears", type: "number", min: 0, max: 60, step: 0.5, value: a.workYears ?? "" }));
+    const sync = () => { job.hidden = !OCC_JOB.includes(occ.value); employer.hidden = occ.value !== "在职"; years.hidden = !occ.value || occ.value === "学生"; };
+    occ.addEventListener("change", sync); sync();
+    const lastYear = new Date().getFullYear() - 18;
+    const personal = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+      field("出生日期", el("input", { name: "birthDate", type: "date", min: "1920-01-01", max: `${lastYear}${today().slice(4)}`, value: a.birthDate || "" }), "用于志愿者福利"),
+      field("性别", sel("gender", [["", "请选择"], "女", "男", "非二元或其他", "不便透露"], a.gender)),
+      wide("籍贯（选填）", el("input", { name: "hometown", maxlength: 100, value: a.hometown || "", placeholder: "如：中国安徽" })));
+    const work = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+      field("最高学历（包括在读）", sel("degree", [["", "请选择"], "高中及以下", "专科", "本科", "硕士", "博士", "其他"], a.degree)),
+      field("入学年份", el("input", { name: "enrolYear", inputmode: "numeric", maxlength: 4, value: a.enrolYear || "", placeholder: "如：2019" })),
+      field("学校", el("input", { name: "school", maxlength: 120, value: a.school || "" })),
+      field("专业", el("input", { name: "major", maxlength: 120, value: a.major || "" })),
+      field("目前身份", occ), job, employer, years);
+    const time = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+      field("每周可投入时间（小时）", el("input", { name: "weeklyHours", type: "number", min: 1, max: 80, step: 1, value: a.weeklyHours ?? "" })),
+      field("计划服务时长（月）", el("input", { name: "commitMonths", type: "number", min: 1, max: 120, step: 1, value: a.commitMonths ?? "" }), "从现在起"),
+      wide("过往参与和贡献（选填）", el("textarea", { name: "pastWork", rows: 3, maxlength: 2000 }, a.pastWork || "")),
+      wide("作品集链接（选填）", el("input", { name: "portfolio", type: "url", maxlength: 245, value: a.portfolio || "", placeholder: "https://" })));
+    const forms = [personal, work, time];
+    const value = () => { const d = Object.assign({}, ...forms.map(formData)); if (!OCC_JOB.includes(d.occupation)) d.profession = ""; if (d.occupation !== "在职") d.employer = ""; if (d.occupation === "学生") d.workYears = "0"; return d; };
+    // The backend decides; this only saves a round trip for what is plainly missing.
+    const errors = (d) => [...["gender", "birthDate", "degree", "school", "major", "occupation", "weeklyHours", "commitMonths"].filter((k) => !d[k]), /^(19|20)\d{2}$/.test(d.enrolYear) ? null : "enrolYear",
+      OCC_JOB.includes(d.occupation) && !d.profession ? "profession" : null, d.occupation === "在职" && !d.employer ? "employer" : null, d.occupation && d.workYears === "" ? "workYears" : null].filter(Boolean);
+    return { forms, value, errors, parts: [section("个人情况", "仅本人和人力资源与行政部可见", personal), section("学习和工作", null, work), section("时间和经历", null, time)] };
+  }
+  async function meInfo(p, pending) {
+    const r = await api("/v1/desk/me/info", { nocache: true });
+    const F = infoFields(r.answers); const m = msgLine(); const cm = msgLine();
+    const save = el("button", { class: "btn primary", type: "button", onclick: () => {
+      const d = F.value(); const bad = F.errors(d);
+      markForms(F.forms, bad);
+      if (bad.length) return m.say(bad.map((k) => FIELD[k]).filter(Boolean).join(" "), true);
+      return act(save, m, () => api("/v1/desk/me/info", { method: "POST", body: d }).catch((e) => { markForms(F.forms, e.fields); throw e; }), { ok: (x) => (x.changed ? "已保存" : "没有修改内容") });
+    } }, "保存");
+    const pick = el("input", { type: "file", accept: ".pdf,.docx", "aria-label": "简历" });
+    const send = el("button", { class: "btn", type: "button", onclick: () => {
+      const f = pick.files[0];
+      if (!f) return cm.say("请先选择文件", true);
+      return act(send, cm, async () => api("/v1/desk/me/info/cv", { method: "POST", body: { file: await readUpload(f) } }), { ok: "已上传" });
+    } }, r.hasCv ? "更换简历" : "上传简历");
+    show(top(), pending, r.pending ? el("p", { class: "note" }, "请补填以下信息") : null, ...F.parts,
+      el("div", { class: "actions end" }, r.filledAt ? el("span", { class: "muted small" }, `更新于 ${fmtTime(r.updatedAt || r.filledAt)}`) : null, save, m),
+      section("简历（选填）", "PDF 或 Word，不超过 4 MB", r.hasCv ? el("div", { class: "actions" }, fileBtn("查看简历", "/v1/desk/me/info/cv")) : null, el("div", { class: "actions" }, pick, send, cm)));
+  }
+
   // No record yet: someone with an AWDPI work account files their own (HR approves it).
   function pageMeCreate(r, C) {
     const s = r.suggest || {};
@@ -776,7 +832,8 @@
       field("微信（选填）", el("input", { name: "wechat", maxlength: 60 })),
       locationField("", C),
       phoneField("", C));
-    const forms = [fa, fb, fc];
+    const F = infoFields();
+    const forms = [fa, fb, fc, ...F.forms];
     const m = msgLine();
     const page = [
       top(), el("p", { class: "sub" }, "填写后由人力资源与行政部审批"),
@@ -784,6 +841,7 @@
       section("法定姓名", "与证件一致，提交后不可自行修改", fa),
       section("任职信息", null, fb),
       section("联系方式", null, fc),
+      ...F.parts,
     ];
     let next;
     const back = () => { show(...page, el("div", { class: "actions end" }, next, m)); };
@@ -793,13 +851,14 @@
       if (!d.deptId) bad.push("deptId");
       if (!d.role) bad.push("role");
       if (!posts.check(d.role)) bad.push("extra");
-      bad.push(...contactErrors(d));
+      const inf = F.value();
+      bad.push(...contactErrors(d), ...F.errors(inf));
       markForms(forms, bad); posts.check(d.role); // marks its own rows, after the form's marks are cleared
       if (bad.length) return m.say(bad.map((f) => FIELD[f]).filter(Boolean).join(" ") || ERR.invalid, true);
       m.say("");
       show(top(), card(h2("核对法定姓名"),
         nameCheck({ zh: d.legalNameZh, given: d.givenNameEn, family: d.familyNameEn },
-          () => api("/v1/desk/me/profile", { method: "POST", body: { ...d, roleId: d.role, role: undefined, extra: posts.value(), confirmed: true } }).catch((e) => { markForms(forms, e.fields); throw e; }),
+          () => api("/v1/desk/me/profile", { method: "POST", body: { ...d, roleId: d.role, role: undefined, extra: posts.value(), info: inf, confirmed: true } }).catch((e) => { markForms(forms, e.fields); throw e; }),
           back, (x) => `已提交，待人力资源与行政部审批。你的 NetID：${x.netId}`)));
     } }, "下一步");
     back();
@@ -886,16 +945,17 @@
   async function pageMe(sub) {
     if (sub === "account") return show(top(), section("登录与安全", null, accountButtons()), langSection());
     if (sub === "access") return show(top(), myAccessSection());
-    const [r, C] = await Promise.all([api("/v1/desk/me"), sub ? [] : countries().catch(() => [])]);
+    const [r, C] = await Promise.all([api("/v1/desk/me"), sub && sub !== "info" ? [] : countries().catch(() => [])]);
     const p = r.person;
     if (!p) {
-      if (r.canCreate && !sub) return pageMeCreate(r, C);
+      if (r.canCreate && (!sub || sub === "info")) return pageMeCreate(r, C);
       return show(top(), r.canCreate ? card(null, empty("填写人员档案后可用"), el("div", { class: "actions" }, el("a", { class: "btn primary", href: "#/me" }, "填写人员档案")))
         : card(h2(r.rejected ? "人员档案未通过" : "暂无人员档案"),
           el("p", null, r.rejected ? "如需了解原因，请联系人力资源与行政部。" : "有 AWDPI 工作账号时，请切换到该账号填写；使用个人邮箱时，请联系人力资源与行政部建立。"),
           el("div", { class: "actions" }, el("button", { class: "btn primary", type: "button", onclick: switchAccount }, "切换账号"), helpLink("cannot-sign-in", "登录说明"))));
     }
     const pending = p.unconfirmed ? el("p", { class: "note" }, "人员档案待人力资源与行政部审批") : null;
+    if (sub === "info") return meInfo(p, pending);
     if (sub === "job") return meJob(r, p, pending);
     if (sub === "docs") return meDocs(r, p, pending);
 
@@ -2481,7 +2541,8 @@
         kv([["姓名", x.title], ["NetID", x.netId || "—"], ["账号", x.account ? `${x.account}（签署后开通）` : "英国访客账号（签署后开通）"],
           ["协议", (sg.keys || []).map((k) => `《${k}》`).join("")], ["签署截止", sent ? fmtDay(sg.due) : ""],
           ["临时版本", (sg.interim || []).length ? (sg.interim || []).map((k) => `《${k}》`).join("") : ""],
-          ["待定内容", (sg.pending || []).join("、")]]),
+          ["待定内容", (sg.pending || []).join("、")],
+          ["成员信息表", x.info === "待填" ? "已发送到个人邮箱" : x.info === "待发" ? "邮件发送失败，系统将自动重试" : x.info === "" ? "未发送，可在人员档案中发送" : ""]]),
         sent ? el("p", { class: "muted" }, "签署链接 14 天内有效")
           : el("p", { class: "note" }, sg.error ? `${sg.error}，系统将自动重试` : "系统将自动重试"),
         el("div", { class: "actions" }, r.hr || r.hrPeople ? el("a", { class: "btn", href: `/hr/#/people/${x.personId}` }, "打开人员档案") : null,
@@ -2495,7 +2556,7 @@
         markForms(forms, []);
         const m2 = msgLine();
         const go = el("button", { class: "btn primary", type: "button", onclick: () => submit(go, m2) }, "确认并发送协议");
-        show(back("通讯录", "#/people"), head("核对信息"), el("p", { class: "sub" }, "确认后立即发送协议"), card(h2(pv.title),
+        show(back("通讯录", "#/people"), head("核对信息"), el("p", { class: "sub" }, "确认后立即发送协议和成员信息表"), card(h2(pv.title),
           kv([["部门", pv.unit], ["岗位", ["负责人", "管理层"].includes(pv.roleKind) && !pv.role.includes(pv.roleKind) ? `${pv.role}（${pv.roleKind}）` : pv.role], ["兼任", (pv.extra || []).map((x) => `${x.unit} · ${x.role}`).join("、")], ["签约机构", pv.entity], ["人员类型", pv.personType],
             ["账号", pv.account], ["协议", pv.agreements.map((k) => `《${k}》`).join("")],
             ["临时版本", pv.interim.length ? pv.interim.map((k) => `《${k}》`).join("") : ""],
