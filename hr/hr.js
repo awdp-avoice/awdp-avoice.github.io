@@ -188,7 +188,7 @@
     left: "你已离任，工作台已关闭。如需证明，请联系人力资源与行政部。",
     forbidden: "没有权限，请联系人力资源与行政部。", not_found: "记录不存在，或你没有查看权限。", invalid: "请检查标红的字段。",
     person_not_found: "未找到该账号，请检查工作邮箱或联系 IT。", sharepoint_unavailable: "SharePoint 暂时无法连接，请稍后重试。",
-    not_confirmable: "当前阶段不能确认录用。", contract_sent: "录用通知已发送，不能修改确认信息。", code_taken: "岗位编号重复，请重新保存。",
+    side_pending: "副岗位尚未确认，暂不能发送录用通知。", not_confirmable: "当前阶段不能确认录用。", contract_sent: "录用通知已发送，不能修改确认信息。", code_taken: "岗位编号重复，请重新保存。",
     file_too_large: "文件过大。笔试材料不超过 2.5 MB，答卷不超过 4 MB。", file_type: "仅支持 PDF 和 Word（.docx）。", internal: "操作失败，请稍后重试。",
     not_markable: "当前阶段不能阅卷。", no_test: "暂无笔试记录。状态改为「安排笔试中」后自动生成。",
     not_extendable: "当前阶段不能延期。", not_open: "当前阶段不能上传答卷。", not_interviewing: "当前阶段不能修改面试。",
@@ -332,6 +332,9 @@
     待原负责人审批: "待原部门审批", 待新负责人审批: "待新部门审批", 待人力负责人审批: "待人力资源与行政部审批", 待办理账号: "待办理", 驳回: "已拒绝", 离任: "已离任",
     开正式账号: "正式账号", 访客: "访客账号", 未发: "未发送", 待发: "待发送", 已发: "已发送", 已签: "已签署", 暂停: "已暂停", 停用: "已停用",
   };
+  const CHANGE = { 兼任: "增加副岗位", 结束兼任: "结束副岗位", 主副互换: "主副岗位互换" }; const changeName = (v) => CHANGE[v] || v;
+  // 「协调员；兼 传播部 编辑」 is how 人员档案 keeps several positions.
+  const roleShown = (v) => String(v || "").replace(/；兼 /g, "；副岗位：");
   const shown = (v) => SHOWN[v] || v || "";
   const tag = (s) => el("span", { class: `tag t-${STATUS_TONE[s] || "wait"}` }, shown(s) || "—");
   const CLOSED = new Set(["未过笔试", "未过面试", "申请人放弃", "撤回入职", "已发拒信", "本记录失效", "已加入志愿者社群", "已开通账号"]);
@@ -526,7 +529,8 @@
       };
       const state = el("p", { class: "statusbar" }, el("span", { class: `tag t-${a.HRConfirmed ? "ok" : "wait"}` }, `人力资源与行政部${a.HRConfirmed ? "已确认" : "未确认"}`),
         el("span", { class: `tag t-${a.DeptConfirmed ? "ok" : "wait"}` }, `部门${a.DeptConfirmed ? "已确认" : "未确认"}`),
-        a.HRConfirmed && a.DeptConfirmed && !["已发", "已签"].includes(a.ContractStatus) ? el("span", {}, "可发送录用通知") : null);
+        d.side ? el("span", { class: `tag t-${d.side.ok ? "ok" : "warn"}` }, `副岗位${d.side.ok ? "已确认" : "待确认"}`) : null,
+        a.HRConfirmed && a.DeptConfirmed && d.side?.ok !== false && !["已发", "已签"].includes(a.ContractStatus) ? el("span", {}, "可发送录用通知") : null);
       let body;
       if (ME.isHR && d.can.confirm) {
         const entity = el("select", {}, el("option", { value: "" }, "请选择"), opts.choices.entity.map((x) => el("option", { value: x, selected: x === a.HireEntity }, x)));
@@ -563,7 +567,18 @@
         };
         acct.addEventListener("change", refresh); entity.addEventListener("change", refresh); alias.addEventListener("change", refresh);
         setTimeout(refresh, 0);
-        const b1 = el("button", { class: "btn primary", onclick: () => post({ ver: a.hireVer, entity: entity.value, probation: prob.value, termEnd: term.value, accountMode: acct.value,
+        // 副岗位 (12-26): one at most, from any department; the applicant's other choices are one click away.
+        const known = (deptId, roleId) => (opts.roles?.[deptId] || []).some((x) => x.id === roleId);
+        const askNote = el("small", {}, "");
+        const sayAsk = () => { const v = side.value()[0]; const u = v && opts.departments.find((x) => x.id === v.deptId); const same = v && d.side && v.deptId === d.side.unitId && v.roleId === d.side.roleId;
+          askNote.textContent = !v ? "选填。由副岗位所在部门的负责人确认" : same && d.side.ok ? `${d.side.okBy || ""} 已确认` : u ? `保存后，由「${u.name}」的负责人确认` : ""; };
+        const side = AWDPIRoles.posts(el, { max: 1, units: (opts.departments || []).filter((u) => (opts.roles?.[u.id] || []).length), rolesOf: (x) => opts.roles?.[x], value: d.side ? [{ deptId: d.side.unitId, roleId: d.side.roleId }] : [], onChange: () => sayAsk() });
+        sayAsk();
+        const wishes = (d.prefs || []).filter((x) => known(x.deptId, x.roleId));
+        const sideBox = el("div", { class: "wide side-post" }, el("span", { class: "lbl" }, "副岗位"),
+          wishes.length ? el("p", { class: "small" }, "申请人的其他志愿：", wishes.map((x) => el("button", { class: "btn small", type: "button", onclick: () => side.put({ deptId: x.deptId, roleId: x.roleId }) }, `${x.unit} ${x.name}`))) : null,
+          side.el, askNote);
+        const b1 = el("button", { class: "btn primary", onclick: () => !side.check(job?.roleId) ? csay("副岗位须选择部门和岗位，不能与主岗位相同", true) : post({ sideRole: side.value()[0] || null, ver: a.hireVer, entity: entity.value, probation: prob.value, termEnd: term.value, accountMode: acct.value,
           personType: ptype.value, accountName: alias.value.trim().toLowerCase(), startDate: start.value, psych: psych.checked, qualification: qual.value }, b1) }, a.HRConfirmed ? "更新确认" : "确认录用");
         const b2 = a.HRConfirmed ? el("button", { class: "btn", onclick: () => post({ ver: a.hireVer, undo: true }, b2) }, "撤回确认") : null;
         body = [d.can.both ? el("p", { class: "muted small" }, "你也负责这个岗位的笔试和面试，确认后部门一并确认") : null, el("div", { class: "form" },
@@ -575,16 +590,32 @@
           el("label", {}, "工作账号", acct, el("small", {}, "正式账号仅限带薪人员和不领薪高层")),
           aliasBox,
           el("label", { class: "check wide" }, psych, el("span", {}, "心理支持岗位，需签署《心理支持志愿者服务协议》")),
-          qualBox),
+          qualBox, sideBox),
           el("div", { class: "actions" }, b1, b2, cmsg)];
       } else if (!ME.isHR && d.can.confirm) {
         const b = el("button", { class: a.DeptConfirmed ? "btn" : "btn primary", onclick: () => post({ undo: !!a.DeptConfirmed }, b) }, a.DeptConfirmed ? "撤回确认" : "确认录用");
         body = [d.can.lead && !a.DeptConfirmed ? el("p", { class: "muted small" }, "确认后由人力资源与行政部办理录用手续") : null, el("div", { class: "actions" }, b, cmsg)];
       } else {
         body = [kv([["签约机构", a.HireEntity], ["人员类型", a.PersonType], ["开始日期", day(a.StartDate)], ["适应期", a.HireProbation], ["任期结束日期", day(a.HireTermEnd)],
-          ["心理支持岗位", a.HRConfirmed ? yes(a.Psych) : ""], ["工作账号", shown(a.AccountMode)], ["账号用户名", a.AccountName], ["协议状态", shown(a.ContractStatus)]])];
+          ["心理支持岗位", a.HRConfirmed ? yes(a.Psych) : ""], ["工作账号", shown(a.AccountMode)], ["账号用户名", a.AccountName], ["副岗位", d.side ? `${d.side.unit} ${d.side.name}` : ""], ["协议状态", shown(a.ContractStatus)]])];
       }
       confirmBox = el("section", { class: "card accent" }, el("h2", {}, "确认录用"), state, body);
+    }
+
+    // --- 副岗位: its department's head says yes or no (12-26)
+    let sideCard = null;
+    if (d.can.side) {
+      const m = el("p", { class: "msg", role: "status" }), why = el("input", { maxlength: 500, placeholder: "不同意时必填" });
+      const answer = async (btn, side) => {
+        if (side === "decline" && !why.value.trim()) { m.textContent = "请填写不同意的原因"; m.className = "msg bad"; return; }
+        btn.disabled = true;
+        try { await api(`/v1/applications/${a.id}/confirm`, { method: "POST", body: { side, note: why.value } }); m.textContent = side === "confirm" ? "已确认" : "已提交"; m.className = "msg ok"; setTimeout(() => (ME.isHR || d.can.confirm || side === "confirm" ? route({ quiet: true }) : (location.hash = "#/")), 700); }
+        catch (e) { m.textContent = e.message; m.className = "msg bad"; btn.disabled = false; }
+      };
+      const y = el("button", { class: "btn primary", type: "button", onclick: () => answer(y, "confirm") }, "同意"), n = el("button", { class: "btn danger", type: "button", onclick: () => answer(n, "decline") }, "不同意");
+      sideCard = el("section", { class: "card accent" }, el("h2", {}, "待确认副岗位"),
+        kv([["副岗位", `${d.side.unit} ${d.side.name}`], ["主岗位", [job?.department?.name, job?.name].filter(Boolean).join(" ")], ["提出人", d.side.by]]),
+        el("div", { class: "form" }, el("label", { class: "wide" }, "说明", why)), el("div", { class: "actions" }, y, n, m));
     }
 
     // --- CV
@@ -602,7 +633,7 @@
       el("p", { class: "sub" }, [a.Title, a.CurrentRole, job?.name, a.CurrentChoice, `提交于 ${fmtTime(a.SubmittedAt)}`].filter(Boolean).map((x, i) => [i ? " · " : null, el("span", {}, x)])),
       el("div", { class: "grid2" },
         stack(
-          handle, confirmBox, offerCard(a, d), accountCard(a, d), mailCard(a, d),
+          sideCard, handle, confirmBox, offerCard(a, d), accountCard(a, d), mailCard(a, d),
           el("section", { class: "card" }, el("h2", {}, "申请内容"), kv([
             ["意向岗位", [a.Pref1, a.Pref2, a.Pref3].filter(Boolean).join("、")], ["接受调剂", yes(a.AcceptAdjust)], ["招募批次", a.Batch], ["岗位类型", a.RoleType],
             ["每周可投入时间", a.WeeklyHours != null ? `${a.WeeklyHours} 小时` : ""], ["计划服务时长", stay(a.CommitMonths)],
@@ -1055,7 +1086,7 @@
     screenMethod: "简历筛选方式", leadBy: "招募主导方", interviewMethod: "面试方式", targetCount: "招募人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
     assessorEmail: "笔试、面试负责人", start: "任期开始日期", end: "任期结束日期须晚于开始日期", entity: "签约机构", termEnd: "任期结束日期", startDate: "开始日期", makeHead: "该部门已有负责人，或岗位类型不是负责人", template: "邮件", accountMode: "工作账号", status: "状态",
     personType: "人员类型", accountName: "账号用户名", type: "变动类型", effectiveDate: "生效日期", reason: "原因", toDeptId: "新部门",
-    toRole: "新岗位", role_held: "已担任该岗位", extra: "兼任岗位有误或超过 5 个", newTermEnd: "新任期结束日期", opinion: "意见", roleId: "岗位",
+    toRole: "新岗位", role_held: "已担任该岗位", extra: "副岗位有误或超过 5 个", sideRole: "副岗位", newTermEnd: "新任期结束日期", opinion: "意见", roleId: "岗位",
     legalNameZh: "中文法定姓名", givenNameEn: "英文名", familyNameEn: "英文姓", deptId: "部门", role: "岗位", note: "说明", no_change: "未作修改",
   };
 
@@ -1538,8 +1569,9 @@
   const stag = (s) => (s ? el("span", { class: `tag t-${PERSON_TONE[s] || "wait"}` }, shown(s)) : el("span", { class: "muted" }, "—"));
 
   function changeSummary(c) {
-    const what = c.ChangeType === "调岗" ? `调至 ${c.ToDept} ${c.ToRole}` : c.ChangeType === "兼任" ? `兼任 ${c.ToDept} ${c.ToRole}`
-      : c.ChangeType === "结束兼任" ? `结束兼任 ${String(c.FromRole || "").startsWith("兼 ") ? c.FromRole.slice(2) : c.FromDept}`
+    const what = c.ChangeType === "调岗" ? `调至 ${c.ToDept} ${c.ToRole}` : c.ChangeType === "兼任" ? `增加副岗位 ${c.ToDept} ${c.ToRole}`
+      : c.ChangeType === "主副互换" ? `主岗位改为 ${c.ToDept} ${c.ToRole}`
+      : c.ChangeType === "结束兼任" ? `结束副岗位 ${String(c.FromRole || "").startsWith("兼 ") ? c.FromRole.slice(2) : c.FromDept}`
       : c.ChangeType === "续约" ? `续约至 ${day(c.NewTermEnd)}` : c.ChangeType === "新任负责人" ? `担任 ${c.FromDept} 负责人${c.ToRole ? "（" + c.ToRole + "）" : ""}` : c.ChangeType;
     return `${what}，${day(c.EffectiveDate)} 生效`;
   }
@@ -1571,7 +1603,7 @@
 
   function changeItem(c, withPerson) {
     return el("div", { class: "round" },
-      el("p", { class: "statusbar" }, withPerson ? el("a", { href: `#/people/${c.personId}` }, c.personName || "（未知）") : null, el("b", {}, c.ChangeType), ptag(c.Progress)),
+      el("p", { class: "statusbar" }, withPerson ? el("a", { href: `#/people/${c.personId}` }, c.personName || "（未知）") : null, el("b", {}, changeName(c.ChangeType)), ptag(c.Progress)),
       el("p", { class: "muted small" }, changeSummary(c), c.Reason ? `。原因：${c.Reason}` : ""),
       c.mine ? decideBox(c) : null, c.Progress === "待生效" && ME.hrPeople ? cancelBox(c) : null,
       c.OpLog ? el("details", {}, el("summary", {}, "操作记录"), logList(c.OpLog)) : null);
@@ -1607,7 +1639,7 @@
       !(ME.hrPeople || ME.hrRoster) && ME.headOf?.length ? el("p", { class: "sub" }, ME.headOf.join("、")) : ME.hrRoster && !ME.hrPeople ? el("p", { class: "sub" }, "仅供查看，不含个人联系方式") : null,
       filed.length || fixes.length ? el("section", { class: "card accent" }, h2c("待审批档案", filed.length + fixes.length),
         el("ul", { class: "rows" },
-          filed.map((p) => recRow(p, ["新建档案", p.Department, p.Role, p.WorkAccount].filter(Boolean).map((x, i) => [i ? " · " : null, el("span", {}, x)]))),
+          filed.map((p) => recRow(p, ["新建档案", p.Department, roleShown(p.Role), p.WorkAccount].filter(Boolean).map((x, i) => [i ? " · " : null, el("span", {}, x)]))),
           fixes.map((p) => recRow(p, [el("span", {}, "姓名更正"), " · ", fmtTime(p.nameFix.at)])))) : null,
       mine.length ? el("section", { class: "card accent" }, h2c("待我审批", mine.length), mine.map((c) => changeItem(c, true))) : null,
       open.length ? el("section", { class: "card" }, h2c("进行中的人员变动", open.length), open.map((c) => changeItem(c, true))) : null,
@@ -1622,7 +1654,7 @@
             const te = day(p.TermEnd);
             const sub = [p.netId, p.WorkAccount].filter(Boolean).join(" · ");
             return { href: `#/people/${p.id}`, cells: [[el("a", { href: `#/people/${p.id}` }, p.name || "未填写姓名"), sub ? el("span", { class: "sub2" }, sub) : null],
-              p.Department || "—", p.Role || "—", p.PersonType || "—", p.Entity || "—",
+              p.Department || "—", roleShown(p.Role) || "—", p.PersonType || "—", p.Entity || "—",
               te ? el("span", { class: te < t ? "due over" : te <= soon ? "due today" : "" }, te) : "—", stag(p.AccountStatus), p.unconfirmed ? el("span", { class: "tag t-warn" }, "待审批") : stag(p.PersonStatus)] };
           }))
           : empty("暂无符合条件的人员", q || all || noInfo ? [" ", el("a", { href: "#/people" }, "清除筛选")] : null)));
@@ -1679,7 +1711,7 @@
         : cur ? `现任负责人：${u.head.name || u.head.email}。如需更换，请在审批后发起「新任负责人」变动`
         : "可审批本部门的人员变动。仅负责部门内某个团队的，请取消勾选";
     };
-    // 兼任 (12-24), as the person filed them.
+    // 副岗位 (12-24), as the person filed them.
     const posts = AWDPIRoles.posts(el, { units: (opts.departments || []).filter((u) => ((opts.roles || {})[u.id] || []).length), rolesOf: (id) => (opts.roles || {})[id], value: p.posts || [], onChange: () => syncHead() });
     dept.addEventListener("change", () => { role.refill(dept.value); syncHead(); });
     role.addEventListener("change", syncHead);
@@ -1688,7 +1720,7 @@
     const term = el("input", { type: "date", value: day(p.TermEnd) }); const note = el("input", { maxlength: 500, placeholder: "拒绝时必填" });
     const m = el("p", { class: "msg", role: "status" });
     const ok = el("button", { class: "btn primary", type: "button" }, "同意");
-    ok.addEventListener("click", (e) => { if (!posts.check(role.value)) { m.textContent = "兼任岗位须选择部门和岗位，不能重复"; m.className = "msg bad"; return; } return send(e); });
+    ok.addEventListener("click", (e) => { if (!posts.check(role.value)) { m.textContent = "副岗位须选择部门和岗位，不能重复"; m.className = "msg bad"; return; } return send(e); });
     // A 超级管理员 outside HR no longer sees the record once it is decided: back to the list.
     const decided = () => { if (ME.hrPeople) route({ quiet: true }); else location.hash = "#/people"; };
     const send = postThen(ok, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "confirm", entity: entity.value, personType: type.value,
@@ -1745,10 +1777,10 @@
     let form = null;
     if (d.can.change && p.PersonStatus !== "离任" && !p.unconfirmed) {
       const m = el("p", { class: "msg", role: "status" });
-      const held = p.posts || []; // held: every 兼任 position, also one in the main unit (12-24)
-      // A concurrent department's head may only end that concurrency; 结束兼任 only when there is one.
-      const types = opts.choices.changeType.filter((x) => (d.can.allTypes || x === "结束兼任") && (x !== "结束兼任" || held.length));
-      const type = el("select", {}, el("option", { value: "" }, "请选择"), types.map((x) => el("option", { value: x }, x)));
+      const held = p.posts || []; // held: every 副岗位, also one in the main unit (12-24)
+      // The head of a 副岗位's department may only end it; 结束兼任 and 主副互换 only when there is one.
+      const types = opts.choices.changeType.filter((x) => (d.can.allTypes || x === "结束兼任") && (!["结束兼任", "主副互换"].includes(x) || held.length));
+      const type = el("select", {}, el("option", { value: "" }, "请选择"), types.map((x) => el("option", { value: x }, changeName(x))));
       const eff = el("input", { type: "date", value: t0() });
       const deptOpt = (list) => [el("option", { value: "" }, "请选择"), ...list.map((x) => el("option", { value: x.id }, x.name))];
       const dept = el("select", {}, deptOpt(opts.departments || []));
@@ -1756,15 +1788,15 @@
       const term = el("input", { type: "date", min: t0() });
       const reason = el("textarea", { rows: 3, maxlength: 2000 });
       const ending = el("select", {}, held.length === 1 ? null : el("option", { value: "" }, "请选择"), held.map((x, i) => el("option", { value: String(i) }, [x.unit, x.role].filter(Boolean).join(" · "))));
-      const fEnd = el("label", {}, "结束哪个兼任岗位", ending);
+      const fEnd = el("label", {}, "结束哪个副岗位", ending);
       const fDept = el("label", {}, "新部门", dept); const fRole = el("label", {}, "新岗位", role); const fTerm = el("label", {}, "新任期结束日期", term);
       const sync = () => {
         const v = type.value;
         const list = opts.departments || [];
         const keep = dept.value; dept.replaceChildren(...deptOpt(list)); dept.value = list.some((x) => x.id === keep) ? keep : "";
-        fDept.firstChild.textContent = v === "兼任" ? "兼任部门" : "新部门"; fEnd.hidden = v !== "结束兼任";
+        fDept.firstChild.textContent = v === "兼任" ? "副岗位部门" : "新部门"; fEnd.hidden = !["结束兼任", "主副互换"].includes(v); fEnd.firstChild.textContent = v === "主副互换" ? "改为主岗位的副岗位" : "结束哪个副岗位";
         fDept.hidden = !["调岗", "兼任"].includes(v); fRole.hidden = !["调岗", "兼任", "新任负责人"].includes(v); fTerm.hidden = v !== "续约";
-        fRole.firstChild.textContent = v === "新任负责人" ? "新岗位（选填）" : v === "兼任" ? "兼任岗位" : "新岗位";
+        fRole.firstChild.textContent = v === "新任负责人" ? "新岗位（选填）" : v === "兼任" ? "副岗位" : "新岗位";
         // 调岗 / 兼任: a role of the new unit. 新任负责人: optionally a role of the person's own unit.
         if (v === "新任负责人") role.refill(p.deptId, "", "保持不变"); else role.refill(v === "调岗" || v === "兼任" ? dept.value : "", "");
       };
@@ -1773,7 +1805,7 @@
       const b = el("button", { class: "btn primary", onclick: async () => {
         b.disabled = true;
         try {
-          const r = await api(`/v1/people/${p.id}/changes`, { method: "POST", body: { type: type.value, effectiveDate: eff.value, ...(type.value === "结束兼任" ? { toDeptId: held[ending.value]?.deptId || "", endRole: held[ending.value]?.role || "" } : { toDeptId: dept.value, toRoleId: role.value }), newTermEnd: term.value, reason: reason.value } });
+          const r = await api(`/v1/people/${p.id}/changes`, { method: "POST", body: { type: type.value, effectiveDate: eff.value, ...(["结束兼任", "主副互换"].includes(type.value) ? { toDeptId: held[ending.value]?.deptId || "", endRole: held[ending.value]?.role || "" } : { toDeptId: dept.value, toRoleId: role.value }), newTermEnd: term.value, reason: reason.value } });
           fill(m, "已提交 · ", el("span", {}, shown(r.progress))); m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900);
         } catch (e) { m.textContent = e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""); m.className = "msg bad"; b.disabled = false; }
       } }, "提交");
@@ -1786,13 +1818,13 @@
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/people" }, "人员"), " / ", p.name),
       head(p.name || "未填写姓名", p.unconfirmed ? el("span", { class: "tag t-warn" }, "待审批") : stag(p.PersonStatus)),
-      el("p", { class: "sub" }, [p.netId, p.Department, p.Role, p.WorkAccount].filter(Boolean).join(" · ") || "—"),
+      el("p", { class: "sub" }, [p.netId, p.Department, roleShown(p.Role), p.WorkAccount].filter(Boolean).join(" · ") || "—"),
       el("div", { class: "grid2" },
         stack(
           p.unconfirmed && (d.can.confirm ?? ME.hrPeople) ? confirmCard(p, opts) : null,
           ME.hrPeople && p.nameFix ? nameFixCard(p) : null,
           identityCard(p),
-          el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["岗位", p.mainRole || p.Role], ["兼任", (p.posts || []).map((x) => [x.unit, x.role].filter(Boolean).join(" · ")).join("、")], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
+          el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["主岗位", p.mainRole || p.Role], ["副岗位", (p.posts || []).map((x) => [x.unit, x.role].filter(Boolean).join(" · ")).join("、")], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
             ["签约机构", p.Entity], ["开始日期", day(p.StartDate)], ["适应期", p.ProbationTerm], ["任期结束日期", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]], "cols2")),
           el("section", { class: "card" }, el("h2", {}, "账号", p.AccountStatus ? stag(p.AccountStatus) : null), kv([["工作账号", p.WorkAccount], ["账号类型", shown(p.AccountMode)], ["账号地区", p.AccountTenant],
             ["停用日期", day(p.DisabledOn)], ["许可证已收回", p.AccountStatus === "已停用" ? yes(p.LicenseRemoved) : ""]], "cols2"),

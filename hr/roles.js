@@ -74,7 +74,7 @@ window.AWDPIRoles = (() => {
       const li = el("li", { class: `role${r.status === "停用" ? " off" : ""}${r.status === "待确认" ? " wait" : ""}` });
       const m = msg();
       const slot = el("div");
-      const ppl = r.people || r.concurrent ? `${r.people} 人${r.concurrent ? `，兼任 ${r.concurrent}` : ""}` : "空缺";
+      const ppl = r.people || r.concurrent ? `${r.people} 人${r.concurrent ? `，副岗位 ${r.concurrent}` : ""}` : "空缺";
       const decide = (label, action, cls) => button(label, (e) => {
         const note = action === "退回" ? prompt("退回原因（选填）") : "";
         if (note === null) return;
@@ -167,16 +167,16 @@ window.AWDPIRoles = (() => {
     }));
   }
 
-  // 兼任 (12-24): more positions for one person, one row each, up to MAX_POSTS. units: [{ id, name }] that have positions;
+  // 副岗位 (12-24; called 兼任 until 12-26): more positions for one person, one row each, up to MAX_POSTS or `max`. units: [{ id, name }] that have positions;
   // rolesOf(unitId) → [{ id, name, kind }]; value: [{ deptId, roleId | role }] to start with. The main position is not here.
   // → { el, value(): [{ deptId, roleId }] (rows left empty are dropped), check(mainRoleId): marks what is wrong, true when fine }
   const MAX_POSTS = 5;
-  function posts(el, { units, rolesOf, value = [], onChange = () => {} }) {
+  function posts(el, { units, rolesOf, value = [], max = MAX_POSTS, onChange = () => {} }) {
     const rows = []; const list = el("div", { class: "post-rows" });
-    const add = el("button", { class: "btn small", type: "button", onclick: () => { row({}, true); onChange(); } }, "添加兼任岗位");
+    const add = el("button", { class: "btn small", type: "button", onclick: () => { row({}, true); onChange(); } }, "添加副岗位");
     const opt = (v, t) => el("option", { value: v }, t);
     const label = (x) => (["负责人", "管理层"].includes(x.kind) && !x.name.includes(x.kind) ? `${x.name}（${x.kind}）` : x.name);
-    const sync = () => { add.hidden = rows.length >= MAX_POSTS; };
+    const sync = () => { add.hidden = rows.length >= max; };
     function row(v, focus) {
       const dept = el("select", {}, opt("", "请选择"), units.map((u) => opt(u.id, u.name)));
       const role = el("select", {});
@@ -189,13 +189,15 @@ window.AWDPIRoles = (() => {
       dept.value = v.deptId || ""; fillRoles(v.roleId || v.role);
       const r = { dept, role };
       const gone = el("button", { class: "btn small", type: "button", onclick: () => { rows.splice(rows.indexOf(r), 1); box.remove(); sync(); onChange(); add.focus(); } }, "移除");
-      const box = el("div", { class: "post-row" }, el("label", {}, "兼任部门", dept), el("label", {}, "兼任岗位", role), gone);
+      const box = el("div", { class: "post-row" }, el("label", {}, "副岗位部门", dept), el("label", {}, "副岗位", role), gone);
       dept.addEventListener("change", () => { fillRoles(); dept.classList.remove("bad-field"); onChange(); });
       role.addEventListener("change", () => { role.classList.remove("bad-field"); onChange(); });
       rows.push(r); list.append(box); sync(); if (focus) dept.focus();
     }
-    value.forEach((v) => row(v)); sync();
+    value.slice(0, max).forEach((v) => row(v)); sync();
     return {
+      // One more, already chosen (the applicant's other choices, 12-26); with max 1 it takes the place of the one there.
+      put(v) { if (rows.length >= max) { rows.length = 0; list.replaceChildren(); } row(v); onChange(); },
       el: el("div", { class: "posts wide" }, list, add),
       value: () => rows.filter((r) => r.dept.value || r.role.value).map((r) => ({ deptId: r.dept.value, roleId: r.role.value })),
       // Rows with a unit but no position, or a position chosen twice (main: the main position's id).

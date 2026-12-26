@@ -462,3 +462,8 @@ main:not(.sheet) { margin: 0 auto; padding: 28px; }
 .form label .picker-who.warn { color: var(--warn-text); }
 /* Many people at once: shown while a refused request waits for its next try (12-23). */
 .busy-bar { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; margin: 0; padding: 10px 18px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13px; }
+/* 副岗位 at 确认录用 (12-26) */
+.side-post { display: grid; gap: 8px; container-type: inline-size; font-size: 14px; }
+.side-post .lbl { font-weight: 700; }
+.side-post p { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.side-post small { color: var(--muted); font-size: 12.5px; }

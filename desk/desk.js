@@ -285,15 +285,16 @@
     workDate: "日期须在最近 180 天内。", hours: "时长须为 0.5 到 24，最小单位 0.5。", hoursDay: "当天合计超过 24 小时。", activity: "请填写工作内容。",
     note: "请填写原因。", purpose: "请填写用途。", title: "请填写标题。", eventStart: "请填写开始时间。", eventEnd: "结束时间须晚于开始时间，最长 60 天。", reviewOn: "复核日期有误。", other_tenant: "你的账号无法使用此共享邮箱。", team_unit_name: "与部门名称重复，请更换。", until: "有效期须晚于今天，且不超过最长期限。", acknowledged: "请勾选离任须知。",
     closeOn: "截止日期须在今天起 1 年内。", max: "名额须为 1 到 5000。", editors: "协作人须为在职成员的工作邮箱。", questions: "至少添加一道题目。", questions_long: "题目和选项过多，请精简或分成两份。", sensitive: "公开表单不能收集证件、银行、密码、健康或受害经历信息。", survey_state: "状态已变化，请刷新页面。",
+    leave_from: "开始日期不能早于今天。", leave_to: "结束日期不能早于开始日期。", leave_long: "单次休假最长 1 年。", leave_self: "代理人或交接人不能是自己。", leave_fields: "开始日期、结束日期、代理人或交接人为必填字段，不能移除或更改类型。",
     form_in_use: "该表单已启用，请先停用。", table: "请填写能查看多维表格的成员邮箱。", steps_all_when: "至少一个步骤的触发条件须为「始终」。", need_entity: "使用「机构负责人」时，表单须包含「机构」字段。", form_name_taken: "已有同名表单。", fields: "至少添加一个字段。", steps: "至少添加一个步骤。",
     legalNameZh: "中文法定姓名不能包含数字或符号。", givenNameEn: "英文名格式有误，请使用拉丁字母。",
-    familyNameEn: "英文姓格式有误，请使用拉丁字母。", deptId: "请选择部门。", role: "请选择岗位。", extra: "兼任岗位须选择部门和岗位，不能重复，最多 5 个。", startDate: "开始日期不能晚于今天。",
+    familyNameEn: "英文姓格式有误，请使用拉丁字母。", deptId: "请选择部门。", role: "请选择岗位。", extra: "副岗位须选择部门和岗位，不能重复，最多 5 个。", startDate: "开始日期不能晚于今天。",
     location: "请从列表中选择国家和城市。", phone: "请选择国家或地区，并填写正确的手机号，最多 5 个。",
     confirmed: "请勾选确认姓名。", reason: "请填写原因。", what: "请填写申请内容。", description: "请填写问题描述。", resourceId: "请选择申请对象。",
     guestName: "请填写访客姓名。", guestEmail: "访客邮箱有误，请填写外部邮箱。",
     scopeKind: "请选择范围。", units: "请选择你负责的部门。", entity: "请选择机构。", end: "结束日期须晚于今天，角色最长 24 个月，代理最长 3 个月。",
     basis: "请填写决议编号或链接。", person: "请选择成员，或填写工作邮箱。", self: "不能选择自己。",
-    person_no_account: "此人没有英国账号，不能担任代理人。", caps: "请至少选择一项审批。", start: "开始日期不能早于今天。",
+    person_no_account: "请选择有 AWDPI 账号的成员。", caps: "请至少选择一项审批。", start: "开始日期不能早于今天。",
     vaultGroup: "请选择密码分组。", level: "请选择密级。", kind: "请选择类型。", platform: "请选择平台。", link: "链接须以 https:// 开头。",
     mgmt_kind: "「管理层成员」只适用于「管理层」岗位。",
     unitId: "请选择部门。", name: "请填写名称。", backupEmail: "备份联系人邮箱格式有误。",
@@ -539,7 +540,7 @@
     const h = HOME; const on = h.roles.open; const n = h.todos.length;
     const date = new Date().toLocaleDateString("zh-CN", { timeZone: "Europe/London", month: "long", day: "numeric", weekday: "short" });
     const greet = el("div", { class: "greet" }, head(`你好，${firstName(h.name)}`), el("p", { class: "sub" }, date));
-    const quick = on ? el("div", { class: "quick" }, [...(h.forms || []).slice(0, 2).map((f) => [f.name, `#/approvals/new/${f.id}`, formIcon(f.name)[0]]), ["IT 支持", "#/requests/new/it", "it"], ["登记时长", "#/hours/new", "hours"], ["全部申请", "#/requests", null]]
+    const quick = on ? el("div", { class: "quick" }, [...(h.forms || []).slice(0, 3).map((f) => [f.name, `#/approvals/new/${f.id}`, formIcon(f.name)[0]]), ["IT 支持", "#/requests/new/it", "it"], ["登记时长", "#/hours/new", "hours"], ["全部申请", "#/requests", null]]
       .map(([label, href, ic]) => el("a", { class: "btn", href }, ic ? icon(ic) : null, label))) : null;
     const row = (t) => el("li", null, el("a", { href: t.link }, el("span", null, t.text), el("span", null, "处理")));
     const todo = on
@@ -992,7 +993,7 @@
   // 任职: what HR keeps, and 续约 / 离任.
   function meJob(r, p, pending) {
     const info = section("任职信息", "如有错误，请联系人力资源与行政部",
-      kv([["状态", tag(p.unconfirmed ? "待人力确认" : p.status)], ["部门", p.department], ["兼任", p.concurrent.join("、")], ["岗位", p.role], ["岗位类型", p.roleType],
+      kv([["状态", tag(p.unconfirmed ? "待人力确认" : p.status)], ["部门", p.department], ["副岗位", p.concurrent.join("、")], ["岗位", p.role], ["岗位类型", p.roleType],
         ["人员类型", p.personType], ["签约机构", p.entity], ["开始日期", p.startDate], ["适应期", p.probation], ["任期结束", p.termEnd],
         ["账号", p.workAccount || (p.accountMode === "访客" ? "英国访客账号" : "")]], "cols2"));
     // Only the fields that matter for the chosen type.
@@ -1055,7 +1056,7 @@
       const s = q.value.trim().toLowerCase();
       const rows = all.filter((p) => (!d.value || p.department === d.value || p.department.startsWith(`${d.value} · `)) && (!s || [p.name, p.department, p.role, p.email].some((x) => String(x).toLowerCase().includes(s))));
       box.replaceChildren(rows.length ? tbl([["姓名", "id"], ["部门"], ["岗位"], ["账号地区", null, true], ["工作邮箱"]], rows.map((p) => ({
-        cells: [p.name, p.department, [p.role, ["负责人", "管理层"].includes(p.roleType) && !p.role.includes(p.roleType) ? [" ", el("span", { class: "tag t-go" }, p.roleType)] : null], p.tenant,
+        cells: [[p.name, p.awayTo ? [" ", el("span", { class: "tag t-warn" }, `休假至 ${p.awayTo}`)] : null], p.department, [p.role, ["负责人", "管理层"].includes(p.roleType) && !p.role.includes(p.roleType) ? [" ", el("span", { class: "tag t-go" }, p.roleType)] : null], p.tenant,
           p.email ? el("a", { href: `mailto:${p.email}` }, p.email) : el("span", { class: "muted" }, "—")],
       }))) : empty("未找到成员"));
     };
@@ -1136,7 +1137,7 @@
       const staff = u.canPropose.length > 0 || HOME?.roles.orgAdmin || HOME?.roles.it;
       panel.replaceChildren(card(h2(u.name, null, u.active ? null : tag("停用")),
         kv([["英文名称", u.nameEn], ["层级", ORG_LEVEL[u.kind] || u.kind], ["上级部门", parent?.label], ["负责人", u.head ? [u.head.name || "", u.head.name && u.head.email ? " · " : "", u.head.email ? el("a", { href: `mailto:${u.head.email}` }, u.head.email) : ""] : "未设置"],
-          ["人数", u.concurrent ? `${u.people}（另有兼任 ${u.concurrent}）` : String(u.people)], ["招募岗位", u.openJobs ? String(u.openJobs) : ""], ["Teams", teamLine], ["Team 所在地区", staff && u.kind !== "治理机构" ? u.tenant : ""], ["岗位编号前缀", staff ? u.prefix : ""]]),
+          ["人数", u.concurrent ? `${u.people}（另有副岗位 ${u.concurrent}）` : String(u.people)], ["招募岗位", u.openJobs ? String(u.openJobs) : ""], ["Teams", teamLine], ["Team 所在地区", staff && u.kind !== "治理机构" ? u.tenant : ""], ["岗位编号前缀", staff ? u.prefix : ""]]),
         u.syncError ? el("p", { class: "note bad" }, `Teams 同步失败：${u.syncError}`) : null, acts, chg), ...(rolesCard ? [rolesCard] : []));
     };
     // Form for one kind of change.
@@ -1180,7 +1181,7 @@
         impactBox.append(loading());
         api(`/v1/org/${u.id}/impact`).then((x) => {
           const lines = [x.below ? `下级部门 ${x.below} 个，将一并${kind === "停用" ? "停用" : "合并"}` : null,
-            x.people.length ? `成员 ${x.people.length} 人：${x.people.slice(0, 12).map((p) => p.name + (p.concurrent ? "（兼任）" : "")).join("、")}${x.people.length > 12 ? "……" : ""}` : null,
+            x.people.length ? `成员 ${x.people.length} 人：${x.people.slice(0, 12).map((p) => p.name + (p.concurrent ? "（副岗位）" : "")).join("、")}${x.people.length > 12 ? "……" : ""}` : null,
             x.jobs.length ? [`有进行中申请的岗位 ${x.jobs.length} 个：`, x.jobs.map((j, i) => [i ? "、" : null, el("a", { href: `/hr/#/apps?job=${encodeURIComponent(j.code)}` }, `${j.title || j.code}（${j.apps}）`)])] : null, x.changes ? `进行中的人员变动 ${x.changes} 条` : null].filter(Boolean);
           impactBox.replaceChildren(el("div", { class: `note${x.blocked && kind === "停用" ? " bad" : ""}` },
             el("b", null, kind === "停用" ? (x.blocked ? "停用前需处理：" : "停用范围：") : "合并范围："), lines.length ? el("ul", null, lines.map((l) => el("li", null, l))) : " 仅本部门",
@@ -1234,7 +1235,7 @@
   const ASK = [["it", null, "IT 支持", "it", "blue"], ["site", "受限站点", "站点访问", "files", "teal"], ["mailbox", "共享邮箱", "共享邮箱", "mail", "blue"], ["vault", "密码库", "密码库", "lock", "ink"],
     ["guest", "外部访客", "外部访客", "me", "violet"], ["team", "新建 Team", "新建 Team", "people", "violet"], ["software", "软件", "软件", "app", "green"], ["licence", "许可", "许可证", "policy", "amber"]];
   const askName = (type) => (type === "新共享邮箱" ? "共享邮箱" : ASK.find((x) => x[1] === type)?.[2] || type);
-  const formIcon = (name) => (/报销|付款|费用/.test(name) ? ["requests", "green"] : /用印|盖章|签/.test(name) ? ["reviews", "amber"] : ["doc", "ink"]);
+  const formIcon = (name) => (/报销|付款|费用/.test(name) ? ["requests", "green"] : /用印|盖章|签/.test(name) ? ["reviews", "amber"] : /休假|请假/.test(name) ? ["calendar", "blue"] : ["doc", "ink"]);
   const REQ_ACT = { 已执行: "标记完成" };
   const vaultName = (s) => String(s || "").replace("主体", "机构");
   const byDate = (a, b) => String(b.at).localeCompare(String(a.at));
@@ -1464,12 +1465,16 @@
     return { box, value: async () => { await busy; return list.map((x) => x.id); } };
   }
   // Draws the fields of a form. value() gives { key: value } once the uploads are done.
-  function formFields(fields, entities, old = {}) {
+  async function formFields(fields, entities, old = {}) {
     const f = el("form", { class: "form cols", onsubmit: (e) => e.preventDefault() }); const files = [];
     for (const x of fields) {
       const label = x.required ? x.label : `${x.label}（选填）`; const v = old[x.key] ?? "";
       if (x.type === "file") { const w = fileField(x, Array.isArray(v) ? v : []); files.push([x.key, w]); f.append(w.box); continue; }
       if (x.type === "long") { f.append(wide(label, el("textarea", { name: x.key, rows: 3, maxlength: 4000 }, v), x.help)); continue; }
+      if (x.type === "person") { // kept as 「姓名（邮箱）」
+        const pick = await personPicker(x.label, { name: x.key, value: String(v).match(/（([^（）\s]+@[^（）\s]+)）$/)?.[1] || "", text: String(v) });
+        f.append(group(label, pick.el, x.help ? el("small", null, x.help) : null)); continue;
+      }
       const input = x.type === "select" || x.type === "entity" ? sel(x.key, [["", "请选择"], ...(x.type === "entity" ? entities : x.options)], v)
         : x.type === "date" ? el("input", { name: x.key, type: "date", value: v })
         : x.type === "amount" || x.type === "number" ? el("input", { name: x.key, inputmode: "decimal", autocomplete: "off", value: String(v) })
@@ -1494,7 +1499,7 @@
 
   async function approvalNew(fid) {
     const f = await api(`${APV}/forms/${fid}`);
-    const w = formFields(f.fields, f.entities); const m = msgLine();
+    const w = await formFields(f.fields, f.entities); const m = msgLine();
     const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, async () => {
       const values = await w.value();
       const r = await api(APV, { method: "POST", form: w.form, body: { formId: f.id, values } });
@@ -1515,6 +1520,7 @@
     const send = (a, extra = {}) => (e) => {
       if (NEED.includes(a) && !note.value.trim()) { note.classList.add("bad-field"); note.focus(); return m.say("请填写审批意见", true); }
       if (a === "撤回" && !confirm("撤回申请？撤回后需重新填写")) return null;
+      if (a === "取消休假" && !confirm("取消休假？代理权限会立即收回，并通知相关人员")) return null;
       return act(e.currentTarget, m, () => api(`${APV}/${d.id}`, { method: "POST", body: { action: a, step: d.step, note: note.value.trim(), ...extra } }), { ok: (r) => `状态：${shown(r.status)}` });
     };
     const has = (a) => d.actions.includes(a);
@@ -1526,11 +1532,11 @@
         has("拒绝") ? el("button", { class: "btn danger", type: "button", onclick: send("拒绝") }, "拒绝") : null, m)) : null;
     let edit = null;
     if (has("重新提交")) {
-      const w = formFields(d.fields, ["英国", "美国", "比利时", "澳洲"], Object.fromEntries(d.fields.map((f) => [f.key, f.value]))); const m2 = msgLine();
+      const w = await formFields(d.fields, ["英国", "美国", "比利时", "澳洲"], Object.fromEntries(d.fields.map((f) => [f.key, f.value]))); const m2 = msgLine();
       const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m2, async () => { const values = await w.value(); return api(`${APV}/${d.id}`, { method: "POST", form: w.form, body: { action: "重新提交", values } }); }, { ok: "已提交" }) }, "重新提交");
       edit = card(h2("修改申请"), d.returned ? el("p", { class: "note" }, `退回原因：${d.returned.note}（${d.returned.name}）`) : null, w.form, el("div", { class: "actions" }, go, m2));
     }
-    const undo = has("撤回") ? el("button", { class: "btn small", type: "button", onclick: send("撤回") }, "撤回申请") : null;
+    const undo = has("撤回") ? el("button", { class: "btn small", type: "button", onclick: send("撤回") }, "撤回申请") : has("取消休假") ? el("button", { class: "btn small", type: "button", onclick: send("取消休假") }, "取消休假") : null;
     show(back(), head(d.title, tag(d.status)), el("p", { class: "sub" }, [d.no, `${d.requester}${d.dept ? `（${d.dept}）` : ""}`, fmtTime(d.created)].filter(Boolean).join(" · ")),
       el("div", { class: "grid" }, stack("s8", decide, edit, card(h2("内容"), kv(d.fields.map((f) => [f.label, show1(f)])), undo ? el("div", { class: "actions" }, undo, decide ? null : m) : null)),
         stack("s4", card(h2("进度"), el("ul", { class: "rows flow" }, d.steps.map(stepLine))),
@@ -1603,7 +1609,7 @@
   }
 
   // 审批表单: everything about a form is edited here; what is already under way keeps the form it started with.
-  const TYPE_NAME = [["text", "单行文字"], ["long", "多行文字"], ["amount", "金额"], ["number", "数字"], ["select", "单选"], ["date", "日期"], ["entity", "机构"], ["file", "附件"]];
+  const TYPE_NAME = [["text", "单行文字"], ["long", "多行文字"], ["amount", "金额"], ["number", "数字"], ["select", "单选"], ["date", "日期"], ["entity", "机构"], ["person", "成员"], ["file", "附件"]];
   const WHO_NAME = [["head", "申请人的部门负责人"], ["upper", "申请人的上级部门负责人"], ["unit", "指定部门的负责人"], ["role", "指定角色"], ["people", "指定成员"]];
   // 多维表格: the same rule as in approvals.mjs (PERSONAL): fields named like this stay out unless somebody ticks them.
   const PERSONAL = /联系方式|电话|手机|微信|邮箱|地址|账号|账户|卡号|证件|护照|身份证|(^|[^发])生日|出生|健康|病/;
@@ -1787,9 +1793,9 @@
   const SCOPE_NAME = { 主体: "指定机构", 单位: "指定部门", 本单位: "所在部门" };
   const scopeName = (s) => SCOPE_NAME[s] || s;
   // People to pick: the directory, plus a typed work address.
-  async function personPicker(label) {
+  async function personPicker(label, { name = "email", value = "", text = "" } = {}) {
     const dir = await api("/v1/desk/directory");
-    return picker({ name: "email", label, placeholder: "姓名或工作邮箱", search: async (q) => {
+    return picker({ name, label, value, text, placeholder: "姓名或工作邮箱", search: async (q) => {
       const s = q.toLowerCase();
       const hits = dir.people.filter((p) => p.email && (!s || [p.name, p.email, p.department].some((x) => String(x).toLowerCase().includes(s)))).slice(0, 30)
         .map((p) => ({ v: p.email, label: p.name, hint: `${p.department || ""} ${p.email}`.trim(), text: `${p.name}（${p.email}）` }));
@@ -1996,11 +2002,12 @@
       if (r.canDelegate) {
         const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() });
         const p = await personPicker("代理人");
-        f.append(group("代理人", p.el, el("small", null, "不能选择外部访客")),
+        // append() writes a null out as the word (12-26): only what is there goes in.
+        f.append(...[group("代理人", p.el, el("small", null, "不能选择外部访客")),
           group("代理范围", el("div", { class: "checks" }, r.delegable.map((c) => check(el("input", { type: "checkbox", name: "caps", value: c, checked: true }), c)))),
           r.myUnits.length > 1 ? group("部门", unitChecks(r.myUnits, "units"), el("small", null, "不选则为全部")) : null,
           field("开始日期", el("input", { name: "start", type: "date", min: r.today, value: r.today })),
-          field("结束日期", el("input", { name: "end", type: "date", min: r.today, max: r.maxDelegationEnd, value: addDays(r.today, 14) }), "最长 3 个月"));
+          field("结束日期", el("input", { name: "end", type: "date", min: r.today, max: r.maxDelegationEnd, value: addDays(r.today, 14) }), "最长 3 个月")].filter(Boolean));
         const m = msgLine();
         const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, () => {
           const d = formData(f);
@@ -2557,7 +2564,7 @@
         const m2 = msgLine();
         const go = el("button", { class: "btn primary", type: "button", onclick: () => submit(go, m2) }, "确认并发送协议");
         show(back("通讯录", "#/people"), head("核对信息"), el("p", { class: "sub" }, "确认后立即发送协议和成员信息表"), card(h2(pv.title),
-          kv([["部门", pv.unit], ["岗位", ["负责人", "管理层"].includes(pv.roleKind) && !pv.role.includes(pv.roleKind) ? `${pv.role}（${pv.roleKind}）` : pv.role], ["兼任", (pv.extra || []).map((x) => `${x.unit} · ${x.role}`).join("、")], ["签约机构", pv.entity], ["人员类型", pv.personType],
+          kv([["部门", pv.unit], ["岗位", ["负责人", "管理层"].includes(pv.roleKind) && !pv.role.includes(pv.roleKind) ? `${pv.role}（${pv.roleKind}）` : pv.role], ["副岗位", (pv.extra || []).map((x) => `${x.unit} · ${x.role}`).join("、")], ["签约机构", pv.entity], ["人员类型", pv.personType],
             ["账号", pv.account], ["协议", pv.agreements.map((k) => `《${k}》`).join("")],
             ["临时版本", pv.interim.length ? pv.interim.map((k) => `《${k}》`).join("") : ""],
             ["待定内容", pv.pending.join("、")]]),
