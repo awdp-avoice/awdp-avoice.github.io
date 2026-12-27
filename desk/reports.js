@@ -154,7 +154,8 @@ window.AWDPIReports = (H) => {
   const stat = (n, label, small) => el("div", { class: "stat" }, el("b", null, n), el("span", null, label), small ? el("small", null, small) : null);
   async function progress(todo) {
     const r = await api(`${RV}${todo ? "" : q()}`), m = msgLine(), post = (body) => api(RV, { method: "POST", body: { round: r.round?.key, ...body } });
-    const nextCard = r.next && !r.open ? card(h2("下一期"), H.kv([["名称", own(r.next.name)], ["开放日期", r.next.open], ["截止日期", r.next.due], ["填写单位", `${r.next.units} 个`]]), el("p", { class: "muted small" }, r.next.units ? "到开放日期自动开放，并通知各单位负责人" : "还没有单位需要填写，请先在「设置」里选择单位"), r.canOpen && r.next.units ? el("div", { class: "actions" }, btn("提前开放", (e) => (confirm(t(`现在开放「${r.next.name}」？会立即通知 ${r.next.units} 个单位`)) ? act(e.currentTarget, m, () => post({ action: "开放" }), { ok: "已开放" }) : null)), r.manager ? el("a", { class: "btn", href: "#/review/settings" }, "修改设置") : null, m) : null) : null;
+    const nextCard = r.next && !r.open ? card(h2("下一期"), H.kv([["名称", own(r.next.name)], ["开放日期", r.next.open], ["截止日期", r.next.due], ["填写单位", `${r.next.units} 个`]]), el("p", { class: r.saved ? "muted small" : "note" }, !r.saved ? "设置还没有保存过。请负责人在「设置」里核对单位、对接人和排期并保存，保存后才会按日期开放和发通知" : r.next.units ? "到开放日期自动开放，并通知各单位负责人" : "还没有单位需要填写，请先在「设置」里选择单位"), r.manager && r.next.units ? el("div", { class: "actions" }, r.canOpen ? btn("提前开放", (e) => (confirm(t(`现在开放「${r.next.name}」？会立即通知 ${r.next.units} 个单位`)) ? act(e.currentTarget, m, () => post({ action: "开放" }), { ok: "已开放" }) : null)) : null, el("a", { class: "btn", href: "#/review/settings" }, r.saved ? "修改设置" : "打开设置"), m) : null) : null;
+    if (!r.round && todo) return show(top(), card(null, empty("没有待审阅的报告")));
     if (!r.round) return show(top(), nextCard || card(null, empty("排期里没有下一期，请在「设置」里添加")));
     const need = r.rows.filter((x) => x.state !== "免填"), late = (x) => ["未开始", "填写中", "已退回"].includes(x.state);
     if (todo) { const l = r.rows.filter((x) => x.turn), my = l.filter((x) => x.contact?.email === r.me), rest = l.filter((x) => x.contact?.email !== r.me); const t2 = (x) => tbl([["单位", "id"], ["负责人", null, true], ["首次提交", "date", true], ["OKR 完成率", "num", true], ["建议检查", "num", true]], x.map((y) => ({ href: `#/reports/${y.id}?from=review`, cells: [el("a", { href: `#/reports/${y.id}?from=review` }, y.unit), y.head ? own(y.head) : "未登记", y.first, pct(y.rate), y.hints ? `${y.hints} 类问题` : "—"] })));
@@ -215,14 +216,14 @@ window.AWDPIReports = (H) => {
     const sect = SECT.find((x) => x[0] === a) || SECT[0], box = el("div", { class: "stack" }), foot = el("div", { class: "rp-save" });
     const hit = () => drawFoot(); const redraw = () => { box.replaceChildren(...[DRAWS[sect[0]](redraw, hit)].flat(Infinity).filter(Boolean)); drawFoot(); };
     function drawFoot() {
-      if (!dirty()) { foot.replaceChildren(); foot.hidden = true; return; } foot.hidden = false; if (foot.childNodes.length) return;
+      if (!dirty() && S.rev) { foot.replaceChildren(); foot.hidden = true; return; } foot.hidden = false; if (foot.childNodes.length) return;
       const m = msgLine(), freeze = S.open, when = freeze ? sel("when", [["next", "从下一期开始"], ["now", `本期也改（${freeze.name}）`]], "next") : null;
       const go = btn("保存", () => act(go, m, async () => {
         const body = { cfg: C, rev: S.rev, now: when?.value === "now" };
         if (body.now) { const e = (await api(`${RV}/settings`, { method: "POST", body: { ...body, dry: true } })).effect, line = (l, w) => (l?.length ? `\n${w}：${l.map(t).join("、")}` : ""); if (!confirm(`${t("本期会有这些变化")}${line(e?.added, t("新增填写"))}${line(e?.off, t("改为不填"))}${line(e?.changed, t("表单改变"))}${line(e?.kept, t("已提交，不受影响"))}${[e?.added, e?.off, e?.changed, e?.kept].some((l) => l?.length) ? "" : `\n${t("各单位的表单没有变化")}`}`)) return null; }
         const x = await api(`${RV}/settings`, { method: "POST", body }); C = null; return x;
       }, { ok: (x) => (x ? "已保存" : "") }), "primary");
-      foot.replaceChildren(el("span", null, "有未保存的修改"), when, go, btn("放弃", () => { C = copyOf(S.cfg); foot.replaceChildren(); redraw(); }), m);
+      foot.replaceChildren(el("span", null, S.rev ? "有未保存的修改" : "第一次使用：核对后保存，才会开始按日期通知"), when, go, S.rev || dirty() ? btn("放弃", () => { C = copyOf(S.cfg); foot.replaceChildren(); redraw(); }) : null, m);
     }
     redraw();
     show(top(), el("nav", { class: "rp-sects", "aria-label": "设置" }, SECT.map(([k, n]) => el("a", { href: `#/review/settings/${k}`, class: k === sect[0] ? "on" : null, "aria-current": k === sect[0] ? "page" : null }, n))), box, foot);
