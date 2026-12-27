@@ -271,6 +271,7 @@
     too_soon: "发送过于频繁，请 1 分钟后重试。", code_expired: "验证码已过期，请重新获取。", code_locked: "验证码错误次数过多，请重新获取。",
     group_owner: "不能移除所有者。", hours_decided: "该记录已处理，不能修改。", register_not_ready: "功能暂不可用，请稍后重试。", publish_unavailable: "提交失败，请稍后重试。",
     certificate_unavailable: "证明服务暂时无法连接，请稍后重试。", certificate_void: "该证明已作废。", already_left: "离任后只能生成志愿服务证明。",
+    alumni_no_leave: "提交离任申请后，才能申请加入校友会。", alumni_ours: "离任后 AWDPI 邮箱会停用，请填写其他邮箱。",
     agreements_unavailable: "协议服务暂时无法连接，请稍后重试。", change_open: "已有一条进行中的人员变动，完成后可再次申请。",
     teams_unavailable: "Teams 暂时无法连接，请稍后重试。", report_unavailable: "租户数据暂时无法读取，请稍后重试。", org_blocked: "该部门仍有成员、进行中的应聘申请、人员变动或下级部门，请先处理。",
     not_open: "该记录已处理。", accounts_unavailable: "账号服务暂时无法连接，请稍后重试。",
@@ -292,6 +293,7 @@
     coOwner: "请选择第二位所有者。", coOwner_guest: "所有者须有 AWDPI 正式账号，请更换。", prefix: "地址只能包含小写字母、数字和连字符，以字母开头，3 到 32 位。", name_used: "名称已被使用，请更换。", endOn: "结束日期须晚于今天，最长 3 年。", members: "请选择成员，且不超过上限。",
     expected: "期望发布时间须在今天起 1 年内。", poster: "请选择是否提供海报。", wantRed: "请选择是否发布小红书。", wantOa: "请选择是否发布公众号。", wantIns: "请选择是否发布 INS。", wantLi: "请选择是否发布 LinkedIn。",
     workDate: "日期须在最近 180 天内。", hours: "时长须为 0.5 到 24，最小单位 0.5。", hoursDay: "当天合计超过 24 小时。", activity: "请填写工作内容。",
+    alumniEmail: "请填写离任后长期使用的邮箱。", alumniAgree: "加入校友会需要勾选同意。", alumniMailbox: "申请校友邮箱需要勾选同意。",
     note: "请填写原因。", purpose: "请填写用途。", title: "请填写标题。", eventStart: "请填写开始时间。", eventEnd: "结束时间须晚于开始时间，最长 60 天。", reviewOn: "复核日期有误。", other_tenant: "你的账号无法使用此共享邮箱。", team_unit_name: "与部门名称重复，请更换。", until: "有效期须晚于今天，且不超过最长期限。", acknowledged: "请勾选离任须知。",
     closeOn: "截止日期须在今天起 1 年内。", max: "名额须为 1 到 5000。", editors: "协作人须为在职成员的工作邮箱。", questions: "至少添加一道题目。", questions_long: "题目和选项过多，请精简或分成两份。", sensitive: "公开表单不能收集证件、银行、密码、健康或受害经历信息。", survey_state: "状态已变化，请刷新页面。",
     url: "请填写完整的链接，以 https:// 开头。", training_type: "只能上传 PDF、Word、PPT、Excel 和图片，文件内容要和格式一致。", training_big: "文件超过 100 MB。", training_many: "一个部门最多 200 份材料。", leave_from: "开始日期不能早于今天。", leave_to: "结束日期不能早于开始日期。", leave_long: "单次休假最长 1 年。", leave_self: "代理人或交接人不能是自己。", leave_fields: "开始日期、结束日期、代理人或交接人为必填字段，不能移除或更改类型。",
@@ -1043,6 +1045,31 @@
     show(top(), pending, identitySection(p), contact, email);
   }
 
+  // 校友会 (12-27): asked in the 离任 form, or in a card of its own while that leave is open. x: GET /v1/desk/me/alumni.
+  function alumniFields(x, asked) {
+    const months = (to) => { if (!x.start || !to || to < x.start) return 0; const [a, b, c] = x.start.split("-").map(Number), [d, e, f] = to.split("-").map(Number); return Math.max(0, (d - a) * 12 + e - b - (f < c ? 1 : 0)); };
+    const email = el("input", { type: "email", maxlength: 254, value: asked?.email || x.email || "", autocomplete: "email" });
+    const agree = el("input", { type: "checkbox" }), box = el("input", { type: "checkbox", checked: !!asked?.mailbox }), boxAgree = el("input", { type: "checkbox" });
+    const stand = el("p", { class: "muted small wide" }), boxText = check(boxAgree, "同意将姓名和联系邮箱提供给 AWDPI 美国主体及 Google，用于开设校友邮箱，并遵守使用规定", "wide");
+    const sync = (on) => {
+      const m = months(on), ok = x.hours >= x.minHours || m >= x.minMonths; boxText.hidden = !box.checked;
+      stand.textContent = `已确认时长 ${x.hours} 小时，到生效日期服务满 ${m} 个月。${ok ? "符合时长条件" : `条件为满 ${x.minHours} 小时或满 ${x.minMonths} 个月，记录不全的可以申请，由人事核对`}`;
+    };
+    box.addEventListener("change", () => { boxText.hidden = !box.checked; });
+    return { sync, value: () => ({ email: email.value, agree: agree.checked, mailbox: box.checked, mailboxAgree: boxAgree.checked }),
+      parts: [stand, field("联系邮箱", email, "离任后长期使用的邮箱"), check(agree, "同意 AWDPI 保存姓名、任职信息和联系邮箱，用于发送活动和招募消息。可随时退出", "wide"),
+        check(box, "申请校友邮箱（@alumni.awdpi.org）。尚未开通，开通后邮件通知。中国大陆通常无法打开", "wide"), boxText,
+        el("p", { class: "small wide" }, el("a", { href: "https://alumni.awdpi.org/zh-cn/", target: "_blank", rel: "noopener" }, "校友会说明和邮箱使用规定"))] };
+  }
+  function alumniCard(x) {
+    const m = msgLine(), f = alumniFields(x, x.asked); f.sync(x.leaving.on);
+    const b = el("button", { class: "btn primary", type: "button", onclick: () => act(b, m, () => api("/v1/desk/me/alumni", { method: "POST", body: f.value() }), { ok: "已提交" }) }, x.asked ? "保存" : "提交");
+    const undo = x.asked ? el("button", { class: "btn", type: "button", onclick: () => { if (confirm("撤回校友会申请？")) act(undo, m, () => api("/v1/desk/me/alumni", { method: "POST", body: { action: "withdraw" } }), { ok: "已撤回" }); } }, "撤回申请") : null;
+    const form = [el("form", { class: "form", onsubmit: (e) => e.preventDefault() }, f.parts), el("div", { class: "actions" }, b, undo, m)];
+    return section("校友会", x.asked ? null : `${x.leaving.on} 离任生效前可以申请`, x.asked ? kv([["状态", tag("已申请")], ["联系邮箱", x.asked.email], ["校友邮箱", x.asked.mailbox ? "已申请，尚未开通" : "未申请"]]) : null,
+      x.asked ? el("p", { class: "muted small" }, "离任后由人力资源与行政部确认，结果发送到联系邮箱") : null, x.asked ? el("details", null, el("summary", null, "修改或撤回"), form) : form);
+  }
+
   // 任职: what HR keeps, and 续约 / 离任.
   function meJob(r, p, pending) {
     const info = section("任职信息", "如有错误，请联系人力资源与行政部",
@@ -1057,25 +1084,33 @@
     const fHand = field("交接人", el("input", { name: "handover", maxlength: 200 }));
     const leadNote = el("p", { class: "note wide", hidden: true }, "由上级负责人和人力资源与行政部审批。批准后系统建立交接清单，由人事指定接任人。离任后账号保留 60 天，只能用邮箱、Teams 聊天、自己的 OneDrive 和交接页");
     const fAck = check(el("input", { type: "checkbox", name: "acknowledged" }), "离任时交还账号和资料，离任后账号停用", "wide");
+    // 校友会: read when the page opens; without an answer the form is simply as before.
+    const joinBox = el("div", { class: "wide", hidden: true }), alBox = el("div"); let al = null, AL = null;
+    const alWant = el("input", { type: "checkbox" }), effIn = el("input", { name: "effectiveDate", type: "date", min: today() });
+    api("/v1/desk/me/alumni").then((x) => {
+      if (!x.ready) return; AL = x; if (x.leaving) { alBox.replaceChildren(alumniCard(x)); return; }
+      al = alumniFields(x, null); const inner = el("div", { class: "form", hidden: true }, al.parts); alWant.addEventListener("change", () => { inner.hidden = !alWant.checked; al.sync(effIn.value); }); effIn.addEventListener("change", () => al.sync(effIn.value));
+      joinBox.replaceChildren(check(alWant, "申请加入校友会，继续接收机构消息"), inner); syncType();
+    }).catch(() => {});
     const sf = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
-      field("申请类型", sType), el("label", null, "生效日期", el("input", { name: "effectiveDate", type: "date", min: today() }), effHint), fTerm, fHand,
-      wide("原因（选填）", el("textarea", { name: "reason", rows: 3, maxlength: 2000 })), leadNote, fAck);
+      field("申请类型", sType), el("label", null, "生效日期", effIn, effHint), fTerm, fHand,
+      wide("原因（选填）", el("textarea", { name: "reason", rows: 3, maxlength: 2000 })), leadNote, fAck, joinBox);
     const syncType = () => {
       const quit = sType.value === "离任";
-      fTerm.hidden = quit; fHand.hidden = !quit; fAck.hidden = !quit;
+      fTerm.hidden = quit; fHand.hidden = !quit; fAck.hidden = !quit; joinBox.hidden = !quit || !al;
       const lead = quit && HOME?.roles.unitHead && HOME.roles.handoverOn;
       effHint.textContent = lead ? "最后工作日的次日。负责人请尽量提前 4 周提出" : quit ? "最后工作日的次日" : "新任期的第一天，当天生效";
       leadNote.hidden = !lead; fHand.firstChild.textContent = lead ? "推荐的接任人（选填）" : "交接人";
       fAck.lastChild.textContent = lead ? "离任时交还账号和资料，账号保留期满后停用" : "离任时交还账号和资料，离任后账号停用";
     };
     sType.addEventListener("change", syncType); syncType();
-    const sb = el("button", { class: "btn primary", type: "button", onclick: () => act(sb, sm, () => { const d = formData(sf); d.acknowledged = !!sf.acknowledged.checked; return api("/v1/desk/me/changes", { method: "POST", body: d, form: sf }); }, { ok: "已提交" }) }, "提交");
+    const sb = el("button", { class: "btn primary", type: "button", onclick: () => act(sb, sm, () => { const d = formData(sf); d.acknowledged = !!sf.acknowledged.checked; if (al && alWant.checked && sType.value === "离任") d.alumni = al.value(); return api("/v1/desk/me/changes", { method: "POST", body: d, form: sf }); }, { ok: "已提交" }) }, "提交");
     const changes = section("续约与离任", null,
       r.changes.length ? el("ul", { class: "rows" }, r.changes.map((c) => el("li", null, el("div", { class: "l1" }, el("span", null, c.type), tag(c.progress)),
         el("div", { class: "l2" }, [c.effectiveDate ? `生效日期 ${c.effectiveDate}` : null, c.newTermEnd ? `任期至 ${c.newTermEnd}` : null, c.created ? `提交于 ${fmtDay(c.created)}` : null].filter(Boolean).join(" · ")))))
         : empty("暂无记录"),
       p.status !== "离任" && !p.unconfirmed ? el("details", null, el("summary", null, "申请续约或离任"), sf, el("div", { class: "actions" }, sb, sm)) : null);
-    show(top(), pending, info, changes);
+    show(top(), pending, info, alBox, changes);
   }
 
   // 协议与证明.

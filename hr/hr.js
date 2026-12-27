@@ -36,6 +36,7 @@
     home: ["M3 10.5 12 3l9 7.5", "M5.5 9v11.5h13V9", "M10 20.5v-6h4v6"],
     jobs: ["M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z", "M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7", "M3 12.5h18"],
     apps: ["M6.5 3h7.5l4.5 4.5V20a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z", "M14 3v4.5h4.5", "M9 12.5h6M9 16.5h6"],
+    alumni: ["M12 4 2.5 8.7 12 13.4l9.5-4.7L12 4Z", "M6.5 11v5c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2v-5", "M21.5 8.9v5.6"],
     people: ["M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z", "M2.5 20c.9-3.3 3.3-5 6.5-5s5.6 1.7 6.5 5", "M15.5 4.3a3.5 3.5 0 0 1 0 6.4", "M18 14.6c1.7.8 2.8 2.6 3.3 5.4"],
     roles: ["M9 6h11", "M9 12h11", "M9 18h11", "M4.5 6h.01", "M4.5 12h.01", "M4.5 18h.01"],
     desk: ["M4 4h7v7H4z", "M13 4h7v7h-7z", "M4 13h7v7H4z", "M13 13h7v7h-7z"],
@@ -60,7 +61,7 @@
   for (const t of ["input", "pointerdown", "keydown"]) view.addEventListener(t, () => { DIRTY = true; }, true);
   // 说明 (12-25): the article of 支持中心 (support.awdpi.org) for the page that is open, as on the workbench.
   const SUPPORT = "https://support.awdpi.org/";
-  const HELP = { "": "workbench-pages", home: "hiring", jobs: "hiring", apps: "hiring", people: "head-duties" }; const HELP_HR = { home: "handling-applications", apps: "handling-applications", people: "hr-changes" };
+  const HELP = { "": "workbench-pages", home: "hiring", jobs: "hiring", apps: "hiring", people: "head-duties", alumni: "alumni" }; const HELP_HR = { home: "handling-applications", apps: "handling-applications", people: "hr-changes" };
   const helpFor = (title) => (title === "登录失败" ? "cannot-sign-in" : title === "人事工作台" ? HELP[""] : ((ME?.isHR || (CUR === "people" ? ME?.hrPeople : ME?.hrRecruit)) && HELP_HR[CUR]) || HELP[CUR] || HELP[""]);
   const helpLink = (slug) => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("help"), el("span", {}, window.AWDPI_I18N?.lang === "en" ? "Help (Chinese)" : "说明"));
   const head = (title, ...right) => el("div", { class: "head" }, el("h1", {}, title), helpLink(helpFor(title)), ...right);
@@ -197,7 +198,7 @@
     account_check_failed: "暂时无法检查用户名，请稍后重试。", alias_taken: "用户名已被占用，请更换。",
     no_free_license: "该机构许可证已用完，请联系 IT 或选择访客账号。", accounts_unavailable: "账号服务暂时无法连接，请稍后重试。",
     already_done: "账号已开通。", not_confirmed: "请先由人力资源与行政部确认录用。", not_ready: "当前阶段不能开通账号。",
-    already_left: "该成员已离任。", record_pending: "人员档案尚未通过审批。", person_no_email: "人员档案没有可用邮箱。", change_open: "已有一条进行中的人员变动，完成后可再次发起。",
+    already_left: "该成员已离任。", alumni_handover: "负责人交接尚未完成，完成后才能确认入会。", alumni_ours: "离任后 AWDPI 邮箱会停用，请填写其他邮箱。", record_pending: "人员档案尚未通过审批。", person_no_email: "人员档案没有可用邮箱。", change_open: "已有一条进行中的人员变动，完成后可再次发起。",
     dept_not_confirmed: "部门尚未确认录用。", not_click_sign: "带薪和实习人员线下签署，请将协议上传至协议库后标记已签署。",
     start_missing: "请先在「确认录用」中填写开始日期。", no_email: "申请中没有有效邮箱。", already_signed: "协议已签署。",
     agreements_unavailable: "协议服务暂时无法连接，请稍后重试。", mail_failed: "邮件发送失败，请稍后重试。", sign_pending: "签署链接已发送，申请人签署后自动开通账号。", not_next_choice: "当前志愿不是第二或第三志愿。",
@@ -1086,6 +1087,7 @@
     screenMethod: "简历筛选方式", leadBy: "招募主导方", interviewMethod: "面试方式", targetCount: "招募人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
     assessorEmail: "笔试、面试负责人", start: "任期开始日期", end: "任期结束日期须晚于开始日期", entity: "签约机构", termEnd: "任期结束日期", startDate: "开始日期", makeHead: "该部门已有负责人，或岗位类型不是负责人", template: "邮件", accountMode: "工作账号", status: "状态",
     personType: "人员类型", accountName: "账号用户名", type: "变动类型", effectiveDate: "生效日期", reason: "原因", toDeptId: "新部门",
+    recommend: "是否推荐加入校友会", recommendNote: "不推荐的原因", handedOver: "交接已完成", alumniEmail: "联系邮箱",
     toRole: "新岗位", role_held: "已担任该岗位", extra: "副岗位有误或超过 5 个", sideRole: "副岗位", newTermEnd: "新任期结束日期", opinion: "意见", roleId: "岗位",
     legalNameZh: "中文法定姓名", givenNameEn: "英文名", familyNameEn: "英文姓", deptId: "部门", role: "岗位", note: "说明", no_change: "未作修改",
   };
@@ -1579,14 +1581,17 @@
   function decideBox(c) {
     const note = el("input", { placeholder: "审批意见（选填）", maxlength: 1000 });
     const m = el("span", { class: "msg", role: "status" });
+    // 校友会 (12-27): whoever leaves and wants to stay in touch needs the head's word, given together with 同意.
+    const word = c.alumni && c.Progress === "待原负责人审批" ? { as: el("select", {}, el("option", { value: "" }, "请选择"), ["推荐", "不推荐"].map((x) => el("option", {}, x))), note: el("input", { maxlength: 500 }) } : null;
     const go = (opinion, btn) => async () => {
       btn.disabled = true;
-      try { const r = await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { stage: c.Progress, opinion, note: note.value } }); fill(m, "已提交 · ", el("span", {}, shown(r.progress))); m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
-      catch (e) { m.textContent = e.message; m.className = "msg bad"; btn.disabled = false; }
+      try { const r = await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { stage: c.Progress, opinion, note: note.value, ...(word ? { recommend: word.as.value, recommendNote: word.note.value } : {}) } }); fill(m, "已提交 · ", el("span", {}, shown(r.progress))); m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
+      catch (e) { m.textContent = word && e.fields?.length ? errText(e) : e.message; m.className = "msg bad"; btn.disabled = false; }
     };
     const y = el("button", { class: "btn primary small" }, "同意"); y.addEventListener("click", go("同意", y));
     const n = el("button", { class: "btn small" }, "拒绝"); n.addEventListener("click", go("不同意", n));
-    return el("div", { class: "actions" }, note, y, n, m);
+    const bar = el("div", { class: "actions" }, note, y, n, m);
+    return word ? el("div", {}, el("div", { class: "form" }, el("label", {}, "是否推荐加入校友会", word.as), el("label", {}, "推荐意见（不推荐的必填）", word.note)), bar) : bar;
   }
 
   // Agreed, and waiting for its date: HR can still call it off (12-25).
@@ -1605,8 +1610,45 @@
     return el("div", { class: "round" },
       el("p", { class: "statusbar" }, withPerson ? el("a", { href: `#/people/${c.personId}` }, c.personName || "（未知）") : null, el("b", {}, changeName(c.ChangeType)), ptag(c.Progress)),
       el("p", { class: "muted small" }, changeSummary(c), c.Reason ? `。原因：${c.Reason}` : ""),
+      c.alumni ? el("p", { class: "muted small" }, `已申请加入校友会：已确认时长 ${c.alumni.hours} 小时，服务满 ${c.alumni.months} 个月${c.alumni.rec ? `，部门意见：${c.alumni.rec}` : ""}`) : null,
       c.mine ? decideBox(c) : null, (c.Progress === "待生效" || (c.Progress === "待办理账号" && !c.AccountDone && day(c.EffectiveDate) > t0())) && ME.hrPeople ? cancelBox(c) : null,
       c.OpLog ? el("details", {}, el("summary", {}, "操作记录"), logList(c.OpLog)) : null);
+  }
+
+  // 校友会 (12-27): who asked to join, who is in it. HR decides after the last day; the email goes out by itself.
+  const AL_TONE = { 待确认: "warn", 未到离任日期: "go", 已入会: "ok", 未入会: "stop", 已退出: "stop" };
+  async function alumni() {
+    const d = await api("/v1/alumni");
+    if (!d.ready) { show(head("校友会"), el("section", { class: "card" }, empty("功能暂不可用"))); return; }
+    const of = (...s) => d.rows.filter((r) => s.includes(r.stage)), wait = of("待确认"), soon = of("未到离任日期"), members = of("已入会"), past = of("未入会", "已退出");
+    const about = (r) => el("a", { href: `#/people/${r.personId}` }, r.name || "未填写姓名");
+    const facts = (r) => `已确认时长 ${r.hours} 小时，服务满 ${r.months} 个月`;
+    const send = (r, b, m, body, ok) => async () => {
+      b.disabled = true;
+      try { const x = await api(`/v1/alumni/${r.id}`, { method: "POST", body: { ver: r.ver, ...body() } }); m.say(x.sent === false ? "已保存，邮件发送失败，系统将自动重试" : ok, x.sent === false); setTimeout(() => route({ quiet: true }), 1200); }
+      catch (e) { m.say(errText(e), true); b.disabled = false; }
+    };
+    const decide = (r) => {
+      const m = msgLine(), handed = el("input", { type: "checkbox" }), note = el("textarea", { rows: 2, maxlength: 500 });
+      const y = el("button", { class: "btn primary small", type: "button" }, "确认入会"), n = el("button", { class: "btn small", type: "button" }, "不予入会");
+      y.addEventListener("click", send(r, y, m, () => ({ action: "confirm", handedOver: handed.checked, note: note.value }), "已确认，欢迎邮件已发送"));
+      n.addEventListener("click", () => { if (!note.value.trim()) { m.say("请填写原因，邮件中会告知本人", true); return; } if (confirm("不予入会？结果和原因会以邮件告知本人")) send(r, n, m, () => ({ action: "decline", note: note.value }), "已处理，邮件已发送")(); });
+      return el("div", { class: "round" }, el("p", { class: "statusbar" }, about(r), r.unit ? el("span", {}, r.unit) : null, el("span", { class: `tag t-${r.meets ? "ok" : "warn"}` }, r.meets ? "符合时长条件" : "时长待核对")),
+        kv([["离任日期", r.leave], ["服务情况", facts(r)], ["部门意见", r.rec ? `${r.rec.as}（${r.rec.by}）${r.rec.note ? `：${r.rec.note}` : ""}` : "未填写"], ["负责人交接", r.handover ? "进行中" : r.handover === null ? "暂时读取不到" : ""], ["联系邮箱", r.email], ["校友邮箱", r.mailbox ? "已申请" : "未申请"]], "cols2"),
+        el("div", { class: "form" }, el("label", { class: "wide" }, r.meets ? "说明（不予入会时必填，会告知本人）" : "说明（必填。确认入会写明核对依据；不予入会写明原因，会告知本人）", note), el("label", { class: "check wide" }, handed, el("span", {}, "工作交接已完成"))), el("div", { class: "actions" }, y, n, m));
+    };
+    const member = (r) => {
+      const m = msgLine(), mail = el("input", { type: "email", value: r.email, maxlength: 254 }), s = el("button", { class: "btn small", type: "button" }, "保存邮箱"), out = el("button", { class: "btn small", type: "button" }, "退出校友会");
+      s.addEventListener("click", send(r, s, m, () => ({ action: "email", email: mail.value }), "已保存"));
+      out.addEventListener("click", () => { if (confirm(`将 ${r.name} 移出校友会？联系邮箱会删除`)) send(r, out, m, () => ({ action: "leave" }), "已退出")(); });
+      return el("li", {}, el("div", { class: "l1" }, about(r), r.mailbox ? el("span", { class: "tag t-wait" }, "校友邮箱待开通") : null, r.mail && r.mail !== "已发" ? el("span", { class: "tag t-warn" }, "欢迎邮件未发出") : null), el("div", { class: "l2" }, [r.unit, r.email, r.on ? `入会日期 ${r.on}` : ""].filter(Boolean).join(" · ")),
+        el("details", {}, el("summary", {}, "修改"), el("div", { class: "form" }, el("label", {}, "联系邮箱", mail)), el("div", { class: "actions" }, s, out, m), r.log ? logList(r.log) : null));
+    };
+    show(head("校友会"),
+      el("section", { class: "card" }, h2c("待确认", wait.length), el("p", { class: "muted small" }, `条件：满 ${d.minHours} 小时或满 ${d.minMonths} 个月，交接已完成。工作台启用前的时长不在系统里，请人工核对`), wait.length ? wait.map(decide) : empty("暂无待确认的申请")),
+      soon.length ? el("section", { class: "card" }, h2c("即将离任", soon.length), el("ul", { class: "rows" }, soon.map((r) => el("li", {}, el("div", { class: "l1" }, about(r)), el("div", { class: "l2" }, [r.unit, facts(r), r.rec ? `部门意见：${r.rec.as}` : "部门意见未填写"].filter(Boolean).join(" · ")))))) : null,
+      el("section", { class: "card" }, h2c("校友", members.length), members.length ? el("ul", { class: "rows" }, members.map(member)) : empty("暂无校友")),
+      past.length ? el("section", { class: "card" }, h2c("未入会和已退出", past.length), el("ul", { class: "rows" }, past.map((r) => el("li", {}, el("div", { class: "l1" }, about(r), el("span", { class: `tag t-${AL_TONE[r.stage]}` }, r.stage)), el("div", { class: "l2" }, [r.unit, r.on, r.note].filter(Boolean).join(" · ")))))) : null);
   }
 
   async function people(params) {
@@ -2019,9 +2061,10 @@
     ["jobs", "#/jobs", "岗位", "jobs", () => ME.keepsJobs || ME.isAssessor],
     ["apps", "#/apps", "应聘申请", "apps", () => ME.isHR || ME.isAssessor],
     ["people", "#/people", "人员", "people", () => ME.hrPeople || ME.hrRoster || ME.isHead],
+    ["alumni", "#/alumni", "校友会", "alumni", () => ME.hrPeople],
   ];
   const PAGE_DATA = {
-    home: ["/v1/jobs", "/v1/applications"], jobs: ["/v1/jobs", "/v1/roles"], apps: ["/v1/jobs", "/v1/applications", "/v1/options"], people: ["/v1/people", "/v1/changes"],
+    home: ["/v1/jobs", "/v1/applications"], jobs: ["/v1/jobs", "/v1/roles"], apps: ["/v1/jobs", "/v1/applications", "/v1/options"], people: ["/v1/people", "/v1/changes"], alumni: ["/v1/alumni"],
     roles: ["/v1/jobs", "/v1/roles"],
   };
   const navEl = document.getElementById("nav");
@@ -2087,6 +2130,7 @@
       if (!parts.length) await { home, jobs: () => positions(params), people: () => people(params) }[homeKey()]();
       else if (parts[0] === "people" && parts[1]) await personDetail(parts[1]);
       else if (parts[0] === "people") await people(params);
+      else if (parts[0] === "alumni") await alumni();
       else if (parts[0] === "jobs" && parts[1] && parts[1] !== "new") await positionPage(parts[1], "");
       else if (parts[0] === "roles" && parts[1]) await positionPage("", parts[1]);
       else if (parts[0] === "jobs" || parts[0] === "roles") await positions(params, parts[1] === "new"); // #/roles was a page of its own until 12-25
