@@ -1024,6 +1024,7 @@
       const lead = quit && HOME?.roles.unitHead && HOME.roles.handoverOn;
       effHint.textContent = lead ? "最后工作日的次日。负责人请尽量提前 4 周提出" : quit ? "最后工作日的次日" : "新任期的第一天，当天生效";
       leadNote.hidden = !lead; fHand.firstChild.textContent = lead ? "推荐的接任人（选填）" : "交接人";
+      fAck.lastChild.textContent = lead ? "离任时交还账号和资料，账号保留期满后停用" : "离任时交还账号和资料，离任后账号停用";
     };
     sType.addEventListener("change", syncType); syncType();
     const sb = el("button", { class: "btn primary", type: "button", onclick: () => act(sb, sm, () => { const d = formData(sf); d.acknowledged = !!sf.acknowledged.checked; return api("/v1/desk/me/changes", { method: "POST", body: d, form: sf }); }, { ok: "已提交" }) }, "提交");
@@ -1657,9 +1658,9 @@
     // ---- HR
     const cards = [];
     if (has("定接任人")) {
-      const m = msgLine(), who = sel("person", [["", "请选择"], ...d.people.map((p) => [p.id, p.from ? `${p.name}（${p.from} 调入）` : p.in && !p.main ? `${p.name}（副岗位）` : p.name])]), role = sel("role", [["", "保持现有岗位"], ...d.roles.map((r) => [r.id, r.name])]); const fr = field("新岗位", role); const look = () => { fr.hidden = !d.roles.length || !d.people.find((p) => p.id === who.value)?.main; }; who.addEventListener("change", look); look();
+      const m = msgLine(), who = sel("person", [["", "请选择"], ...d.people.map((p) => [p.id, p.from ? `${p.name}（${p.from} 调入）` : p.in && !p.main ? `${p.name}（副岗位）` : p.name])]), role = sel("role", [...d.roles.map((r) => [r.id, r.name]), ["", "保持现有岗位"]]); const fr = field("新岗位", role); if (d.roles.length) role.value = d.roles[0].id; const look = () => { fr.hidden = !d.roles.length || !d.people.find((p) => p.id === who.value)?.main; }; who.addEventListener("change", look); look();
       const go = el("button", { class: "btn primary", type: "button", onclick: () => (who.value ? act(go, m, () => post({ action: "定接任人", personId: who.value, roleId: fr.hidden ? "" : role.value }), { ok: "已指定，已邮件通知" }) : m.say("请选择接任人", true)) }, "指定接任人");
-      const f = d.people.length ? [el("div", { class: "form" }, field("接任人", who, "本部门在职成员，含已获批调入的"), fr), el("div", { class: "actions" }, go, m)] : null;
+      const f = d.people.length ? [el("div", { class: "form" }, field("接任人", who, d.suggested ? `本部门在职成员，含已获批调入的。原负责人推荐：${d.suggested}` : "本部门在职成员，含已获批调入的"), fr), el("div", { class: "actions" }, go, m)] : null;
       const none = el("p", { class: f ? "muted small" : null }, "名单里没有合适的人：先办理入职，或把成员调入本部门，再回来指定。", el("a", { href: "/hr/#/people" }, "人事工作台"));
       cards.push(d.takerEmail && !d.acting ? card(null, el("details", null, el("summary", null, "更换接任人"), f, none)) : card(h2("指定接任人"), f, none));
     }
