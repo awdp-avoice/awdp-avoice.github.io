@@ -299,3 +299,15 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 .contact label input, .contact label textarea { width: 100%; font-weight: 400; }
 .contact > button { justify-self: start; align-self: end; }
 @media (max-width: 640px) { .contact { grid-template-columns: minmax(0, 1fr); } }
+
+/* 培训材料 (12-26) */
+.tm-note { margin: 4px 0 0; font-size: 14px; }
+.tm-state { margin-top: 16px; }
+.tm-warn { margin-top: 14px; }
+.tm-find { max-width: 320px; }
+.tm-find label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.tm-top { margin-top: 16px; }
+.tm-view { border: 1px solid var(--border); border-radius: var(--r-card, 12px); overflow: hidden; background: #fff; }
+.tm-view > p { margin: 0; padding: 16px; }
+.tm-view iframe { display: block; width: 100%; height: min(78vh, 1000px); border: 0; }
+.tm-view img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
