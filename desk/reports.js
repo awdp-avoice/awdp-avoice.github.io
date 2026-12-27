@@ -91,7 +91,7 @@ window.AWDPIReports = (H) => {
     }
     function rowsOf(k, add, noneText, fresh, edit, read, before, rows = d[k]) {
       const box = el("div", { class: "rp-list" });
-      if (ro) return [before, rows.length ? el("ul", { class: "rows" }, rows.map((a) => el("li", null, el("div", { class: "l2" }, dots(read(a)))))) : el("p", { class: "muted" }, d.none[k] ? noneText : "未填写")];
+      if (ro) return [before, rows.length ? el("ul", { class: "rows" }, rows.map((a) => el("li", null, el("div", { class: "l2" }, dots(read(a).flat()))))) : el("p", { class: "muted" }, d.none[k] ? noneText : "未填写")];
       const draw = () => box.replaceChildren(...rows.map((a, i) => el("div", { class: "item" }, el("div", { class: "rp-itemhead" }, el("b", null, i + 1), btn("删除", () => { rows.splice(i, 1); draw(); hit(); }, "small text")), el("div", { class: "form" }, edit(a)))),
         el("div", { class: "actions rp-add" }, btn(add, () => { rows.push(fresh()); d.none[k] = false; draw(); hit(); box.querySelector(".item:last-of-type input")?.focus(); }, "small"), rows.length ? null : check(el("input", { type: "checkbox", checked: d.none[k], onchange: (e) => { d.none[k] = e.target.checked; hit(); } }), noneText)));
       draw(); return [before, box];
@@ -172,7 +172,7 @@ window.AWDPIReports = (H) => {
     const r = await api(`${RV}/summary${q()}`), m = msgLine(); if (!r.round) return show(top(), card(null, empty("还没有开放过的报告")));
     const open = r.round.state !== "已定稿", post = (body) => api(RV, { method: "POST", body: { round: r.round.key, ...body } }), year = r.nums.some((n) => n.year != null);
     const diff = (n) => { if (n.n == null || n.prev == null) return null; const d = n.n - n.prev; return el("span", { class: "sub2" }, d === 0 ? "与上期相同" : d > 0 ? `比上期多 ${nr(d)}` : `比上期少 ${nr(-d)}`); };
-    const say = (n) => { if (!open || !r.reviewer) return n.say ? own(n.say) : n.note ? el("span", { class: "muted" }, n.note) : "—"; const i = input(n.say, () => {}, { maxlength: 500, placeholder: "选填", "aria-label": `${n.name} 说明` }); i.addEventListener("change", () => { m.say(""); post({ action: "说明", num: n.key, note: i.value }).then(() => m.say("已保存")).catch((e) => m.say(e.message, true)); }); return i; };
+    const say = (n) => { if (!open || !r.reviewer) return n.say ? own(n.say) : "—"; const i = input(n.say, () => {}, { maxlength: 500, placeholder: "选填", "aria-label": `${n.name} 说明` }); i.addEventListener("change", () => { m.say(""); post({ action: "说明", num: n.key, note: i.value }).then(() => m.say("已保存")).catch((e) => m.say(e.message, true)); }); return i; };
     const numTbl = tbl([["指标", "id"], ["本期数据", "num", true], ...(year ? [["全年累计", "num", true]] : []), ["来源", "rp-src", true], ["说明", "rp-say", true]], r.nums.map((n) => ({ cells: [[H.known(n.name), n.def ? el("span", { class: "sub2" }, H.known(n.def)) : null, n.note ? el("span", { class: "sub2 rp-note" }, n.note) : null], n.n == null ? el("span", { class: "tag t-bad" }, "缺失") : [el("b", { class: "rp-big" }, nr(n.n)), diff(n)], ...(year ? [nr(n.year)] : []),
       n.parts.length ? el("details", null, el("summary", null, `${n.parts.length} 个来源`), el("ul", { class: "rp-parts" }, n.parts.map((p) => el("li", null, el("span", null, p.unit), el("b", null, nr(p.n)))))) : "—", say(n)] })));
     const group = new Map(); for (const h of r.hints) { const k = `${h.id}`; group.set(k, { unit: h.unit, id: h.id, l: [...(group.get(k)?.l || []), h] }); }

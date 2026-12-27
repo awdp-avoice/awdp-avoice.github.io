@@ -2997,7 +2997,7 @@
 
   // ------------------------------------------------------------ 月报与 OKR, 监测评估 (12-27): reports.js, read when one of its pages opens
   let REPORTS = null;
-  const reportsApp = () => (REPORTS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/reports.css?v=2" })), asset(el("script", { src: "/desk/reports.js?v=4" }))]).then(() => window.AWDPIReports({
+  const reportsApp = () => (REPORTS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/reports.css?v=2" })), asset(el("script", { src: "/desk/reports.js?v=5" }))]).then(() => window.AWDPIReports({
     el, api, call, forget, show, act, msgLine, own, tag, dots, top, card, h2, field, wide, sel, tbl, empty, check, back, head, icon, helpLink, kv, fmtTime, t: (x) => window.AWDPI_I18N?.t(x) ?? x, known: (v) => v, route: (o) => route(o), seq: () => SEQ, STALE, from: () => new URLSearchParams(location.hash.split("?")[1] || "").get("from") || "",
   })).catch((e) => { REPORTS = null; throw e; }));
   async function pageReports(id) { const seq = SEQ, r = await reportsApp(); if (seq !== SEQ) throw STALE; return r.page(id); }
