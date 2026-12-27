@@ -223,7 +223,7 @@ window.AWDPIReports = (H) => {
         if (body.now) { const e = (await api(`${RV}/settings`, { method: "POST", body: { ...body, dry: true } })).effect, line = (l, w) => (l?.length ? `\n${w}：${l.map(t).join("、")}` : ""); if (!confirm(`${t("本期会有这些变化")}${line(e?.added, t("新增填写"))}${line(e?.off, t("改为不填"))}${line(e?.changed, t("表单改变"))}${line(e?.kept, t("已提交，不受影响"))}${[e?.added, e?.off, e?.changed, e?.kept].some((l) => l?.length) ? "" : `\n${t("各单位的表单没有变化")}`}`)) return null; }
         const x = await api(`${RV}/settings`, { method: "POST", body }); C = null; return x;
       }, { ok: (x) => (x ? "已保存" : "") }), "primary");
-      foot.replaceChildren(el("span", null, S.rev ? "有未保存的修改" : "第一次使用：核对后保存，才会开始按日期通知"), when, go, S.rev || dirty() ? btn("放弃", () => { C = copyOf(S.cfg); foot.replaceChildren(); redraw(); }) : null, m);
+      foot.replaceChildren(...[el("span", null, S.rev ? "有未保存的修改" : "第一次使用：核对后保存，才会开始按日期通知"), when, go, S.rev || dirty() ? btn("放弃", () => { C = copyOf(S.cfg); foot.replaceChildren(); redraw(); }) : null, m].filter(Boolean));
     }
     redraw();
     show(top(), el("nav", { class: "rp-sects", "aria-label": "设置" }, SECT.map(([k, n]) => el("a", { href: `#/review/settings/${k}`, class: k === sect[0] ? "on" : null, "aria-current": k === sect[0] ? "page" : null }, n))), box, foot);
