@@ -8387,6 +8387,18 @@
                 href="https://awdpi.org/zh-cn/chat/"
                 />
   </url><url>
+    <loc>https://awdpi.org/zh-cn/sexual-violence-clock/method/</loc>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://awdpi.org/sexual-violence-clock/method/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://awdpi.org/zh-cn/sexual-violence-clock/method/"
+                />
+  </url><url>
     <loc>https://awdpi.org/zh-cn/donate/</loc>
     <xhtml:link
                 rel="alternate"
@@ -8409,6 +8421,18 @@
                 rel="alternate"
                 hreflang="zh-CN"
                 href="https://awdpi.org/zh-cn/stories/-e3b0/"
+                />
+  </url><url>
+    <loc>https://awdpi.org/zh-cn/sexual-violence-clock/</loc>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://awdpi.org/sexual-violence-clock/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://awdpi.org/zh-cn/sexual-violence-clock/"
                 />
   </url><url>
     <loc>https://awdpi.org/zh-cn/terms/</loc>
