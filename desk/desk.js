@@ -47,6 +47,8 @@
     links: ["M4.5 4.5h6v6h-6z", "M13.5 4.5h6v6h-6z", "M4.5 13.5h6v6h-6z", "M13.5 13.5h6v6h-6z"],
     voice: ["M4.5 5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H12l-4.5 3.5V17h-3A1.5 1.5 0 0 1 3 15.5v-9A1.5 1.5 0 0 1 4.5 5Z", "M12 8v3.5", "M12 14h.01"],
     calendar: ["M5.5 5h13a2 2 0 0 1 2 2v11.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z", "M3.5 10h17", "M8 3v4", "M16 3v4"],
+    report: ["M6 3h12a1.500 1.500 0 0 1 1.500 1.500v15A1.500 1.500 0 0 1 18 21H6a1.500 1.500 0 0 1-1.500-1.500v-15A1.500 1.500 0 0 1 6 3Z", "M8 16.500l2.800-3.500 2.200 2 3-4.500", "M8 7h5"],
+    goal: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 16.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9Z", "M12 12h.01"],
     board: ["M4 20h16", "M7 16v-5", "M12 16V6", "M17 16v-8"],
     groups: ["M9 11.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z", "M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6", "M16 8.5h5", "M18.5 6v5"],
     hours: ["M7 3.5h10", "M7 20.5h10", "M8 3.5c0 5 8 5.5 8 8.5s-8 3.5-8 8.5", "M16 3.5c0 5-8 5.5-8 8.5s8 3.5 8 8.5"],
@@ -118,7 +120,7 @@
   // 说明 (12-25): the article of 支持中心 (support.awdpi.org, tools/support) for the page that is open, next to its title.
   // By the tab's key, or by the title where one page serves many things; every other page: what each page does.
   const SUPPORT = "https://support.awdpi.org/";
-  const HELP = { "": "workbench-pages", requests: "requests-overview", "requests-mine": "requests-overview", "requests-todo": "approving", "requests-done": "approving", "requests-records": "finance", hours: "hours", "hours-team": "hours", surveys: "surveys",
+  const HELP = { "": "workbench-pages", reports: "reports", review: "monitoring", "review-todo": "monitoring", "review-summary": "monitoring", "review-settings": "monitoring", requests: "requests-overview", "requests-mine": "requests-overview", "requests-todo": "approving", "requests-done": "approving", "requests-records": "finance", hours: "hours", "hours-team": "hours", surveys: "surveys",
     "me-info": "member-info", "me-job": "leaving", handover: "head-handover", training: "training", "training-dept": "training", "training-progress": "training", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", voice: "complaints", "voice-cases": "complaints", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", files: "where-files-go", assets: "it-desk", access: "permissions" };
   const HELP_TITLE = [[/^(生日祝福|周年回顾)$/, "wishes"], [/^报销/, "expenses"], [/^用印/, "seal"], [/^发文需求$/, "publishing"], [/^推荐信/, "recommendation"], [/^休假/, "time-off"], [/^密码库$/, "vault"], [/^外部访客$/, "guests"], [/^新建 Team$/, "chat-or-team"], [/^(共享邮箱|软件|许可证|站点访问)$/, "access-requests"], [/^(添加成员|核对信息|可能重复)$/, "adding-people"], [/^登录失败$/, "cannot-sign-in"]];
   const helpFor = (title) => HELP_TITLE.find(([re]) => re.test(String(title)))?.[1] || (CUR === "org" && HOME?.roles.unitHead ? "org-changes" : HELP[CUR]) || HELP[""];
@@ -149,6 +151,7 @@
     审批中: "go", 待办理: "warn", 已办结: "ok", 已退回: "warn", 进行中: "warn", 没到: "wait", 同意: "ok", 拒绝: "bad", 退回: "warn", 跳过: "stop", 已付款: "ok", 已盖章或签字: "ok", 已发出: "ok",
     建立中: "go", 已确认: "ok", 所有者: "new", 已过期: "bad", 已停用: "stop", 已取消: "stop", 已下线: "stop", 该复核了: "warn",
     待上传: "warn", 待复核: "warn", 已上传: "ok", 暂不需要: "stop", 用上级部门的: "ok", 待定接任人: "warn", 交接中: "go", 待人事确认: "warn", 待交: "warn", 已交: "go", 已收到: "ok",
+    未开始: "wait", 填写中: "go", 已通过: "ok", 免填: "stop", 按时: "ok", 补交: "warn", 逾期: "bad", 开放中: "go", 汇总中: "warn", 已定稿: "ok",
     未登记: "warn", L1: "ok", L2: "go", L3: "warn", L4: "bad",
     未接入: "warn", 已授权应用: "go", 已加只读组: "ok", 出错: "bad",
   };
@@ -280,7 +283,7 @@
     roles_not_on: "角色管理尚未启用。", duplicate: "此人在该范围内已有此角色。", last_org_admin: "至少保留一位超级管理员。",
     mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。",
     vault_unavailable: "密码库暂时无法连接，请稍后重试。", approvals_not_ready: "审批功能尚未启用。", surveys_not_ready: "问卷功能尚未启用。",
-    voice_not_ready: "投诉建议尚未启用。", handover_not_ready: "负责人交接尚未启用。", training_not_ready: "培训材料尚未启用。", training_cut: "文件没有传完整，请重新上传。", letters_not_ready: "推荐信功能尚未启用。", letter_unavailable: "PDF 生成失败，请稍后重试。", letter_void: "这封推荐信已作废。", letters_many: "同时最多 10 份待写的申请。",
+    voice_not_ready: "投诉建议尚未启用。", handover_not_ready: "负责人交接尚未启用。", training_not_ready: "培训材料尚未启用。", reports_not_ready: "月报功能尚未启用。", report_closed: "报告已提交或本期已结束，不能修改。", report_final: "本期已定稿，不能修改。", report_missing: "还有必填内容没有完成。", report_open: "上一期还没有定稿。", report_unread: "还有报告没有审阅，请先通过或退回。", report_later: "已有更新的一期，不能重新打开。", report_settings: "设置没有保存，请先修改。", training_cut: "文件没有传完整，请重新上传。", letters_not_ready: "推荐信功能尚未启用。", letter_unavailable: "PDF 生成失败，请稍后重试。", letter_void: "这封推荐信已作废。", letters_many: "同时最多 10 份待写的申请。",
     file_too_large: "文件超过 4 MB，请压缩后重试。", file_type: "仅支持 PDF、JPG、PNG、Word、Excel、PPT。", too_many_files: "每个申请最多 10 个附件。", file_gone: "部分附件已失效，请移除后重新上传。", site_readers_unavailable: "站点服务暂时无法连接，请稍后重试。",
   };
   const FIELD = {
@@ -298,6 +301,7 @@
     closeOn: "截止日期须在今天起 1 年内。", max: "名额须为 1 到 5000。", editors: "协作人须为在职成员的工作邮箱。", questions: "至少添加一道题目。", questions_long: "题目和选项过多，请精简或分成两份。", sensitive: "公开表单不能收集证件、银行、密码、健康或受害经历信息。", survey_state: "状态已变化，请刷新页面。",
     url: "请填写完整的链接，以 https:// 开头。", training_type: "只能上传 PDF、Word、PPT、Excel 和图片，文件内容要和格式一致。", training_big: "文件超过 100 MB。", training_many: "一个部门最多 200 份材料。", leave_from: "开始日期不能早于今天。", leave_to: "结束日期不能早于开始日期。", leave_long: "单次休假最长 1 年。", leave_self: "代理人或交接人不能是自己。", leave_fields: "开始日期、结束日期、代理人或交接人为必填字段，不能移除或更改类型。",
     voice_type: "请选择类型。", voice_text: "请填写内容，至少 10 个字。", voice_long: "内容过长，最多 5000 字。", voice_photo: "照片无法读取，请重新选择。", voice_photos: "最多 5 张照片。", voice_nobody: "所有能处理的人都被排除了。", voice_hide: "人员名单有变化，请刷新页面。", voice_named: "内容里有提交人的姓名，请删去。",
+    rp_num_name: "指标名称不能为空或重复。", rp_num_from: "「由其他指标相加」的指标，请至少选一个相加的指标。", rp_ask: "单选和多选至少两个选项。", rp_block: "自定义的问题和清单要有标题，说明文字要有内容。", rp_cols: "清单至少一列，每列要有名称，单选列至少两个选项。", rp_form_empty: "每份表单至少一个要填写的栏目。", rp_num_ref: "「表单里的自定义问题或清单」的指标，请选择取哪一项。", rp_form_name: "表单名称不能为空或重复。", rp_unit_form: "需要填写的单位都要选择表单。", rp_round_name: "每一期都要有名称。", rp_round_dates: "日期顺序有误：开放、OKR 截止、截止、汇总完成要依次往后，结束月份不能早于开始月份。", rp_round_twice: "有两期的月份重叠。", rp_round_past: "新一期的开放日期要晚于当前这一期。", rp_long: "内容过长，请精简。",
     referee: "请选择推荐人。", lang: "请选择语言。", delivery: "请选择交付方式。", letter_due: "希望完成日期须在今天起 1 年内。", signature: "请先签名。", letter_short: "正文太短，至少 50 个字符。", letter_long: "正文过长，最多 6000 个字符。", letter_empty: "请先写正文。",
     form_in_use: "该表单已启用，请先停用。", table: "请填写能查看多维表格的成员邮箱。", steps_all_when: "至少一个步骤的触发条件须为「始终」。", need_entity: "使用「机构负责人」时，表单须包含「机构」字段。", form_name_taken: "已有同名表单。", fields: "至少添加一个字段。", steps: "至少添加一个步骤。",
     legalNameZh: "中文法定姓名不能包含数字或符号。", givenNameEn: "英文名格式有误，请使用拉丁字母。",
@@ -412,6 +416,7 @@
     { label: "通讯录", icon: "people", tabs: [["people", "#/people", "成员", isOpen, "Members"], ["org", "#/org", "组织架构", (h) => !h.leaving]] },
     { label: "机构日程", icon: "calendar", tabs: [["calendar", "#/calendar", "即将开始", isOpen], ["calendar-past", "#/calendar/past", "已结束", isOpen]] },
     { label: "培训材料", icon: "training", tabs: [["training", "#/training", "组织培训", (h) => h.roles.open && h.roles.training], ["training-dept", "#/training/dept", "部门培训", (h) => h.roles.open && h.roles.training], ["training-progress", "#/training/progress", "部门进度", (h) => h.roles.open && h.roles.training && (h.roles.hr || h.roles.hrPeople)]] },
+    { label: "月报与 OKR", icon: "report", tabs: [["reports", "#/reports", "月报与 OKR", (h) => h.roles.open && h.roles.reports]] },
     { label: "志愿时长", icon: "hours", tabs: [["hours", "#/hours", "我的时长", isOpen], ["hours-team", "#/hours/team", "部门汇总", (h) => h.roles.open && h.roles.unitHead]] },
     { label: "问卷和报名", icon: "survey", tabs: [["surveys", "#/surveys", "问卷和报名", (h) => h.roles.open && h.roles.surveys]] },
     { label: "投诉建议", icon: "voice", tabs: [["voice", "#/voice", "提交", (h) => h.roles.open && h.roles.voice, "Submit"], ["voice-cases", "#/voice/cases", "处理", (h) => h.roles.open && h.roles.voiceReader, "Cases"]] },
@@ -421,6 +426,7 @@
     { label: "团队与群组", icon: "groups", admin: true, tabs: [["groups", "#/groups", "项目组", mayGroup], ["groups-lists", "#/groups/lists", "群发邮箱", mayGroup], ["reviews", "#/reviews", "成员复查", (h) => h.roles.open && (h.roles.reviews ?? (h.roles.head || h.roles.it))]] },
     { label: "内容发布", icon: "news", admin: true, tabs: [["news", "#/news", "公告", (h) => h.roles.open && (h.roles.post ?? (h.roles.hr || h.roles.orgAdmin || h.roles.it))], ["publish-board", "#/publish/board", "发文需求", (h) => h.roles.open && h.roles.publish]] },
     { label: "文件搜索", icon: "files", admin: true, tabs: [["files", "#/files", "文件搜索", (h) => has(h, "readers")]] },
+    { label: "监测评估", icon: "goal", admin: true, tabs: [["review", "#/review", "本期进度", (h) => h.roles.open && h.roles.review], ["review-todo", "#/review/todo", "待审阅", (h) => h.roles.open && h.roles.review], ["review-summary", "#/review/summary", "汇总", (h) => h.roles.open && h.roles.review], ["review-settings", "#/review/settings", "设置", (h) => h.roles.open && h.roles.reviewSet]] },
     { label: "数据概览", icon: "board", admin: true, tabs: [["board", "#/board", "数据概览", (h) => has(h, "dashboard.view")]] },
     { label: "资产管理", icon: "assets", admin: true, tabs: [["assets", "#/assets", "资产管理", (h) => has(h, "assets.")]] },
     { label: "系统管理", icon: "access", admin: true, tabs: [["access", "#/access", "角色与权限", (h) => h.roles.open && h.roles.access], ["tenants", "#/tenants", "Microsoft 365", (h) => h.roles.open && isStaffIT(h)], ["forms", "#/approvals/forms", "审批表单", (h) => h.roles.open && h.roles.orgAdmin], ["audit", "#/audit", "操作日志", (h) => h.roles.open && h.roles.audit]] },
@@ -2989,9 +2995,17 @@
     } catch (e) { if (e !== STALE) box.replaceChildren(el("p", { class: "note bad" }, `没有加载成功，请重试或下载。${e.message}`)); }
   }
 
+  // ------------------------------------------------------------ 月报与 OKR, 监测评估 (12-27): reports.js, read when one of its pages opens
+  let REPORTS = null;
+  const reportsApp = () => (REPORTS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/reports.css?v=2" })), asset(el("script", { src: "/desk/reports.js?v=2" }))]).then(() => window.AWDPIReports({
+    el, api, call, forget, show, act, msgLine, own, tag, dots, top, card, h2, field, wide, sel, tbl, empty, check, back, head, icon, helpLink, kv, fmtTime, t: (x) => window.AWDPI_I18N?.t(x) ?? x, known: (v) => v, route: (o) => route(o), seq: () => SEQ, STALE, from: () => new URLSearchParams(location.hash.split("?")[1] || "").get("from") || "",
+  })).catch((e) => { REPORTS = null; throw e; }));
+  async function pageReports(id) { const seq = SEQ, r = await reportsApp(); if (seq !== SEQ) throw STALE; return r.page(id); }
+  async function pageReview(a, b) { const seq = SEQ, r = await reportsApp(); if (seq !== SEQ) throw STALE; return r.review(a, b); }
+
   // ------------------------------------------------------------ router
   const PAGES = { "": pageHome, wish: pageWish, me: pageMe, people: pagePeople, org: pageOrg, it: pageIT, requests: pageRequests, approvals: pageApprovals, letters: pageLetters, voice: pageVoice, handover: pageHandover, reviews: pageReviews, tenants: pageTenants, news: pageNews,
-    links: () => { location.replace("#/"); }, calendar: pageCalendar, assets: pageAssets, groups: pageGroups, board: pageBoard, hours: pageHours, publish: pagePublish, surveys: pageSurveys, training: pageTraining, fill: pageFill, files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
+    links: () => { location.replace("#/"); }, calendar: pageCalendar, assets: pageAssets, groups: pageGroups, board: pageBoard, hours: pageHours, publish: pagePublish, surveys: pageSurveys, training: pageTraining, reports: pageReports, review: pageReview, fill: pageFill, files: pageFiles, access: pageAccess, audit: pageAudit, onboard: pageOnboard };
   // The tab an address belongs to, and whether it is a page under a tab (a form, one record) rather than the tab itself.
   function whereIs([a = "", b = "", c = ""]) {
     const tab = `${a}-${b}`; const isTab = MENU.some((m) => m.tabs?.some((t) => t[0] === tab));
@@ -3004,13 +3018,14 @@
     if (a === "wish") return ["home", true];
     if (a === "handover") return ["handover", !!b];
     if (a === "training" && b && !isTab) return ["training", true];
+    if (a === "reports") return [b && /from=review/.test(location.hash) ? "review" : "reports", !!b];
     if (isTab) return [tab, false];
     return [a || "home", a === "requests" && b === "new"];
   }
   let WARMED = false;
   async function route(opt = {}) {
     PLAYER?.close(); PLAYER = null; const seq = ++SEQ; USED = new Set(); QUIET = !!opt.quiet;
-    closeMenu(); if (FORMS) FORMS.then((f) => f.leave()).catch(() => {});
+    closeMenu(); if (FORMS) FORMS.then((f) => f.leave()).catch(() => {}); if (REPORTS) REPORTS.then((r) => r.leave()).catch(() => {});
     const [path] = (location.hash.replace(/^#/, "") || "/").split("?");
     const parts = path.split("/").filter(Boolean);
     WIDE = parts[0] === "fill" || (parts[0] === "surveys" && !!parts[1]); document.body.classList.remove("opening");
