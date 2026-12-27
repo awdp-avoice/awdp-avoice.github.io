@@ -311,3 +311,14 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 .tm-view > p { margin: 0; padding: 16px; }
 .tm-view iframe { display: block; width: 100%; height: min(78vh, 1000px); border: 0; }
 .tm-view img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+/* 生日和加入周年的祝福 (12-26): a card for each on the home page, and the film's own page */
+.wishes { display: grid; gap: 10px; margin-top: 18px; }
+.wish { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 18px 14px 14px; border-radius: 16px; text-decoration: none; color: #26180e; background: #ffa64d; }
+.wish-art { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #fbf7f1; color: #c4401c; }
+.wish-art svg.i { width: 28px; height: 28px; color: inherit; }
+.wish-t { display: grid; gap: 2px; min-width: 0; } .wish-t b { font-size: 18px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; } .wish-t span { font-size: 14px; }
+.wish-go { padding: 9px 18px; border-radius: 9px; background: #26180e; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.wish.w-anniversary { background: #153cff; color: #fff; } .wish.w-anniversary .wish-art { color: #153cff; } .wish.w-anniversary .wish-go { background: #fff; color: #153cff; }
+.wish:hover .wish-go { text-decoration: underline; text-underline-offset: 3px; } .wish:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.wish-film { max-width: 1080px; min-height: 200px; }
+@media (max-width: 640px) { .wish { grid-template-columns: 44px minmax(0, 1fr); gap: 12px; } .wish-art { width: 44px; height: 44px; } .wish-go { grid-column: 2; justify-self: start; } .wish-film { max-width: 420px; margin: 0 auto; } }

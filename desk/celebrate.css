@@ -1,0 +1,9 @@
+/* 祝福动画 (celebrate.js): the screen and its controls */
+.cel-screen { display: block; width: 100%; border-radius: 16px; background: #26180e; cursor: pointer; }
+.cel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.cel-btn { min-height: 40px; padding: 0 16px; border: 1px solid #d9c8b6; border-radius: 9px; background: #fff; color: #26180e; font: 600 14px/1 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.cel-btn:first-child { min-width: 72px; border-color: #26180e; background: #26180e; color: #fff; }
+.cel-btn:hover { border-color: #26180e; } .cel-btn:disabled { opacity: .55; cursor: default; }
+.cel-btn:focus-visible, .cel-track:focus-visible { outline: 2px solid #153cff; outline-offset: 2px; }
+.cel-track { flex: 1 1 160px; min-width: 0; height: 24px; accent-color: #26180e; }
+.cel-note { min-height: 1.6em; margin: 6px 0 0; font-size: 13px; color: #6e5d50; }

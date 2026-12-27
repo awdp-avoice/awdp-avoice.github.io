@@ -211,7 +211,7 @@
     mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。", mgmt_self: "不能审批自己的「管理层」岗位，请联系其他超级管理员。",
     incomplete: "资料不全，请补充标红的字段。", after_publish: "岗位已发布，笔试和面试安排由人力资源与行政部修改。", job_exists: "该岗位已有一份招募，请刷新页面。", job_closed: "招募已关闭，不能修改。",
     job_in_use: "该招募已发布过或已有申请，不能删除，可以关闭。", no_earlier: "没有更早的版本。",
-    not_pending: "该档案已处理。", nothing_to_cancel: "没有可取消的签署。", no_request: "没有待处理的姓名更正申请。", record_unconfirmed: "人员档案通过审批后可生成证明。",
+    not_pending: "该档案已处理。", nothing_to_cancel: "没有可取消的签署。", no_request: "没有待处理的更正申请。", record_unconfirmed: "人员档案通过审批后可生成证明。",
   };
   class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
 
@@ -1617,7 +1617,7 @@
     const hits = list.filter((p) => (all || p.PersonStatus !== "离任") && (!noInfo || p.InfoState !== "已填") && (!q || hay(p).some((x) => String(x || "").toLowerCase().includes(ql))));
     // A 超级管理员 outside HR gets the records filed for 管理层 positions: only they confirm those (12-22).
     const filed = list.filter((p) => p.unconfirmed && p.PersonStatus !== "离任" && (ME.hrPeople || (ME.isOrgAdmin && p.RoleType === "管理层")));
-    const fixes = ME.hrPeople ? list.filter((p) => p.nameFix) : [];
+    const fixes = ME.hrPeople ? list.filter((p) => p.nameFix) : []; const starts = ME.hrPeople ? list.filter((p) => p.startFix) : [];
     const nm = el("span", { class: "msg", role: "status" });
     const netBtn = el("button", { class: "btn small", type: "button", onclick: async () => {
       netBtn.disabled = true;
@@ -1631,16 +1631,17 @@
     const open = changes.filter((c) => !c.mine && !["已完成", "驳回"].includes(c.Progress));
     const t = today(); const soon = new Date(Date.now() + 30 * 864e5).toLocaleDateString("sv-SE");
     const nav = (k, v) => { const p = new URLSearchParams(params); v ? p.set(k, v) : p.delete(k); location.hash = `#/people${p.toString() ? "?" + p : ""}`; };
-    setCount("people", mine.length + filed.length + fixes.length);
+    setCount("people", mine.length + filed.length + fixes.length + starts.length);
     const recRow = (p, what) => el("li", {}, el("div", { class: "l1" }, el("a", { href: `#/people/${p.id}` }, p.name || "未填写姓名"), p.netId ? el("span", { class: "sub2" }, p.netId) : null),
       el("div", { class: "l2" }, what));
     show(
       head("人员", el("span", { class: "count" }, String(hits.length))),
       !(ME.hrPeople || ME.hrRoster) && ME.headOf?.length ? el("p", { class: "sub" }, ME.headOf.join("、")) : ME.hrRoster && !ME.hrPeople ? el("p", { class: "sub" }, "仅供查看，不含个人联系方式") : null,
-      filed.length || fixes.length ? el("section", { class: "card accent" }, h2c("待审批档案", filed.length + fixes.length),
+      filed.length || fixes.length || starts.length ? el("section", { class: "card accent" }, h2c("待审批档案", filed.length + fixes.length + starts.length),
         el("ul", { class: "rows" },
           filed.map((p) => recRow(p, ["新建档案", p.Department, roleShown(p.Role), p.WorkAccount].filter(Boolean).map((x, i) => [i ? " · " : null, el("span", {}, x)]))),
-          fixes.map((p) => recRow(p, [el("span", {}, "姓名更正"), " · ", fmtTime(p.nameFix.at)])))) : null,
+          fixes.map((p) => recRow(p, [el("span", {}, "姓名更正"), " · ", fmtTime(p.nameFix.at)])),
+          starts.map((p) => recRow(p, [el("span", {}, "开始日期更正"), " · ", fmtTime(p.startFix.at)])))) : null,
       mine.length ? el("section", { class: "card accent" }, h2c("待我审批", mine.length), mine.map((c) => changeItem(c, true))) : null,
       open.length ? el("section", { class: "card" }, h2c("进行中的人员变动", open.length), open.map((c) => changeItem(c, true))) : null,
       el("section", { class: "card" },
@@ -1736,6 +1737,15 @@
       el("div", { class: "actions" }, ok, no, m));
   }
 
+  // 开始日期 corrected by the person (12-26)
+  function startFixCard(p) {
+    const fx = p.startFix, note = el("input", { maxlength: 300, placeholder: "拒绝时填写原因，本人可见" }), m = el("p", { class: "msg", role: "status" });
+    const y = el("button", { class: "btn primary small", type: "button" }, "同意"), n = el("button", { class: "btn small", type: "button" }, "拒绝");
+    y.addEventListener("click", postThen(y, m, `/v1/people/${p.id}/start-date`, () => ({ decision: "approve" }), "已同意，开始日期已更正"));
+    n.addEventListener("click", postThen(n, m, `/v1/people/${p.id}/start-date`, () => ({ decision: "decline", note: note.value }), "已拒绝"));
+    return el("section", { class: "card accent" }, el("h2", {}, "开始日期更正申请"), kv([["当前日期", day(p.StartDate) || "未填写"], ["更正为", fx.to], ["说明", fx.note], ["提交时间", fmtTime(fx.at)]]),
+      el("p", { class: "muted small" }, "开始日期会写进以后开具的证明"), el("div", { class: "actions" }, note, y, n, m));
+  }
   function nameFixCard(p) {
     const fx = p.nameFix; const cur = p.legal || {};
     const to = { zh: fx.zh || cur.zh, given: fx.given || cur.given, family: fx.family || cur.family };
@@ -1823,6 +1833,7 @@
         stack(
           p.unconfirmed && (d.can.confirm ?? ME.hrPeople) ? confirmCard(p, opts) : null,
           ME.hrPeople && p.nameFix ? nameFixCard(p) : null,
+          ME.hrPeople && p.startFix ? startFixCard(p) : null,
           identityCard(p),
           el("section", { class: "card" }, el("h2", {}, "任职"), kv([["部门", p.Department], ["主岗位", p.mainRole || p.Role], ["副岗位", (p.posts || []).map((x) => [x.unit, x.role].filter(Boolean).join(" · ")).join("、")], ["岗位类型", p.RoleType], ["人员类型", p.PersonType],
             ["签约机构", p.Entity], ["开始日期", day(p.StartDate)], ["适应期", p.ProbationTerm], ["任期结束日期", day(p.TermEnd)], ["人力跟进人", who(p.HRLead)]], "cols2")),
