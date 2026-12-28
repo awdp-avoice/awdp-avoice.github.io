@@ -310,7 +310,7 @@
     not_open: "该记录已处理。", accounts_unavailable: "账号服务暂时无法连接，请稍后重试。",
     record_exists: "人员档案已存在，请刷新页面。", possible_duplicate: "已有同名人员档案，请联系人力资源与行政部关联账号。",
     record_unconfirmed: "人员档案通过审批后可用。",
-    roles_not_on: "角色管理尚未启用。", duplicate: "此人在该范围内已有此角色。", last_org_admin: "至少保留一位超级管理员。",
+    roles_not_on: "角色管理尚未启用。", duplicate: "此人在该范围内已有此角色。", last_org_admin: "至少保留一位超级管理员。", no_uk_account: "没有找到此人的英国账号，请先请其登录一次工作台。", group_failed: "没能加入安全组，请稍后重试，或在 Entra 手动加入后再点一次。",
     mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。",
     vault_unavailable: "密码库暂时无法连接，请稍后重试。", approvals_not_ready: "审批功能尚未启用。", surveys_not_ready: "问卷功能尚未启用。",
     voice_not_ready: "投诉建议尚未启用。", handover_not_ready: "负责人交接尚未启用。", training_not_ready: "培训材料尚未启用。", reports_not_ready: "月报功能尚未启用。", report_closed: "报告已提交或本期已结束，不能修改。", report_final: "本期已定稿，不能修改。", report_missing: "还有必填内容没有完成。", report_open: "上一期还没有定稿。", report_unread: "还有报告没有审阅，请先通过或退回。", report_later: "已有更新的一期，不能重新打开。", report_settings: "设置没有保存，请先修改。", training_cut: "文件没有传完整，请重新上传。", letters_not_ready: "推荐信功能尚未启用。", letter_unavailable: "PDF 生成失败，请稍后重试。", letter_void: "这封推荐信已作废。", letters_many: "同时最多 10 份待写的申请。",
@@ -2140,13 +2140,13 @@
     return el("div", { class: "unit-pick" }, units.length > 8 ? q : null, box);
   }
   const checked = (form, name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map((x) => x.value);
-  const ACCESS_ACT = { 确认: "同意", 已加组: "标记完成", 已移出: "标记完成", 撤销: "收回", 结束: "收回" };
+  const ACCESS_ACT = { 确认: "同意", 已加组: "加进安全组", 已移出: "标记完成", 撤销: "收回", 结束: "收回" };
   function accessButtons(x, m) {
     const go = (btn, path, body, ok) => act(btn, m, () => api(path, { method: "POST", body }), { ok });
     return x.actions.map((a) => el("button", { class: `btn small${a === "确认" || a === "已加组" ? " primary" : a === "撤销" || a === "结束" ? " danger" : ""}`, type: "button", onclick: (e) => {
       const b = e.currentTarget;
       if (a === "确认") return go(b, `/v1/access/${x.id}/confirm`, {}, "已同意");
-      if (a === "已加组") { if (!confirm(`已将 ${x.name} 加入「${shown(x.role)}」安全组？`)) return; return go(b, `/v1/access/${x.id}/group-done`, {}, "已完成"); }
+      if (a === "已加组") { if (!confirm(`将 ${x.name} 加入「${shown(x.role)}」安全组？`)) return; return go(b, `/v1/access/${x.id}/group-done`, {}, "已加入"); }
       if (a === "已移出") { if (!confirm(`已将 ${x.name} 从「${shown(x.role)}」安全组移除？`)) return; return go(b, `/v1/access/${x.id}/group-done`, { removed: true }, "已完成"); }
       if (a === "续期") {
         const end = prompt("有效期至（YYYY-MM-DD，最长 24 个月）", addDays(today(), 365)); if (!end) return;
@@ -2288,7 +2288,7 @@
           end.max = exception ? r.exceptionEnd : r.maxEnd;
           end.value = addDays(r.today, exception ? 30 : 365);
           endHint.textContent = exception ? "最长 6 个月" : "最长 24 个月";
-          gives.replaceChildren(el("b", null, "权限"), el("ul", null, (ROLE_DESC[c.name] || []).map((x) => el("li", null, x))), ...(c.level === 4 ? [el("p", null, "无需另行审批，系统会邮件通知全体超级管理员")] : []), ...(c.group && HOME?.roles.it ? [el("p", null, "添加后需将成员加入安全组")] : []));
+          gives.replaceChildren(el("b", null, "权限"), el("ul", null, (ROLE_DESC[c.name] || []).map((x) => el("li", null, x))), ...(c.level === 4 ? [el("p", null, "无需另行审批，系统会邮件通知全体超级管理员")] : []), ...(c.group ? [el("p", null, "系统会自动将成员加入安全组，成员重新登录后生效")] : []));
         };
         role.addEventListener("change", drawScope);
         f.append(field("角色", role), group("成员", who.el), scopeBox, el("label", null, "有效期至", end, endHint), field("原因", el("input", { name: "basis", maxlength: 500 }), "决议编号、日期或链接"), gives);
