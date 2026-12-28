@@ -1,4 +1,4 @@
-// Volunteer application page (layouts/join/single.html). Talks to the recruitment API (tools/recruit-apply):
+// Volunteer application: the page with the open roles (layouts/join/single.html) and the form on its own (apply.html). Talks to the recruitment API (tools/recruit-apply):
 // GET /v1/jobs lists open roles, POST /v1/parse turns the CV into fields the applicant checks, POST /v1/apply submits.
 // Hugo lowercases front-matter keys, so the strings in S are read in lower case.
 // Nothing is kept in the browser: no storage, no cookies. "website" is a honeypot that people never see.
@@ -53,13 +53,19 @@
     section.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
     (prefSelects.find(s => s.value === code) || prefSelects[0]).focus({ preventScroll: true });
   }
+  // On its own the form is always there. Nothing can be sent without an open role, so then it is only to be read.
+  const closed = $('[data-ap-closed]', form);
+  function close(text) {
+    closed.textContent = text; closed.hidden = false; submit.disabled = true;
+    form.querySelectorAll('fieldset').forEach(f => { f.disabled = true; });
+  }
   fetch(api + '/v1/jobs').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then(d => {
     jobs = Array.isArray(d.jobs) ? d.jobs : [];
-    renderRoles(); fillPrefs();
-    section.hidden = !jobs.length;
+    if (rolesBox) { renderRoles(); section.hidden = !jobs.length; } else if (!jobs.length) return close(S.closed);
+    fillPrefs();
     const want = new URLSearchParams(location.search).get('role');
     if (want && jobs.some(j => j.code === want)) prefSelects[0].value = want;
-  }).catch(() => { rolesBox.textContent = ''; rolesBox.append(el('p', { class: 'ap-note', text: S.roleserror })); });
+  }).catch(() => { if (!rolesBox) return close(S.closederror); rolesBox.textContent = ''; rolesBox.append(el('p', { class: 'ap-note', text: S.roleserror })); });
 
   // ---------------------------------------------------------------- CV and AI fields
   const noAI = form.elements.noAI;

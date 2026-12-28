@@ -8599,5 +8599,17 @@
                 hreflang="zh-CN"
                 href="https://awdpi.org/zh-cn/join/"
                 />
+  </url><url>
+    <loc>https://awdpi.org/join/apply/</loc>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://awdpi.org/join/apply/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://awdpi.org/zh-cn/join/apply/"
+                />
   </url>
 </urlset>
