@@ -310,7 +310,7 @@
     not_open: "该记录已处理。", accounts_unavailable: "账号服务暂时无法连接，请稍后重试。",
     record_exists: "人员档案已存在，请刷新页面。", possible_duplicate: "已有同名人员档案，请联系人力资源与行政部关联账号。",
     record_unconfirmed: "人员档案通过审批后可用。",
-    roles_not_on: "角色管理尚未启用。", duplicate: "此人在该范围内已有此角色。", last_org_admin: "至少保留一位超级管理员。", no_uk_account: "没有找到此人的英国账号，请先请其登录一次工作台。", group_failed: "没能加入安全组，请稍后重试，或在 Entra 手动加入后再点一次。",
+    roles_not_on: "角色管理尚未启用。", duplicate: "此人在该范围内已有此角色。", last_org_admin: "至少保留一位超级管理员。", no_uk_account: "没有找到此人的英国账号，请先请其登录一次工作台。", group_failed: "没能加入安全组，请稍后再点一次。",
     mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。",
     vault_unavailable: "密码库暂时无法连接，请稍后重试。", approvals_not_ready: "审批功能尚未启用。", surveys_not_ready: "问卷功能尚未启用。",
     voice_not_ready: "投诉建议尚未启用。", handover_not_ready: "负责人交接尚未启用。", training_not_ready: "培训材料尚未启用。", reports_not_ready: "月报功能尚未启用。", report_closed: "报告已提交或本期已结束，不能修改。", report_final: "本期已定稿，不能修改。", report_missing: "还有必填内容没有完成。", report_open: "上一期还没有定稿。", report_unread: "还有报告没有审阅，请先通过或退回。", report_later: "已有更新的一期，不能重新打开。", report_settings: "设置没有保存，请先修改。", training_cut: "文件没有传完整，请重新上传。", letters_not_ready: "推荐信功能尚未启用。", letter_unavailable: "PDF 生成失败，请稍后重试。", letter_void: "这封推荐信已作废。", letters_many: "同时最多 10 份待写的申请。",
