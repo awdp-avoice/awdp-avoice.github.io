@@ -237,7 +237,7 @@
     slot_range: "请选择 24 小时后、4 周内的时间。", slot_overlap: "所选时间有重叠。", already_booked: "申请人已选定时间，如需修改请先取消会议。",
     round_done: "该轮面试已有结果。", no_scheduler: "该轮面试尚未指定安排人。",
     certificate_unavailable: "证明服务暂时无法连接，请稍后重试。", certificate_void: "该证明已作废。",
-    mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。", mgmt_self: "不能审批自己的「管理层」岗位，请联系其他超级管理员。",
+    mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。",
     incomplete: "资料不全，请补充标红的字段。", after_publish: "岗位已发布，笔试和面试安排由人力资源与行政部修改。", job_exists: "该岗位已有一份招募，请刷新页面。", job_closed: "招募已关闭，不能修改。",
     job_in_use: "该招募已发布过或已有申请，不能删除，可以关闭。", no_earlier: "没有更早的版本。",
     not_pending: "该档案已处理。", nothing_to_cancel: "没有可取消的签署。", no_request: "没有待处理的更正申请。", record_unconfirmed: "人员档案通过审批后可生成证明。",

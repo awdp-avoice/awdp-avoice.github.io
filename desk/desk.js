@@ -1409,7 +1409,7 @@
     const req = (x) => { const m = msgLine();
       return el("li", null, el("div", { class: "l1" }, el("span", null, [askName(x.type), reqDetail(x)].filter(Boolean).join(" · ")), tag(x.status)),
         el("div", { class: "l2" }, [fmtDay(x.created), x.until ? `有效期至 ${x.until}` : null].filter(Boolean).join(" · ")),
-        x.error ? el("p", { class: "msg bad" }, x.error) : null, !brief && x.actions.includes("撤回") ? el("div", { class: "actions" }, reqButtons(x, m, false, ["撤回"]), m) : null); };
+        x.error ? el("p", { class: "msg bad" }, x.error) : null, !brief && x.actions.includes("撤回") ? el("div", { class: "actions" }, reqButtons(x, m, false, x.status === "待审批" ? ["同意", "撤回"] : ["撤回"]), m) : null); };
     return [...(v?.mine || []).map((x) => ({ at: x.created, node: () => apvRow(x) })), ...r.mine.map((x) => ({ at: x.created, node: () => req(x) })),
       ...(l?.mine || []).map((x) => ({ at: x.created, node: () => letterRow(x, true) })), ...(t?.tickets || []).map((x) => ({ at: x.created, node: () => ticketRow(x) }))].sort(byDate);
   }
@@ -2288,7 +2288,7 @@
           end.max = exception ? r.exceptionEnd : r.maxEnd;
           end.value = addDays(r.today, exception ? 30 : 365);
           endHint.textContent = exception ? "最长 6 个月" : "最长 24 个月";
-          gives.replaceChildren(el("b", null, "权限"), el("ul", null, (ROLE_DESC[c.name] || []).map((x) => el("li", null, x))), ...(c.level === 4 ? [el("p", null, "需另一位超级管理员审批")] : []), ...(c.group && HOME?.roles.it ? [el("p", null, "审批后需将成员加入安全组")] : []));
+          gives.replaceChildren(el("b", null, "权限"), el("ul", null, (ROLE_DESC[c.name] || []).map((x) => el("li", null, x))), ...(c.level === 4 ? [el("p", null, "无需另行审批，系统会邮件通知全体超级管理员")] : []), ...(c.group && HOME?.roles.it ? [el("p", null, "添加后需将成员加入安全组")] : []));
         };
         role.addEventListener("change", drawScope);
         f.append(field("角色", role), group("成员", who.el), scopeBox, el("label", null, "有效期至", end, endHint), field("原因", el("input", { name: "basis", maxlength: 500 }), "决议编号、日期或链接"), gives);
