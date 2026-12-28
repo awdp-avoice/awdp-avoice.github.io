@@ -55,10 +55,24 @@
   const show = (...nodes) => {
     view.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false));
     view.removeAttribute("aria-busy");
-    DIRTY = false;
+    DIRTY = false; EDITED.clear();
     if (!QUIET) window.scrollTo(0, 0);
   };
   for (const t of ["input", "pointerdown", "keydown"]) view.addEventListener(t, () => { DIRTY = true; }, true);
+  // After an action the page is drawn anew: only the page it was done on, and not over something typed in another card
+  // of it that is not saved yet, such as interview notes (12-28).
+  const EDITED = new Set(); let LASTCARD = null; let EDITS = new WeakSet();
+  view.addEventListener("input", (e) => { EDITS.add(e.target); const c = e.target.closest?.(".card"); if (c && !e.target.matches("input[type=search]") && !e.target.closest(".filters")) EDITED.add(c); }, true);
+  view.addEventListener("click", (e) => { LASTCARD = e.target.closest?.(".card") || null; }, true);
+  function notice(text) { document.getElementById("noticeBar")?.remove(); const b = el("p", { id: "noticeBar", class: "busy-bar", role: "status" }, text); document.body.append(b); setTimeout(() => b.remove(), 7000); }
+  function later(ms) {
+    const seq = SEQ, own = LASTCARD;
+    setTimeout(() => {
+      if (seq !== SEQ) return; EDITED.delete(own);
+      if ([...EDITED].some((c) => c.isConnected)) return notice("已完成。本页还有没保存的内容，保存后请刷新页面");
+      route({ quiet: true });
+    }, ms);
+  }
   // 说明 (12-25): the article of 支持中心 (support.awdpi.org) for the page that is open, as on the workbench.
   const SUPPORT = "https://support.awdpi.org/";
   const HELP = { "": "workbench-pages", home: "hiring", jobs: "hiring", apps: "hiring", people: "head-duties", alumni: "alumni" }; const HELP_HR = { home: "handling-applications", apps: "handling-applications", people: "hr-changes" };
@@ -94,17 +108,19 @@
     const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, "")); r.onerror = () => no(new Error("无法读取该文件，请重新选择。")); r.readAsDataURL(file);
   });
   // Opens a file the API returned as base64: PDFs in a new tab, anything else as a download.
-  function openFile(r) {
+  // The tab is opened by the tap itself, before the file is asked for: Safari and WeChat refuse one opened later (12-28).
+  const openTab = () => { const w = window.open("", "_blank"); if (w) { try { w.opener = null; w.document.title = "AWDPI"; w.document.body.textContent = window.AWDPI_I18N?.lang === "en" ? "Opening…" : "正在打开…"; } catch { /* some browsers keep the new tab to themselves */ } } return w; };
+  function openFile(r, tab) {
     const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: r.contentType }));
-    if (/pdf/i.test(r.contentType)) window.open(url, "_blank", "noopener");
-    else { const l = el("a", { href: url, download: r.name }); document.body.append(l); l.click(); l.remove(); }
+    if (/pdf/i.test(r.contentType)) { if (tab && !tab.closed) tab.location.replace(url); else if (!window.open(url, "_blank")) { const l = el("a", { href: url, download: r.name || "AWDPI.pdf" }); document.body.append(l); l.click(); l.remove(); } }
+    else { tab?.close(); const l = el("a", { href: url, download: r.name }); document.body.append(l); l.click(); l.remove(); }
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
   function fileButton(label, path, cls) {
     const b = el("button", { class: `btn${cls ? " " + cls : ""}`, type: "button", onclick: async () => {
-      b.disabled = true; const old = b.textContent; b.textContent = "打开中…";
-      try { openFile(await api(path, { nocache: true })); } catch (e) { alert(e.message); } finally { b.disabled = false; b.textContent = old; }
+      b.disabled = true; const old = b.textContent; b.textContent = "打开中…"; const tab = openTab();
+      try { openFile(await api(path, { nocache: true }), tab); } catch (e) { tab?.close(); alert(e.message); } finally { b.disabled = false; b.textContent = old; }
     } }, label);
     return b;
   }
@@ -147,7 +163,9 @@
   }
 
   async function tokenCall(params) {
-    const r = await fetch(`${AUTH}/token`, { method: "POST", body: new URLSearchParams({ client_id: CFG.client, scope: `${CFG.scope} openid profile offline_access`, ...params }) });
+    const off = () => Object.assign(new Error("offline"), { net: true }); // no answer from Microsoft says nothing about the sign-in
+    const r = await fetch(`${AUTH}/token`, { method: "POST", body: new URLSearchParams({ client_id: CFG.client, scope: `${CFG.scope} openid profile offline_access`, ...params }) }).catch(() => { throw off(); });
+    if (r.status === 429 || r.status >= 500) throw off();
     const j = await r.json().catch(() => ({}));
     if (!j.access_token) throw new Error(j.error_description || j.error || "token");
     let claims = {};
@@ -169,11 +187,21 @@
     return tokenCall({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: CFG.redirect, code_verifier: saved.verifier });
   }
 
-  async function accessToken() {
-    let t = store.get();
+  // As in desk.js (12-28): one renewal at a time, a lost connection signs nobody out, and nobody is sent to Microsoft over
+  // something typed or by a read in the background.
+  let RENEW = null, LEAVING = null;
+  async function accessToken(bg) {
+    const t = store.get();
     if (t && t.exp > Date.now()) return t.access;
-    if (t && t.refresh) { try { t = await tokenCall({ grant_type: "refresh_token", refresh_token: t.refresh }); return t.access; } catch { store.clear(); } }
-    await login();
+    if (t && t.refresh) {
+      try { return (await (RENEW ??= tokenCall({ grant_type: "refresh_token", refresh_token: t.refresh }).finally(() => { RENEW = null; }))).access; }
+      catch (e) { if (e.net) throw new ApiError(0, "offline"); }
+    }
+    return signInAgain(bg);
+  }
+  function signInAgain(bg) {
+    if (bg || (!LEAVING && [...view.querySelectorAll("input,select,textarea")].some((x) => EDITS.has(x)) && !confirm("登录已过期，要重新登录。本页没保存的内容会丢失，可以先复制。现在登录？"))) throw new ApiError(401, "signin");
+    LEAVING ??= Promise.resolve(store.clear()).then(() => login());
     return new Promise(() => {});
   }
 
@@ -186,7 +214,7 @@
   // ------------------------------------------------------------ API
   const ERR = {
     onboard_running: "账号正在开通，请 1 分钟后刷新页面。", changed: "该记录刚被其他人修改，你的内容尚未保存。请先复制，再刷新页面重试。", offline: "网络连接失败，请检查网络后重试。", sharepoint_busy: "当前访问人数较多，请 1 分钟后重试。",
-    left: "你已离任，工作台已关闭。如需证明，请联系人力资源与行政部。",
+    left: "你已离任，工作台已关闭。如需证明，请联系人力资源与行政部。", signin: "登录已过期。请先复制没保存的内容，再刷新页面重新登录。",
     forbidden: "没有权限，请联系人力资源与行政部。", not_found: "记录不存在，或你没有查看权限。", invalid: "请检查标红的字段。",
     person_not_found: "未找到该账号，请检查工作邮箱或联系 IT。", sharepoint_unavailable: "SharePoint 暂时无法连接，请稍后重试。",
     side_pending: "副岗位尚未确认，暂不能发送录用通知。", not_confirmable: "当前阶段不能确认录用。", contract_sent: "录用通知已发送，不能修改确认信息。", code_taken: "岗位编号重复，请重新保存。",
@@ -214,10 +242,10 @@
     job_in_use: "该招募已发布过或已有申请，不能删除，可以关闭。", no_earlier: "没有更早的版本。",
     not_pending: "该档案已处理。", nothing_to_cancel: "没有可取消的签署。", no_request: "没有待处理的更正申请。", record_unconfirmed: "人员档案通过审批后可生成证明。",
   };
-  class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || code); this.status = status; this.code = code; this.fields = fields || []; } }
+  class ApiError extends Error { constructor(status, code, fields) { super(ERR[code] || `操作失败，请稍后重试。（${code}）`); this.status = status; this.code = code; this.fields = fields || []; } }
 
-  async function call(path, { method = "GET", body } = {}) {
-    const t = await accessToken();
+  async function call(path, { method = "GET", body, bg } = {}) {
+    const t = await accessToken(bg);
     for (let i = 0; ; i++) {
       const began = Date.now(); let r = null;
       try {
@@ -225,7 +253,7 @@
           method, headers: { Authorization: `Bearer ${t}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
         });
       } catch { /* no answer: the network, or the gateway turned it away */ }
-      if (r?.status === 401) { store.clear(); await login(); return new Promise(() => {}); }
+      if (r?.status === 401) { const cur = store.get(); if (cur && cur.access === t) store.set({ ...cur, exp: 0, refresh: "" }); return signInAgain(bg); }
       const j = r ? await r.json().catch(() => ({})) : {};
       if (r?.ok) return j;
       // Many people at once (12-23): what was turned away before anything ran is asked again, a little later each time.
@@ -257,10 +285,10 @@
   const FRESH = 15000; const KEEP = 300000;
   const STALE = new Error("stale");   // thrown into a page that was left before its data came back
   let GEN = 0; let SEQ = 0; let USED = new Set();
-  function load(path) {
-    if (INFLIGHT.has(path)) return INFLIGHT.get(path);
+  function load(path, bg) {
+    if (INFLIGHT.has(path)) { const p0 = INFLIGHT.get(path); return bg ? p0 : p0.catch((e) => { if (e.code === "signin") return load(path); throw e; }); }
     const gen = GEN;
-    const p = call(path).then((j) => { const s = JSON.stringify(j); if (gen === GEN) CACHE.set(path, { at: Date.now(), s }); return s; })
+    const p = call(path, { bg }).then((j) => { const s = JSON.stringify(j); if (gen === GEN) CACHE.set(path, { at: Date.now(), s }); return s; })
       .finally(() => { if (INFLIGHT.get(path) === p) INFLIGHT.delete(path); });
     INFLIGHT.set(path, p);
     return p;
@@ -282,7 +310,7 @@
   }
   function revalidate(path, old) {
     const seq = SEQ;
-    load(path).then((s) => { if (s !== old && seq === SEQ && !DIRTY && USED.has(path)) route({ quiet: true }); }).catch(() => {});
+    load(path, true).then((s) => { if (s !== old && seq === SEQ && !DIRTY && USED.has(path)) route({ quiet: true }); }).catch(() => {});
   }
   // Records that arrive seconds after a change (12-20: the 笔试记录 and first 面试记录 from flow 人事-02, the test email):
   // the page's data is read again every few seconds, up to FOLLOW_MAX times, and the page redrawn once it changes.
@@ -295,14 +323,14 @@
     const old = CACHE.get(path)?.s;
     setTimeout(() => {
       if (location.hash !== key) return;
-      load(path).then((s) => {
+      load(path, true).then((s) => {
         if (location.hash !== key) return;
         if (s !== old && !DIRTY) route({ quiet: true }); else followUp(path, ms);
       }).catch(() => followUp(path, ms));
     }, ms);
   }
-  const prefetch = (paths) => paths.forEach((p) => { const h = CACHE.get(p); if (!(h && Date.now() - h.at < FRESH)) load(p).catch(() => {}); });
-  async function warm(paths) { for (const p of paths) { if (CACHE.has(p) || INFLIGHT.has(p)) continue; await load(p).catch(() => {}); } }
+  const prefetch = (paths) => paths.forEach((p) => { const h = CACHE.get(p); if (!(h && Date.now() - h.at < FRESH)) load(p, true).catch(() => {}); });
+  async function warm(paths) { for (const p of paths) { if (CACHE.has(p) || INFLIGHT.has(p)) continue; await load(p, true).catch(() => {}); } }
 
   // ------------------------------------------------------------ shared state
   // ME (GET /v1/me, 12-19): isHR = 人事 · 招募 (the recruitment pages), hrPeople = 人事 · 档案与变动, hrRoster = 人事 · 名册,
@@ -506,7 +534,7 @@
           if (choice) { body.currentChoice = choice.value; if (choice.value === "调剂") body.adjustTo = adjust.value; body.notify = !notifyBox.hidden && notify.checked; }
           const r = await api(`/v1/applications/${a.id}`, { method: "PATCH", body });
           say(r.changed ? (r.mailed ? "已保存，邮件已发送" : r.mailed === 0 ? "已保存，邮件发送失败，请在「发送邮件」中重试" : "已保存") : "未作修改", r.changed && r.mailed === 0);
-          if (r.changed) setTimeout(() => route({ quiet: true }), 600);
+          if (r.changed) later(600);
         } catch (e) { say(e.message, true); } finally { save.disabled = false; }
       } }, "保存");
       handle = el("section", { class: "card" }, el("h2", {}, "处理申请"),
@@ -525,7 +553,7 @@
       const csay = (t, bad) => { cmsg.textContent = t; cmsg.className = `msg ${bad ? "bad" : "ok"}`; };
       const post = async (body, btn) => {
         btn.disabled = true;
-        try { await api(`/v1/applications/${a.id}/confirm`, { method: "POST", body }); csay("已保存"); setTimeout(() => route({ quiet: true }), 600); }
+        try { await api(`/v1/applications/${a.id}/confirm`, { method: "POST", body }); csay("已保存"); later(600); }
         catch (e) { csay(e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""), true); btn.disabled = false; }
       };
       const state = el("p", { class: "statusbar" }, el("span", { class: `tag t-${a.HRConfirmed ? "ok" : "wait"}` }, `人力资源与行政部${a.HRConfirmed ? "已确认" : "未确认"}`),
@@ -672,7 +700,7 @@
 
   // ------------------------------------------------------------ written test of one application
   function testCard(a, d, s, answerFiles) {
-    const reload = () => setTimeout(() => route({ quiet: true }), 600);
+    const reload = () => later(600);
     const t = d.tests.filter((x) => x.TestRole === a.CurrentRole).pop() || d.tests[d.tests.length - 1];
     const parts = [];
     if (!t) {
@@ -692,7 +720,7 @@
         const b = el("button", { class: "btn primary", onclick: async () => {
           b.disabled = true;
           try { const r = await api(`/v1/applications/${a.id}/test`, { method: "POST", body: { ver: t.ver, result: result.value, skills: skills.value, note: note.value } }); m.say(`已提交，申请状态：${r.status}`); reload(); }
-          catch (e) { m.say(e.message, true); b.disabled = false; }
+          catch (e) { m.say(errText(e), true); b.disabled = false; }
         } }, "提交结果");
         parts.push(el("h3", {}, "阅卷"), el("div", { class: "form" },
           el("label", {}, "结果", result, el("small", {}, s?.hasInterview ? "通过后进入「安排面试中」" : "通过后可确认录用")),
@@ -705,7 +733,7 @@
         const b = el("button", { class: "btn", onclick: async () => {
           b.disabled = true;
           try { const r = await api(`/v1/applications/${a.id}/test/extend`, { method: "POST", body: { days: Number(days.value) } }); m.say(`截止日期已延至 ${r.due}，系统将邮件通知申请人`); reload(); }
-          catch (e) { m.say(e.message, true); b.disabled = false; }
+          catch (e) { m.say(errText(e), true); b.disabled = false; }
         } }, "延长截止日期");
         parts.push(el("h3", {}, "延期"), el("div", { class: "actions" }, days, b, m));
       }
@@ -719,7 +747,7 @@
             const f = file.files[0];
             await api(`/v1/applications/${a.id}/test/answer`, { method: "POST", body: { text: txt.value, ...(f ? { file: { name: f.name, data: await fileToB64(f) } } : {}) } });
             m.say("已上传，状态已改为「已提交笔试」"); reload();
-          } catch (e) { m.say(e.message, true); b.disabled = false; }
+          } catch (e) { m.say(errText(e), true); b.disabled = false; }
         } }, "上传");
         parts.push(el("h3", {}, "上传答卷"), el("p", { class: "muted small" }, "申请人通过邮件交卷时使用"),
           el("div", { class: "form" }, el("label", {}, "答卷文件（PDF 或 Word）", file), el("label", { class: "wide" }, "答案文字", txt)), el("div", { class: "actions" }, b, m));
@@ -744,7 +772,7 @@
   const isoMin = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, "Z");
 
   function bookingPanel(a, r) {
-    const reload = () => setTimeout(() => route({ quiet: true }), 600);
+    const reload = () => later(600);
     const stage = r.BookStage || "";
     const wrap = el("div", { class: "booking" });
     const m = msgLine();
@@ -755,7 +783,7 @@
         if (confirmText && !confirm(confirmText)) return;
         b.disabled = true;
         try { await api(`/v1/applications/${a.id}/interviews/${r.id}/reset`, { method: "POST", body: {} }); m.say("已撤回，请重新选择时间"); reload(); }
-        catch (e) { m.say(e.message, true); b.disabled = false; }
+        catch (e) { m.say(errText(e), true); b.disabled = false; }
       } }, label);
       return b;
     };
@@ -863,8 +891,8 @@
       try {
         const x = await api(`/v1/applications/${a.id}/interviews/${r.id}/slots`, { method: "POST", body });
         m.say(x.stage === "待第二位勾" ? "已发送给第二位面试官" : x.stage === "没有重合时间" ? "已通知人力跟进人重新选择时间" : "已发送给申请人");
-        setTimeout(() => route({ quiet: true }), 900);
-      } catch (e) { m.say(e.message, true); send.disabled = false; none.disabled = false; }
+        later(900);
+      } catch (e) { m.say(errText(e), true); send.disabled = false; none.disabled = false; }
     };
     send.onclick = () => submit({ minutes: Number(minutesSel.value), slots: [...picked].sort() });
     none.onclick = () => { if (confirm("确认这些时间均不可用？系统会通知人力跟进人重新选择。")) submit({ none: true }); };
@@ -876,7 +904,7 @@
 
   // ------------------------------------------------------------ interviews of one application
   function interviewCard(a, d, s) {
-    const reload = () => setTimeout(() => route({ quiet: true }), 600);
+    const reload = () => later(600);
     const rounds = d.interviews.filter((x) => x.JobCode === a.CurrentRole);
     const others = d.interviews.filter((x) => x.JobCode !== a.CurrentRole);
     const parts = [];
@@ -902,7 +930,7 @@
             const x = await api(`/v1/applications/${a.id}/interviews/${r.id}`, { method: "PATCH", body });
             m.say(x.changed ? (x.status && x.status !== a.RecruitStatus ? `已保存，申请状态：${x.status}` : "已保存") : "未作修改");
             if (x.changed) reload();
-          } catch (e) { m.say(e.message, true); } finally { b.disabled = false; }
+          } catch (e) { m.say(errText(e), true); } finally { b.disabled = false; }
         } }, "保存");
         box.append(el("div", { class: "form" },
           el("label", {}, "面试时间", at, el("small", {}, `按本机时区填写（${offset(new Date())}）`)),
@@ -922,7 +950,7 @@
       const b = el("button", { class: "btn", onclick: async () => {
         b.disabled = true;
         try { const x = await api(`/v1/applications/${a.id}/interviews`, { method: "POST" }); m.say(`已添加第 ${x.round} 轮`); reload(); }
-        catch (e) { m.say(e.message, true); b.disabled = false; }
+        catch (e) { m.say(errText(e), true); b.disabled = false; }
       } }, "添加一轮面试");
       parts.push(el("div", { class: "actions" }, b, m));
     }
@@ -950,14 +978,14 @@
             try {
               const r = await api(base, { method: "POST", body: { type, file: { name: file.name, data: await fileToB64(file) } } });
               await draw({ [type]: type === "笔试题目" && r.ready ? "已上传，等待笔试的申请人将收到题目" : "已上传" });
-            } catch (e) { m.say(e.message, true); up.disabled = false; input.value = ""; }
+            } catch (e) { m.say(errText(e), true); up.disabled = false; input.value = ""; }
           });
         } });
         const up = el("button", { class: `btn small${f || type === "参考答案" ? "" : " primary"}`, type: "button", onclick: () => input.click() }, f ? "替换" : "上传");
         const back = f?.earlier ? el("button", { class: "btn small", type: "button", onclick: async () => {
           if (!confirm(`将「${type}」恢复为上一版？`)) return;
           back.disabled = true;
-          try { await api(`${base}/${encodeURIComponent(f.id)}/restore`, { method: "POST", body: {} }); await draw({ [type]: "已恢复上一版" }); } catch (e) { m.say(e.message, true); back.disabled = false; }
+          try { await api(`${base}/${encodeURIComponent(f.id)}/restore`, { method: "POST", body: {} }); await draw({ [type]: "已恢复上一版" }); } catch (e) { m.say(errText(e), true); back.disabled = false; }
         } }, "恢复上一版") : null;
         return el("div", { class: "material" },
           el("div", { class: "file-row" }, el("div", {}, el("b", {}, type === "参考答案" ? "参考答案（选填）" : type), el("small", { class: "muted" }, HINT[type]),
@@ -1083,6 +1111,7 @@
   }
 
   const FIELD_ZH = {
+    result: "请选择结果", days: "延期天数", file: "请选择文件", note: "原因",
     name: "岗位名称", departmentId: "部门", roleType: "岗位类型", description: "职位描述", requirements: "任职要求", probation: "适应期", deadline: "截止日期",
     screenMethod: "简历筛选方式", leadBy: "招募主导方", interviewMethod: "面试方式", targetCount: "招募人数", bookingLink: "面试预约链接", hrLeadEmail: "人力跟进人",
     assessorEmail: "笔试、面试负责人", start: "任期开始日期", end: "任期结束日期须晚于开始日期", entity: "签约机构", termEnd: "任期结束日期", startDate: "开始日期", makeHead: "该部门已有负责人，或岗位类型不是负责人", template: "邮件", accountMode: "工作账号", status: "状态",
@@ -1458,7 +1487,7 @@
       btn.disabled = true; say(send ? "发送中…" : "加载中…");
       try {
         const r = await api(`/v1/applications/${a.id}/offer`, { method: "POST", body: send ? {} : { preview: true } });
-        if (send) { say(`已发送，签署链接有效期至 ${fmtTime(r.due)}`); setTimeout(() => route({ quiet: true }), 1200); return; }
+        if (send) { say(`已发送，签署链接有效期至 ${fmtTime(r.due)}`); later(1200); return; }
         say("");
         const warn = [];
         const why = (p) => { const [k, v = ""] = String(p).split(":"); return k === "no_template" ? `《${v}》暂无文本` : k === "duplicate" ? `《${v.split("/")[0]}》有多个生效版本` : p; };
@@ -1498,7 +1527,7 @@
         await refresh(); say("");
         const send = el("button", { class: "btn primary", onclick: async () => {
           send.disabled = true;
-          try { await api(`/v1/applications/${a.id}/mail`, { method: "POST", body: { template, reason: reason?.value || "" } }); say(`已发送：${label}`); setTimeout(() => route({ quiet: true }), 1200); }
+          try { await api(`/v1/applications/${a.id}/mail`, { method: "POST", body: { template, reason: reason?.value || "" } }); say(`已发送：${label}`); later(1200); }
           catch (e) { say(e.message, true); send.disabled = false; }
         } }, "发送");
         fill(out,
@@ -1546,7 +1575,7 @@
         try {
           const r = await api(`/v1/applications/${a.id}/onboard`, { method: "POST", body: { ...(alias ? { accountName: alias.value.trim().toLowerCase() } : {}), ...(acct.mail === "failed" ? { passwordGiven: given.checked } : {}) } });
           m.textContent = r.ok ? `已开通：${r.account}` : `开通失败：${r.error}`; m.className = `msg ${r.ok ? "ok" : "bad"}`;
-          setTimeout(() => route({ quiet: true }), 1500);
+          later(1500);
         } catch (e) {
           if (e.fields?.includes("passwordGiven")) { m.textContent = "请先由 IT 重置密码并交给本人，再勾选确认"; m.className = "msg bad"; b.disabled = false; return; }
           // API Gateway stops waiting after 30 s; the account is still being made.
@@ -1585,7 +1614,7 @@
     const word = c.alumni && c.Progress === "待原负责人审批" ? { as: el("select", {}, el("option", { value: "" }, "请选择"), ["推荐", "不推荐"].map((x) => el("option", {}, x))), note: el("input", { maxlength: 500 }) } : null;
     const go = (opinion, btn) => async () => {
       btn.disabled = true;
-      try { const r = await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { stage: c.Progress, opinion, note: note.value, ...(word ? { recommend: word.as.value, recommendNote: word.note.value } : {}) } }); fill(m, "已提交 · ", el("span", {}, shown(r.progress))); m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
+      try { const r = await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { stage: c.Progress, opinion, note: note.value, ...(word ? { recommend: word.as.value, recommendNote: word.note.value } : {}) } }); fill(m, "已提交 · ", el("span", {}, shown(r.progress))); m.className = "msg ok"; later(900); }
       catch (e) { m.textContent = word && e.fields?.length ? errText(e) : e.message; m.className = "msg bad"; btn.disabled = false; }
     };
     const y = el("button", { class: "btn primary small" }, "同意"); y.addEventListener("click", go("同意", y));
@@ -1600,7 +1629,7 @@
     const b = el("button", { class: "btn small", type: "button", onclick: async () => {
       if (!confirm("取消这项变动？取消后到期不会生效")) return;
       b.disabled = true;
-      try { await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { opinion: "取消" } }); m.textContent = "已取消"; m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900); }
+      try { await api(`/v1/changes/${c.id}/decision`, { method: "POST", body: { opinion: "取消" } }); m.textContent = "已取消"; m.className = "msg ok"; later(900); }
       catch (e) { m.textContent = e.message; m.className = "msg bad"; b.disabled = false; }
     } }, "取消变动");
     return el("div", { class: "actions" }, b, m);
@@ -1625,7 +1654,7 @@
     const facts = (r) => `已确认时长 ${r.hours} 小时，服务满 ${r.months} 个月`;
     const send = (r, b, m, body, ok) => async () => {
       b.disabled = true;
-      try { const x = await api(`/v1/alumni/${r.id}`, { method: "POST", body: { ver: r.ver, ...body() } }); m.say(x.sent === false ? "已保存，邮件发送失败，系统将自动重试" : ok, x.sent === false); setTimeout(() => route({ quiet: true }), 1200); }
+      try { const x = await api(`/v1/alumni/${r.id}`, { method: "POST", body: { ver: r.ver, ...body() } }); m.say(x.sent === false ? "已保存，邮件发送失败，系统将自动重试" : ok, x.sent === false); later(1200); }
       catch (e) { m.say(errText(e), true); b.disabled = false; }
     };
     const decide = (r) => {
@@ -1666,7 +1695,7 @@
       try {
         const r = await api("/v1/people/netids", { method: "POST", body: {} });
         fill(nm, [`已生成 ${r.made} 个`, r.missing ? `${r.missing} 人缺少英文姓名` : "", r.failed ? `${r.failed} 个失败，请重试` : ""].filter(Boolean).map((x, i) => [i ? " · " : null, el("span", {}, x)]));
-        nm.className = `msg ${r.failed ? "bad" : "ok"}`; setTimeout(() => route({ quiet: true }), 1500);
+        nm.className = `msg ${r.failed ? "bad" : "ok"}`; later(1500);
       } catch (e) { nm.textContent = e.message; nm.className = "msg bad"; netBtn.disabled = false; }
     } }, "生成 NetID");
     const mine = changes.filter((c) => c.mine);
@@ -1738,10 +1767,23 @@
     // keeps it (换人 is a 新任负责人 change).
     const headBox = el("input", { type: "checkbox" }); const headHint = el("small", {});
     const headRow = el("label", { class: "check wide" }, headBox, el("span", {}, "设为部门负责人"), headHint);
+    // A 副岗位 can be the head of another unit as well: a tick of its own for each (12-28).
+    const sideHeads = el("div", { class: "wide", hidden: true }); const sideTicks = new Map();
+    const syncSides = () => {
+      const kindOf = (x) => ((opts.roles || {})[x.deptId] || []).find((y) => y.id === x.roleId)?.kind;
+      const rows = posts.value().filter((x) => x.deptId !== dept.value && kindOf(x) === "负责人").map((x) => (opts.departments || []).find((u) => u.id === x.deptId)).filter(Boolean);
+      for (const k of [...sideTicks.keys()]) if (!rows.some((u) => u.id === k)) sideTicks.delete(k);
+      sideHeads.hidden = !rows.length;
+      fill(sideHeads, ...rows.map((u) => {
+        const has = u.head?.email; if (!sideTicks.has(u.id)) sideTicks.set(u.id, !has);
+        return el("label", { class: "check" }, el("input", { type: "checkbox", checked: sideTicks.get(u.id), disabled: !!has, onchange: (e) => sideTicks.set(u.id, e.target.checked) }), el("span", {}, "设为部门负责人：", el("b", {}, u.name)), has ? el("small", {}, `现任负责人：${u.head.name || u.head.email}`) : null);
+      }));
+    };
     const mgmtHint = el("p", { class: "note", hidden: true }, ME.isOrgAdmin
       ? "管理层岗位：同意后自动获得「管理层成员」权限"
       : "「管理层」岗位须由超级管理员审批");
     const syncHead = () => {
+      syncSides();
       const u = (opts.departments || []).find((x) => x.id === dept.value);
       const r = ((opts.roles || {})[dept.value] || []).find((x) => x.id === role.value);
       const cur = String(u?.head?.email || "").toLowerCase(); const me = String(p.WorkAccount || "").toLowerCase();
@@ -1767,14 +1809,14 @@
     // A 超级管理员 outside HR no longer sees the record once it is decided: back to the list.
     const decided = () => { if (ME.hrPeople) route({ quiet: true }); else location.hash = "#/people"; };
     const send = postThen(ok, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "confirm", entity: entity.value, personType: type.value,
-      deptId: dept.value, roleId: role.value, extra: posts.value(), startDate: start.value, probation: prob.value, termEnd: term.value, makeHead: !headRow.hidden && !headBox.disabled && headBox.checked }),
+      deptId: dept.value, roleId: role.value, extra: posts.value(), startDate: start.value, probation: prob.value, termEnd: term.value, makeHead: !headRow.hidden && !headBox.disabled && headBox.checked, makeHeadOf: [...sideTicks].filter(([, v]) => v).map(([k]) => k) }),
       (r) => (r.lead?.state === "待发" ? "已同意，《负责人入职协议》暂未发送，请在「协议」中查看" : r.lead?.state === "已发" ? "已同意，《负责人入职协议》已发送给本人" : "已同意"), decided);
     const no = el("button", { class: "btn danger", type: "button" }, "拒绝");
     no.addEventListener("click", (e) => { if (!note.value.trim()) { m.textContent = "请填写拒绝原因"; m.className = "msg bad"; return; } if (confirm("确认拒绝？拒绝后，本人不能再次提交人员档案。")) postThen(no, m, `/v1/people/${p.id}/confirm`, () => ({ decision: "reject", note: note.value }), "已拒绝", decided)(e); });
     return el("section", { class: "card accent" }, el("h2", {}, "待审批档案"),
       el("p", { class: "muted small" }, "由本人提交。请核对部门和岗位，并补充以下信息。"),
       el("div", { class: "form" }, el("label", {}, "签约机构", entity), el("label", {}, "人员类型", type), el("label", {}, "部门", dept),
-        el("label", {}, "岗位", role, el("small", {}, el("a", { href: "#/jobs" }, "前往岗位页"))), headRow, posts.el, mgmtHint, el("label", {}, "开始日期", start), el("label", {}, "适应期", prob), el("label", {}, "任期结束日期（选填）", term),
+        el("label", {}, "岗位", role, el("small", {}, el("a", { href: "#/jobs" }, "前往岗位页"))), headRow, posts.el, sideHeads, mgmtHint, el("label", {}, "开始日期", start), el("label", {}, "适应期", prob), el("label", {}, "任期结束日期（选填）", term),
         el("label", { class: "wide" }, "拒绝原因", note)),
       el("div", { class: "actions" }, ok, no, m));
   }
@@ -1858,7 +1900,7 @@
         b.disabled = true;
         try {
           const r = await api(`/v1/people/${p.id}/changes`, { method: "POST", body: { type: type.value, effectiveDate: eff.value, ...(["结束兼任", "主副互换"].includes(type.value) ? { toDeptId: held[ending.value]?.deptId || "", endRole: held[ending.value]?.role || "" } : { toDeptId: dept.value, toRoleId: role.value }), newTermEnd: term.value, reason: reason.value } });
-          fill(m, "已提交 · ", el("span", {}, shown(r.progress))); m.className = "msg ok"; setTimeout(() => route({ quiet: true }), 900);
+          fill(m, "已提交 · ", el("span", {}, shown(r.progress))); m.className = "msg ok"; later(900);
         } catch (e) { m.textContent = e.message + (e.fields.length ? `（${e.fields.map((f) => FIELD_ZH[f] || f).join("、")}）` : ""); m.className = "msg bad"; b.disabled = false; }
       } }, "提交");
       form = el("section", { class: "card" }, el("h2", {}, "发起人员变动"),
@@ -1928,7 +1970,7 @@
       const b = e.currentTarget; b.disabled = true;
       try {
         const r = await api(`/v1/people/${p.id}/info`, { method: "POST", body: { action } });
-        m.say(r.state === "待发" ? "邮件发送失败，系统将自动重试" : ok, r.state === "待发"); setTimeout(() => route({ quiet: true }), 1200);
+        m.say(r.state === "待发" ? "邮件发送失败，系统将自动重试" : ok, r.state === "待发"); later(1200);
       } catch (er) { m.say(errText(er), true); b.disabled = false; }
     };
     const open = p.PersonStatus !== "离任";
@@ -1978,7 +2020,7 @@
         try {
           const r = await api(`/v1/people/${p.id}/signing`, { method: "POST", body: { action: "send", start: start.value, end: end.value } });
           m.textContent = r.state === "已发" ? "签署链接已发送" : `暂未发送：${r.errorText || r.error}`; m.className = `msg ${r.state === "已发" ? "ok" : "bad"}`;
-          setTimeout(() => route({ quiet: true }), 1200);
+          later(1200);
         } catch (e) { m.textContent = errText(e); m.className = "msg bad"; send.disabled = false; }
       } }, label);
       const cancel = g && ["待发", "已发", "已过期"].includes(g.state) ? el("button", { class: "btn small danger", type: "button", onclick: async (e) => {
@@ -2032,7 +2074,8 @@
     const m = el("p", { class: "msg", role: "status" });
     const issue = (type) => el("button", { class: "btn small", type: "button", onclick: async (e) => {
       const b = e.currentTarget; b.disabled = true;
-      try { openFile(await api(`/v1/people/${p.id}/certificates`, { method: "POST", body: { type } })); m.textContent = "已生成"; m.className = "msg ok"; setTimeout(load, 600); }
+      const tab = openTab();
+      try { openFile(await api(`/v1/people/${p.id}/certificates`, { method: "POST", body: { type } }).catch((x) => { tab?.close(); throw x; }), tab); m.textContent = "已生成"; m.className = "msg ok"; setTimeout(load, 600); }
       catch (er) { m.textContent = er.message; m.className = "msg bad"; } finally { b.disabled = false; }
     } }, `生成${type}`);
     const load = async () => {
@@ -2174,6 +2217,7 @@
       // The menu shows what waits from the start, not only after the list was opened.
       if (ME.keepsJobs) Promise.all([load("/v1/jobs"), load("/v1/roles")]).then(([a, b]) => setCount("jobs", posCount(JSON.parse(b), JSON.parse(a).jobs))).catch(() => {});
       window.addEventListener("hashchange", () => route());
+      window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
       await route();
     } catch (e) {
       show(head("登录失败"), el("section", { class: "card error" }, el("h2", {}, "请重新登录"), el("p", {}, e.message || String(e)),

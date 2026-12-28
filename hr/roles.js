@@ -38,7 +38,7 @@ window.AWDPIRoles = (() => {
       try {
         const r = await fn();
         m.textContent = typeof ok === "function" ? ok(r) : ok; m.className = "msg ok";
-        setTimeout(() => h.refresh(), 700);
+        const at = location.hash; setTimeout(() => { if (location.hash === at) h.refresh(); }, 700); // not over a page opened since
       } catch (e) { m.textContent = errText(e); m.className = "msg bad"; btn.disabled = false; }
     };
     const post = (path, body) => h.api(path, { method: "POST", body });

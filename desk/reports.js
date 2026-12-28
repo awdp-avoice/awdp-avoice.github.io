@@ -104,21 +104,44 @@ window.AWDPIReports = (H) => {
   // ------------------------------------------------------------ one report
   let PROXY = ""; // the report somebody of 监测评估处 chose to fill in for a unit
   let FLUSH = null; // what was typed last, on its way out of the page
+  const HELD = new Map(); // what could not be saved before the page was left: put back when the report is opened again (12-28)
+  let FLYING = null; // the save that started when the page was left
   async function one(id) {
-    const seq = H.seq(), r = await api(`${RP}/${id}`, { nocache: true }); if (seq !== H.seq()) throw H.STALE;
-    const ro = !r.can.fill || (r.can.proxy && PROXY !== id), m = msgLine(), saved = el("span", { class: "muted small", role: "status" }), side = el("div"); let ver = r.ver, timer = 0, busy = null, again = false, dead = false;
+    const seq = H.seq(); if (FLYING) await FLYING; const r = await api(`${RP}/${id}`, { nocache: true }); if (seq !== H.seq()) throw H.STALE;
+    const ro = !r.can.fill || (r.can.proxy && PROXY !== id), m = msgLine(), saved = el("span", { class: "muted small", role: "status" }), side = el("div"); let ver = r.ver, timer = 0, busy = null, dead = false;
     const jump = (at) => () => { const n = document.getElementById(`b-${at}`); n?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); };
     const listOf = (l) => el("ul", { class: "rp-todo" }, l.slice(0, 30).map((x) => el("li", null, el("button", { type: "button", onclick: jump(x.at) }, el("small", null, H.known(x.name)), el("span", null, H.known(x.text))))));
-    async function save(goals) {
-      clearTimeout(timer); timer = 0; if (dead) return null; if (busy) { again = true; return busy; } saved.textContent = "保存中…";
-      busy = (async () => { try { const x = await call(`${RP}/${id}`, { method: "PATCH", body: { data: r.data, ver, ...(goals ? { goals } : {}) } }); ver = x.ver; r.check = x.check; forget(); saved.textContent = "已保存"; drawSide(); return x; } catch (e) { saved.textContent = ""; if (e.status === 409) dead = true; m.say(e.message, true); throw e; } finally { busy = null; } })();
-      const x = await busy; if (again) { again = false; return save(); } return x;
+    // One save after the other. Nothing typed is given up: a save that fails is tried again, with everything typed since.
+    // No answer: it may have been stored all the same; the next save then says what that would be (before), so that the
+    // backend does not take it for somebody else's.
+    let dirty = false, tries = 0, unsure = [], goalsNext = null, left = false; const root = el("div", { class: "rp-grid" });
+    const held = !ro && HELD.get(id); if (held) { HELD.delete(id); if (held.ver === r.ver || held.unsure.length) { r.data = held.data; ver = held.ver; unsure = held.unsure; dirty = true; } }
+    function stop() {
+      dead = true; for (const n of root.querySelectorAll("input,textarea,select")) if (n.matches("textarea,input:not([type=radio]):not([type=checkbox]):not([type=date])")) n.readOnly = true; else n.disabled = true;
+      root.before(el("p", { class: "note bad rp-stop", role: "alert" }, "这份报告刚在别处被修改，最近输入的内容没有保存。请先复制需要的内容，再刷新页面。")); saved.textContent = "";
     }
-    FLUSH = ro ? null : () => { if (timer) save().catch(() => {}); };
-    const changed = () => { saved.textContent = "有修改未保存"; clearTimeout(timer); timer = setTimeout(() => save().catch(() => {}), 900); };
+    async function save(goals) {
+      clearTimeout(timer); timer = 0; if (goals) goalsNext = goals; if (dead) throw new Error("报告已在别处修改，请刷新页面");
+      if (busy) { await busy.catch(() => {}); return dirty || goalsNext ? save() : null; }
+      const data = copyOf(r.data), g = goalsNext; dirty = false; goalsNext = null; saved.textContent = "保存中…";
+      busy = (async () => {
+        try { const x = await call(`${RP}/${id}`, { method: "PATCH", body: { data, ver, ...(unsure.length ? { before: unsure } : {}), ...(g ? { goals: g } : {}) } }); ver = x.ver; unsure = []; tries = 0; r.check = x.check; forget(); m.say(""); saved.textContent = dirty ? "有修改未保存" : "已保存"; drawSide(); return x; }
+        catch (e) {
+          dirty = true; if (g && !goalsNext) goalsNext = g; saved.textContent = "尚未保存"; m.say(e.message, true);
+          if (e.status === 409) { stop(); throw e; }
+          if (!e.status || e.status >= 500) unsure = [...unsure, data].slice(-3);
+          if (left) HELD.set(id, { data: r.data, ver, unsure }); else timer = setTimeout(() => save().catch(() => {}), Math.min(30000, 2000 * 2 ** tries++));
+          throw e;
+        } finally { busy = null; }
+      })();
+      return busy;
+    }
+    const guard = (e) => { if (dirty && !dead && root.isConnected) e.preventDefault(); else if (!root.isConnected) removeEventListener("beforeunload", guard); }; if (!ro) addEventListener("beforeunload", guard);
+    FLUSH = ro ? null : () => { left = true; if (dirty && !dead) FLYING = save().catch(() => {}).finally(() => { FLYING = null; }); };
+    const changed = () => { dirty = true; if (dead) return; saved.textContent = "有修改未保存"; clearTimeout(timer); timer = setTimeout(() => save().catch(() => {}), 900); };
     r.saveGoals = (b, list) => (list.length && list.every((o) => o.krs.some((k) => k.trim())) ? act(b, m, () => save(list), {}) : m.say("每个 O 至少填写一个 KR", true));
     const post = (action, more = {}) => api(`${RP}/${id}`, { method: "POST", body: { action, ...more } });
-    const go = (label, action, cls, ok) => btn(label, (e) => act(e.currentTarget, m, async () => { if (!ro) { await save(); if (r.check.miss.some((x) => action === "提交" || x.at === "next")) throw new Error("还有必填内容没有完成"); } return post(action); }, { ok }), cls);
+    const go = (label, action, cls, ok) => btn(label, (e) => act(e.currentTarget, m, async () => { if (!ro) { do await save(); while (dirty); if (r.check.miss.some((x) => action === "提交" || x.at === "next")) throw new Error("还有必填内容没有完成"); } return post(action); }, { ok }), cls);
     const why = (label, action, cls, hint) => { const n = el("textarea", { rows: 3, maxlength: 1000, name: "note" }), b = btn(label, () => (n.value.trim() ? act(b, m, () => post(action, { note: n.value }), { ok: "已保存" }) : m.say("请填写原因", true)), cls); return el("details", null, el("summary", null, label), el("div", { class: "form" }, wide("原因", n, hint)), el("div", { class: "actions" }, b)); };
     function drawSide() {
       const miss = r.check.miss, hints = r.check.hints;
@@ -133,7 +156,8 @@ window.AWDPIReports = (H) => {
     drawSide();
     show(back(H.from() === "review" ? "监测评估" : "月报与 OKR", H.from() === "review" ? "#/review" : "#/reports"), head(r.unit), el("p", { class: "sub" }, dots(own(r.round.name), r.form.name ? H.known(r.form.name) : null)),
       r.note ? el("div", { class: "note bad" }, el("b", null, "需要修改："), own(r.note)) : null, r.can.proxy && !ro ? el("p", { class: "note" }, "你在代填这个单位的报告。提交后会注明由你代填，需由另一位同事审阅。") : null, ro ? null : el("p", { class: "note" }, "只填数量和工作情况。不要写求助者的姓名、经历或其他个案内容。"),
-      el("div", { class: "rp-grid" }, el("div", { class: "stack" }, sections(r, { ro, changed })), el("aside", { class: "rp-side" }, side)));
+      (root.append(el("div", { class: "stack" }, sections(r, { ro, changed })), el("aside", { class: "rp-side" }, side)), root));
+    if (held && dirty) changed();
   }
 
   // ------------------------------------------------------------ 月报与 OKR: a head's own units
@@ -209,6 +233,7 @@ window.AWDPIReports = (H) => {
   const dirty = () => !!C && JSON.stringify(C) !== JSON.stringify(S.cfg);
   // The same as datesFor in reportdoc.mjs: the last Monday of the last month, four weeks, one more to add up.
   const plus = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+  const YM_OK = (v) => /^\d{4}-(0[1-9]|1[0-2])$/.test(v); // Safari and Firefox on a computer show a plain box for months
   function datesFor(to) { const [y, mo] = to.split("-").map(Number), end = new Date(Date.UTC(y, mo, 0)), open = plus(end.toISOString().slice(0, 10), -((end.getUTCDay() + 6) % 7)); return { open, okrDue: plus(open, 27), due: plus(open, 27), sum: plus(open, 34) }; }
   async function settings(a) {
     const seq = H.seq(), now = await api(`${RV}/settings`); if (seq !== H.seq()) throw H.STALE;
@@ -240,7 +265,7 @@ window.AWDPIReports = (H) => {
           const state = st(r.key), cur = S.open?.key === r.key, lockAll = !!state && !cur, date = (k, l, hint) => field(l, input(r[k], (v) => { r[k] = v; hit(); }, { type: "date", disabled: lockAll || (!!state && k === "open") }), hint), sum = el("span", { class: "muted" }, dots(`${r.open} 开放`, `${r.due} 截止`));
           const retime = () => { if (!r.to) return; Object.assign(r, datesFor(r.to)); redraw(); };
           return el("li", null, el("details", { open: OPENED.has(r.key), ontoggle: (e) => OPENED[e.target.open ? "add" : "delete"](r.key) }, el("summary", null, own(r.name), " ", el("span", { class: "tag t-wait" }, r.kind), state ? tag(state) : null, " ", sum), el("div", { class: "form" }, field("名称", input(r.name, (v) => { r.name = v; hit(); }, { maxlength: 60, disabled: lockAll })), field("类型", (() => { const s = sel("kind", S.kinds, r.kind); s.disabled = !!state; s.addEventListener("change", () => { r.kind = s.value; hit(); }); return s; })()),
-            field("开始月份", input(r.from, (v) => { r.from = v; hit(); }, { type: "month", disabled: !!state })), field("结束月份", (() => { const i = input(r.to, () => {}, { type: "month", disabled: !!state }); i.addEventListener("change", () => { r.to = i.value; retime(); }); return i; })(), state ? null : "修改后自动重算下面的日期"), date("open", "开放日期"), date("okrDue", "OKR 截止日期", "想提前收下期 OKR，就填一个更早的日期"), date("due", "截止日期"), date("sum", "汇总完成日期")),
+            field("开始月份", input(r.from, (v) => { r.from = v; hit(); }, { type: "month", placeholder: "2027-03", disabled: !!state })), field("结束月份", (() => { const i = input(r.to, () => {}, { type: "month", placeholder: "2027-04", disabled: !!state }); i.addEventListener("change", () => { if (!YM_OK(i.value)) return; r.to = i.value; retime(); }); return i; })(), state ? null : "修改后自动重算下面的日期"), date("open", "开放日期"), date("okrDue", "OKR 截止日期", "想提前收下期 OKR，就填一个更早的日期"), date("due", "截止日期"), date("sum", "汇总完成日期")),
             state ? el("p", { class: "muted small" }, lockAll ? "已定稿，不能修改" : "已开放，只能修改名称和截止日期，保存后马上生效") : el("div", { class: "actions" }, btn("删除这一期", () => { C.rounds = C.rounds.filter((x) => x !== r); redraw(); }, "small danger"))));
         })), el("div", { class: "actions" }, btn("添加一期", () => { const last = C.rounds.at(-1), y = Number((last?.to || S.today).slice(0, 4)), n = Number((last?.to || S.today).slice(5, 7)), at = (k) => { const d = new Date(Date.UTC(y, n - 1 + k, 1)); return d.toISOString().slice(0, 7); }; const r = { key: `r${key()}`, name: "", kind: S.kinds[0], from: at(1), to: at(2), ...datesFor(at(2)) }; OPENED.add(r.key); C.rounds.push(r); redraw(); }, "small"))),
       card(h2("按现成的排期重新生成"), el("ul", { class: "rows" }, [["乙", "四期双月报加年报", "11–2 月合并为年报，避开期末考试和春节"], ["甲", "五期双月报加年报", "1–2 月月报改为年报"]].map(([w, n, d]) => el("li", null, el("div", { class: "l1" }, el("span", null, n), btn("使用", again(w), "small")), el("div", { class: "l2" }, d)))), el("p", { class: "muted small" }, `只替换还没开放的 ${free.length} 期`))];

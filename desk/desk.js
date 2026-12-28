@@ -90,15 +90,23 @@
   };
   // Once someone has typed or clicked on a page, a background refresh no longer redraws it under them.
   for (const t of ["input", "pointerdown", "keydown"]) view.addEventListener(t, () => { DIRTY = true; }, true);
+  // Forms marked data-keep stand on a page next to other buttons (个人中心): while something typed there is not saved, another
+  // button's success does not redraw the page over it (12-28).
+  let EDITS = new WeakSet(); for (const t of ["input", "change"]) view.addEventListener(t, (e) => { EDITS.add(e.target); }, true);
+  const inputsOf = (f) => [...f.querySelectorAll("input,select,textarea")];
+  const unsavedForms = () => [...view.querySelectorAll("[data-keep]")].some((f) => inputsOf(f).some((x) => EDITS.has(x)));
   const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/London" });
   const addDays = (d, n) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
   const fmtTime = (v) => (v ? new Date(v).toLocaleString("zh-CN", { timeZone: "Europe/London", dateStyle: "short", timeStyle: "short" }) : "");
   const fmtDay = (v) => (v ? String(v).slice(0, 10) : "");
-  function openFile(r) {
+  // PDFs in a tab of their own. It is opened by the tap itself, before the file is asked for: Safari and WeChat refuse one
+  // opened later (12-28). tab: from openTab(); without one, or where even that is refused, the file is shown in this tab's place.
+  const openTab = () => { const w = window.open("", "_blank"); if (w) { try { w.opener = null; w.document.title = "AWDPI"; w.document.body.textContent = window.AWDPI_I18N?.lang === "en" ? "Opening…" : "正在打开…"; } catch { /* some browsers keep the new tab to themselves */ } } return w; };
+  function openFile(r, tab) {
     const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: r.contentType || "application/pdf" }));
-    if (/pdf/i.test(r.contentType || "pdf")) window.open(url, "_blank", "noopener");
-    else { const l = el("a", { href: url, download: r.name }); document.body.append(l); l.click(); l.remove(); }
+    if (/pdf/i.test(r.contentType || "pdf")) { if (tab && !tab.closed) tab.location.replace(url); else if (!window.open(url, "_blank")) { const l = el("a", { href: url, download: r.name || "AWDPI.pdf" }); document.body.append(l); l.click(); l.remove(); } }
+    else { tab?.close(); const l = el("a", { href: url, download: r.name }); document.body.append(l); l.click(); l.remove(); }
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
   const msgLine = () => {
@@ -179,26 +187,35 @@
     }
   }
   // Runs an API action from a button, with a status line; refreshes the page on success unless told otherwise.
-  async function act(btn, msg, fn, { reload = true, ok } = {}) {
+  // saves: the data-keep forms this button saves. The button stays off once it has worked, until the page is drawn anew.
+  async function act(btn, msg, fn, { reload = true, ok, saves } = {}) {
+    const seq = SEQ; let done = false;
     btn.disabled = true;
     msg.say("");
     const slow = setTimeout(() => msg.say("处理中…"), 1500); // Teams and Entra take up to half a minute
     try {
       const r = await fn();
-      if (ok) msg.say(typeof ok === "function" ? ok(r) : ok);
-      if (reload) setTimeout(() => route({ quiet: true }), ok ? 900 : 0);
+      done = true;
+      for (const x of [saves || []].flat().flatMap(inputsOf)) EDITS.delete(x);
+      const said = typeof ok === "function" ? ok(r) : ok; if (said) msg.say(said);
+      // Only the page the button was on: by now something else may be open, with a form half filled in (12-28).
+      if (reload) setTimeout(() => {
+        if (seq !== SEQ) return;
+        if (unsavedForms()) { msg.say([said, "本页还有没保存的内容，保存后请刷新页面"].filter(Boolean).map((x) => window.AWDPI_I18N?.t?.(x) || x).join(" ")); return; }
+        route({ quiet: true });
+      }, ok ? 900 : 0);
       return r;
     } catch (e) {
       clearTimeout(slow);
       msg.say(e.message, true);
       if (e.form) markBad(e.form, e.fields);
-    } finally { clearTimeout(slow); btn.disabled = false; }
+    } finally { clearTimeout(slow); if (!done || !reload) btn.disabled = false; }
   }
   const formData = (form) => Object.fromEntries([...new FormData(form).entries()].map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]));
   function fileBtn(label, path, cls) {
     const b = el("button", { class: `btn${cls ? " " + cls : ""}`, type: "button", onclick: async () => {
-      b.disabled = true;
-      try { openFile(await api(path, { nocache: true })); } catch (e) { alert(e.message); } finally { b.disabled = false; }
+      b.disabled = true; const tab = openTab();
+      try { openFile(await api(path, { nocache: true }), tab); } catch (e) { tab?.close(); alert(e.message); } finally { b.disabled = false; }
     } }, label);
     return b;
   }
@@ -233,7 +250,9 @@
     location.assign(`${AUTH}/authorize?${q}`);
   }
   async function tokenCall(params) {
-    const r = await fetch(`${AUTH}/token`, { method: "POST", body: new URLSearchParams({ client_id: CFG.client, scope: `${CFG.scope} openid profile offline_access`, ...params }) });
+    const off = () => Object.assign(new Error("offline"), { net: true }); // no answer from Microsoft says nothing about the sign-in
+    const r = await fetch(`${AUTH}/token`, { method: "POST", body: new URLSearchParams({ client_id: CFG.client, scope: `${CFG.scope} openid profile offline_access`, ...params }) }).catch(() => { throw off(); });
+    if (r.status === 429 || r.status >= 500) throw off();
     const j = await r.json().catch(() => ({}));
     if (!j.access_token) throw new Error(j.error_description || j.error || "token");
     let claims = {};
@@ -253,11 +272,21 @@
     if (!saved || saved.state !== q.get("state")) throw new Error("登录状态不一致，请重新登录。");
     return tokenCall({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: CFG.redirect, code_verifier: saved.verifier });
   }
-  async function accessToken() {
-    let t = store.get();
+  // One renewal and one sign-in at a time, however many reads ask for it. A lost connection does not sign anybody out, and
+  // nobody is sent to Microsoft over something typed, or by a read in the background (12-28).
+  let RENEW = null, LEAVING = null;
+  async function accessToken(bg) {
+    const t = store.get();
     if (t && t.exp > Date.now()) return t.access;
-    if (t && t.refresh) { try { t = await tokenCall({ grant_type: "refresh_token", refresh_token: t.refresh }); return t.access; } catch { store.clear(); } }
-    await login();
+    if (t && t.refresh) {
+      try { return (await (RENEW ??= tokenCall({ grant_type: "refresh_token", refresh_token: t.refresh }).finally(() => { RENEW = null; }))).access; }
+      catch (e) { if (e.net) throw new ApiError(0, "offline"); }
+    }
+    return signInAgain(bg);
+  }
+  function signInAgain(bg) {
+    if (bg || (!LEAVING && DIRTY && inputsOf(view).some((x) => EDITS.has(x)) && !confirm("登录已过期，要重新登录。本页没保存的内容会丢失，可以先复制。现在登录？"))) throw new ApiError(401, "signin");
+    LEAVING ??= Promise.resolve(store.clear()).then(() => login());
     return new Promise(() => {});
   }
   const forgetFiles = () => sessionStorage.removeItem("awdpi.files"); // filesearch.js
@@ -266,7 +295,8 @@
 
   // ------------------------------------------------------------ API
   const ERR = {
-    left: "你已离任，工作台已关闭。如需证明，请联系人力资源与行政部。",
+    left: "你已离任，工作台已关闭。如需证明，请联系人力资源与行政部。", signin: "登录已过期。请先复制没保存的内容，再刷新页面重新登录。",
+    no_request: "没有待处理的申请，可能已经办完。请刷新页面。", rule_covers: "系统规则已经自动给了这个角色，不用再加。", bad_state: "状态已变化，请刷新页面。", rules_off: "自动权限尚未启用。", no_change: "没有修改内容。",
     forbidden: "没有权限，请联系部门负责人。", not_found: "记录不存在，或你没有查看权限。", invalid: "请检查标红的字段。",
     changed: "该记录刚被其他人修改，你的内容尚未保存。请先复制，再刷新页面重试。", offline: "网络连接失败，请检查网络后重试。", sharepoint_busy: "当前访问人数较多，请 1 分钟后重试。",
     internal: "操作失败，请稍后重试。", sharepoint_unavailable: "SharePoint 暂时无法连接，请稍后重试。",
@@ -287,6 +317,7 @@
     file_too_large: "文件超过 4 MB，请压缩后重试。", file_type: "仅支持 PDF、JPG、PNG、Word、Excel、PPT。", too_many_files: "每个申请最多 10 个附件。", file_gone: "部分附件已失效，请移除后重新上传。", site_readers_unavailable: "站点服务暂时无法连接，请稍后重试。",
   };
   const FIELD = {
+    email: "邮箱格式有误，或和当前邮箱相同。", code: "验证码有误，请重新输入。", ids: "请先选择要处理的记录。", file: "请选择文件。", keepUntil: "保留日期有误。",
     gender: "请选择性别。", birthDate: "请填写正确的出生日期。", adult: "须年满 18 岁。", degree: "请选择最高学历。", enrolYear: "请填写四位数的入学年份。", school: "请填写学校。", major: "请填写专业。",
     occupation: "请选择目前身份。", profession: "请填写职业。", employer: "请填写工作单位。", workYears: "请填写工作年限，0 到 60。", weeklyHours: "每周可投入时间须为 1 到 80 小时。", commitMonths: "计划服务时长须为 1 到 120 个月。", portfolio: "作品集链接须以 http:// 或 https:// 开头。",
     name_taken: "同级已有此名称。", parentId: "上级部门无效。", unitKind: "只能在「部」和「执行机构」之间更改。", decision: "请填写决议编号或日期。",
@@ -320,13 +351,13 @@
     constructor(status, code, fields) {
       const list = Array.isArray(fields) ? fields : [];
       const extra = list.map((f) => FIELD[f]).filter(Boolean);
-      super(code === "group_failed" && list.length ? list.join(" ") : [ERR[code] || code, ...extra].join(" "));
+      super(code === "group_failed" && list.length ? list.join(" ") : [ERR[code] || (extra.length ? "" : `操作失败，请稍后重试。（${code}）`), ...extra].filter(Boolean).join(" "));
       // fields: the field names to mark; data: anything else the API sent there (e.g. the possible duplicates).
       this.status = status; this.code = code; this.fields = list; this.data = Array.isArray(fields) ? null : fields || null;
     }
   }
-  async function call(path, { method = "GET", body } = {}) {
-    const t = await accessToken();
+  async function call(path, { method = "GET", body, bg } = {}) {
+    const t = await accessToken(bg);
     for (let i = 0; ; i++) {
       const began = Date.now(); let r = null;
       try {
@@ -334,7 +365,7 @@
           method, headers: { Authorization: `Bearer ${t}`, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
         });
       } catch { /* no answer: the network, or the gateway turned it away */ }
-      if (r?.status === 401) { store.clear(); await login(); return new Promise(() => {}); }
+      if (r?.status === 401) { const cur = store.get(); if (cur && cur.access === t) store.set({ ...cur, exp: 0, refresh: "" }); return signInAgain(bg); }
       const j = r ? await r.json().catch(() => ({})) : {};
       if (r?.ok) return j;
       // Many people at once (12-23): what was turned away before anything ran is asked again, a little later each time.
@@ -366,10 +397,11 @@
   const FRESH = 15000; const KEEP = 300000;
   const STALE = new Error("stale");   // thrown into a page that was left before its data came back
   let GEN = 0; let SEQ = 0; let USED = new Set();
-  function load(path) {
-    if (INFLIGHT.has(path)) return INFLIGHT.get(path);
+  // bg: nobody waits for it. Somebody who does, and finds such a read under way that stopped at the sign-in, asks again.
+  function load(path, bg) {
+    if (INFLIGHT.has(path)) { const p0 = INFLIGHT.get(path); return bg ? p0 : p0.catch((e) => { if (e.code === "signin") return load(path); throw e; }); }
     const gen = GEN;
-    const p = call(path).then((j) => { const s = JSON.stringify(j); if (gen === GEN) CACHE.set(path, { at: Date.now(), s }); return s; })
+    const p = call(path, { bg }).then((j) => { const s = JSON.stringify(j); if (gen === GEN) CACHE.set(path, { at: Date.now(), s }); return s; })
       .finally(() => { if (INFLIGHT.get(path) === p) INFLIGHT.delete(path); });
     INFLIGHT.set(path, p);
     return p;
@@ -390,15 +422,15 @@
   }
   function revalidate(path, old) {
     const seq = SEQ;
-    load(path).then((s) => { if (s !== old && seq === SEQ && !DIRTY && USED.has(path)) route({ quiet: true }); }).catch(() => {});
+    load(path, true).then((s) => { if (s !== old && seq === SEQ && !DIRTY && USED.has(path)) route({ quiet: true }); }).catch(() => {});
   }
-  const prefetch = (paths) => paths.forEach((p) => { const h = CACHE.get(p); if (!(h && Date.now() - h.at < FRESH)) load(p).catch(() => {}); });
-  async function warm(paths) { for (const p of paths) { if (CACHE.has(p) || INFLIGHT.has(p)) continue; await load(p).catch(() => {}); } }
+  const prefetch = (paths) => paths.forEach((p) => { const h = CACHE.get(p); if (!(h && Date.now() - h.at < FRESH)) load(p, true).catch(() => {}); });
+  async function warm(paths) { for (const p of paths) { if (CACHE.has(p) || INFLIGHT.has(p)) continue; await load(p, true).catch(() => {}); } }
   // After a change, the to-do counts in the sidebar are read again.
   let homeTimer = null;
   function refreshHome() {
     clearTimeout(homeTimer);
-    homeTimer = setTimeout(() => load("/v1/desk/home").then((s) => { HOME = JSON.parse(s); drawShell(); }).catch(() => {}), 1500);
+    homeTimer = setTimeout(() => load("/v1/desk/home", true).then((s) => { HOME = JSON.parse(s); drawShell(); }).catch(() => {}), 1500);
   }
 
   // ------------------------------------------------------------ shell: sidebar, phone menu
@@ -850,12 +882,12 @@
   }
   async function meInfo(p, pending) {
     const r = await api("/v1/desk/me/info", { nocache: true });
-    const F = infoFields(r.answers); const m = msgLine(); const cm = msgLine();
+    const F = infoFields(r.answers); const m = msgLine(); const cm = msgLine(); for (const f of F.forms) f.dataset.keep = "1";
     const save = el("button", { class: "btn primary", type: "button", onclick: () => {
       const d = F.value(); const bad = F.errors(d);
       markForms(F.forms, bad);
       if (bad.length) return m.say(bad.map((k) => FIELD[k]).filter(Boolean).join(" "), true);
-      return act(save, m, () => api("/v1/desk/me/info", { method: "POST", body: d }).catch((e) => { markForms(F.forms, e.fields); throw e; }), { ok: (x) => (x.changed ? "已保存" : "没有修改内容") });
+      return act(save, m, () => api("/v1/desk/me/info", { method: "POST", body: d }).catch((e) => { markForms(F.forms, e.fields); throw e; }), { saves: F.forms, ok: (x) => (x.changed ? "已保存" : "没有修改内容") });
     } }, "保存");
     const pick = el("input", { type: "file", accept: ".pdf,.docx", "aria-label": "简历" });
     const send = el("button", { class: "btn", type: "button", onclick: () => {
@@ -1007,7 +1039,8 @@
   async function pageMe(sub) {
     if (sub === "account") return show(top(), section("登录与安全", null, accountButtons()), langSection());
     if (sub === "access") return show(top(), myAccessSection());
-    const [r, C] = await Promise.all([api("/v1/desk/me"), sub && sub !== "info" ? [] : countries().catch(() => [])]);
+    const seq = SEQ, [r, C] = await Promise.all([api("/v1/desk/me"), sub && sub !== "info" ? [] : countries().catch(() => [])]);
+    if (seq !== SEQ) throw STALE;
     const p = r.person;
     if (!p) {
       if (r.canCreate && (!sub || sub === "info")) return pageMeCreate(r, C);
@@ -1021,7 +1054,7 @@
     if (sub === "job") return meJob(r, p, pending);
     if (sub === "docs") return meDocs(r, p, pending);
 
-    const cf = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
+    const cf = el("form", { class: "form", "data-keep": "1", onsubmit: (e) => e.preventDefault() },
       field("常用名（选填）", el("input", { name: "preferredName", value: p.preferredName, maxlength: 60 })),
       field("微信（选填）", el("input", { name: "wechat", value: p.wechat, maxlength: 60 })),
       locationField(p.location, C),
@@ -1034,7 +1067,7 @@
       const bad = contactErrors(d).filter((k) => d[k] !== (p[k] || ""));
       markBad(cf, bad);
       if (bad.length) return cm.say(bad.map((k) => FIELD[k]).join(" "), true);
-      return act(cb, cm, () => api("/v1/desk/me", { method: "PATCH", body: d, form: cf }), { reload: false, ok: "已保存" });
+      return act(cb, cm, () => api("/v1/desk/me", { method: "PATCH", body: d, form: cf }), { reload: false, saves: cf, ok: "已保存" });
     } }, "保存");
     const contact = section("联系方式", null, cf, el("div", { class: "actions" }, cb, cm));
 
@@ -1130,7 +1163,7 @@
     const cm = msgLine();
     const certType = sel("type", r.canCertify ? ["在任证明", "志愿服务证明"] : ["志愿服务证明"]);
     certType.setAttribute("aria-label", "证明类型");
-    const certBtn = el("button", { class: "btn primary", type: "button", onclick: () => act(certBtn, cm, async () => { const x = await api("/v1/desk/me/certificates", { method: "POST", body: { type: certType.value } }); openFile(x); return x; }, { ok: "已生成" }) }, "生成证明");
+    const certBtn = el("button", { class: "btn primary", type: "button", onclick: () => { const tab = openTab(); return act(certBtn, cm, async () => { try { const x = await api("/v1/desk/me/certificates", { method: "POST", body: { type: certType.value } }); openFile(x, tab); return x; } catch (e) { tab?.close(); throw e; } }, { ok: "已生成" }); } }, "生成证明");
     const certs = section("证明", null,
       p.unconfirmed ? empty("人员档案通过后可用") : el("div", { class: "actions" }, certType, certBtn, cm),
       r.certificates.length ? tbl([["编号", "id"], ["类型"], ["生成时间", "date"], ["状态", "st"], ["", "act"]], r.certificates.map((c) => ({
@@ -1623,7 +1656,7 @@
       if (NEED.includes(a) && !note.value.trim()) { note.classList.add("bad-field"); note.focus(); return m.say("请填写审批意见", true); }
       if (a === "撤回" && !confirm("撤回申请？撤回后需重新填写")) return null;
       if (a === "取消休假" && !confirm("取消休假？代理权限会立即收回，并通知相关人员")) return null;
-      return act(e.currentTarget, m, () => api(`${APV}/${d.id}`, { method: "POST", body: { action: a, step: d.step, note: note.value.trim(), ...extra } }), { ok: (r) => `状态：${shown(r.status)}` });
+      return act(e.currentTarget, m, () => api(`${APV}/${d.id}`, { method: "POST", body: { action: a, step: d.step, round: d.round || undefined, note: note.value.trim(), ...extra } }), { ok: (r) => `状态：${shown(r.status)}` });
     };
     const has = (a) => d.actions.includes(a);
     const decide = has("同意") || has("办好") ? card(h2(has("办好") ? "办理" : "审批"),
@@ -1812,8 +1845,10 @@
       const count = () => { n.textContent = `${t.value.trim().length} 字符，至少 ${d.min}。换行即分段`; }; t.addEventListener("input", count); count(); const w = wide(d.need.length > 1 ? `正文（${LTR_LANG[l]}）` : "正文", t); w.append(n); f.append(w);
     }
     // Saved by itself, one save after the other; a page left open elsewhere is refused instead of overwriting.
-    let ver = d.ver, timer = 0, busy = Promise.resolve(), dirty = false; const texts = () => Object.fromEntries(d.need.map((l) => [l, areas[l].value])); const seq = SEQ;
-    const save = () => { clearTimeout(timer); busy = busy.then(async () => { if (!dirty) return; dirty = false; state.textContent = "正在保存…"; const r = await call(`${LTR}/${d.id}`, { method: "POST", body: { action: "草稿", ver, texts: texts(), recipient: to.value } }).catch((e) => { dirty = true; state.textContent = e.message; throw e; }); ver = r.ver; forget(`${LTR}/${d.id}`); state.textContent = "草稿已保存"; }); busy.catch(() => {}); const now = busy; busy = busy.catch(() => {}); return now; };
+    let ver = d.ver, timer = 0, busy = Promise.resolve(), dirty = false, tries = 0, unsure = []; const texts = () => Object.fromEntries(d.need.map((l) => [l, areas[l].value])); const seq = SEQ;
+    const save = () => { clearTimeout(timer); busy = busy.then(async () => { if (!dirty) return; dirty = false; state.textContent = "正在保存…"; const body = { texts: texts(), recipient: to.value };
+      // No answer: it may have been stored all the same. The next save names what it may be, so that it is not taken for somebody else's (12-28).
+      const r = await call(`${LTR}/${d.id}`, { method: "POST", body: { action: "草稿", ver, ...body, ...(unsure.length ? { before: unsure } : {}) } }).catch((e) => { dirty = true; state.textContent = e.message; if (!e.status || e.status >= 500) { unsure = [...unsure, body].slice(-3); if (seq === SEQ) timer = setTimeout(() => save().catch(() => {}), Math.min(30000, 2000 * 2 ** tries++)); } throw e; }); ver = r.ver; tries = 0; unsure = []; forget(`${LTR}/${d.id}`); state.textContent = "草稿已保存"; }); busy.catch(() => {}); const now = busy; busy = busy.catch(() => {}); return now; };
     f.addEventListener("input", () => { dirty = true; clearTimeout(timer); timer = setTimeout(() => save().catch(() => {}), 1500); });
     addEventListener("hashchange", () => { if (dirty && seq !== SEQ) save().catch(() => {}); }, { once: true });
     const signBox = card(h2("签名"), signing.el);
@@ -2012,10 +2047,10 @@
     const full = "/v1/desk/tenants";
     if (!CACHE.has(full)) {
       const rest = api(full); rest.catch(() => {});
-      const first = await Promise.race([rest.then(() => null), api("/v1/desk/tenants?basic=1").catch(() => null)]);
+      const first = await Promise.race([rest.then(() => null), quietApi("/v1/desk/tenants?basic=1")]);
       if (first) { drawTenants(first); await rest; QUIET = true; }
     }
-    const [all, wired, org] = await Promise.all([api(full), HOME?.roles.it ? api("/v1/files/sites").catch(() => null) : null, HOME?.roles.it ? api("/v1/org").catch(() => null) : null]);
+    const [all, wired, org] = await Promise.all([api(full), HOME?.roles.it ? quietApi("/v1/files/sites") : null, HOME?.roles.it ? quietApi("/v1/org") : null]);
     drawTenants(all, wired, org);
   }
   // IT: department sites the file search of management cannot read yet. The line that connects one is copied, not shown.
@@ -2207,7 +2242,7 @@
   }
 
   async function pageAccess() {
-    const [r, rules] = await Promise.all([api("/v1/access"), api("/v1/access/rules").catch(() => null)]); const admin = HOME?.roles.orgAdmin;
+    const [r, rules] = await Promise.all([api("/v1/access"), quietApi("/v1/access/rules")]); const admin = HOME?.roles.orgAdmin;
     const pending = r.rows.filter((x) => r.pending.includes(x.id));
     const q = el("input", { type: "search", placeholder: "姓名、邮箱或角色", "aria-label": "搜索成员" });
     const box = el("div");
@@ -2997,7 +3032,7 @@
 
   // ------------------------------------------------------------ 月报与 OKR, 监测评估 (12-27): reports.js, read when one of its pages opens
   let REPORTS = null;
-  const reportsApp = () => (REPORTS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/reports.css?v=2" })), asset(el("script", { src: "/desk/reports.js?v=5" }))]).then(() => window.AWDPIReports({
+  const reportsApp = () => (REPORTS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/reports.css?v=2" })), asset(el("script", { src: "/desk/reports.js?v=6" }))]).then(() => window.AWDPIReports({
     el, api, call, forget, show, act, msgLine, own, tag, dots, top, card, h2, field, wide, sel, tbl, empty, check, back, head, icon, helpLink, kv, fmtTime, t: (x) => window.AWDPI_I18N?.t(x) ?? x, known: (v) => v, route: (o) => route(o), seq: () => SEQ, STALE, from: () => new URLSearchParams(location.hash.split("?")[1] || "").get("from") || "",
   })).catch((e) => { REPORTS = null; throw e; }));
   async function pageReports(id) { const seq = SEQ, r = await reportsApp(); if (seq !== SEQ) throw STALE; return r.page(id); }
@@ -3056,6 +3091,8 @@
     }
     await accessToken();
     window.addEventListener("hashchange", () => route());
+    // Back after 退出 or 切换账号 may bring this page out of the browser's memory, with the last person's data: read anew.
+    window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
     route();
   })();
 })();
