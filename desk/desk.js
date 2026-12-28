@@ -2764,7 +2764,7 @@
     s.addEventListener("change", () => { SOC_SORT = s.value; shown = 10; draw(); }); draw();
     const old = Math.round((Date.parse(today()) - Date.parse(now.day)) / 864e5);
     show(bar, old > 3 ? el("p", { class: "note bad" }, `数据已有 ${old} 天没有更新，请联系 IT`) : null,
-      el("div", { class: "stats board" }, stat(now.followers, "粉丝", change), stat(g.views, "浏览量", than("views")), stat(g.interactions, "互动", than("interactions")), stat(g.visits, "主页访问", than("visits"))),
+      el("div", { class: "stats board" }, stat(g.followers ?? now.followers, "粉丝", change), stat(g.views, "浏览量", than("views")), stat(g.interactions, "互动", than("interactions")), stat(g.visits, "主页访问", than("visits"))),
       card(h2("浏览量趋势"), pts.length ? lineBox(pts, `浏览量从 ${pts[0].name} 到 ${g.until}`) : empty("暂无数据")),
       card(h2("帖子", g.list.length), el("div", { class: "filters" }, el("label", null, "排序", s)), box, el("p", { class: "muted small" }, "每条帖子显示发布至今的累计数据，最近两天的数据还会变化")),
       el("div", { class: "grid even" }, stack("s4", card(h2("粉丝所在国家和地区"), share(now.audience.country, land))), stack("s4", card(h2("粉丝所在城市"), share(now.audience.city, (k) => k.split(",")[0]))),
