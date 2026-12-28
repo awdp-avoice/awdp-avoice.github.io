@@ -36,6 +36,7 @@
     home: ["M3 10.5 12 3l9 7.5", "M5.5 9v11.5h13V9", "M10 20.5v-6h4v6"],
     jobs: ["M5 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z", "M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7", "M3 12.5h18"],
     apps: ["M6.5 3h7.5l4.5 4.5V20a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z", "M14 3v4.5h4.5", "M9 12.5h6M9 16.5h6"],
+    pool: ["M4 13h4.5l1.5 2.5h4l1.5-2.5H20", "M4 13 6.5 5h11L20 13v6H4v-6Z"],
     alumni: ["M12 4 2.5 8.7 12 13.4l9.5-4.7L12 4Z", "M6.5 11v5c1.6 1.4 3.4 2 5.5 2s3.9-.6 5.5-2v-5", "M21.5 8.9v5.6"],
     people: ["M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z", "M2.5 20c.9-3.3 3.3-5 6.5-5s5.6 1.7 6.5 5", "M15.5 4.3a3.5 3.5 0 0 1 0 6.4", "M18 14.6c1.7.8 2.8 2.6 3.3 5.4"],
     roles: ["M9 6h11", "M9 12h11", "M9 18h11", "M4.5 6h.01", "M4.5 12h.01", "M4.5 18h.01"],
@@ -75,7 +76,7 @@
   }
   // 说明 (12-25): the article of 支持中心 (support.awdpi.org) for the page that is open, as on the workbench.
   const SUPPORT = "https://support.awdpi.org/";
-  const HELP = { "": "workbench-pages", home: "hiring", jobs: "hiring", apps: "hiring", people: "head-duties", alumni: "alumni" }; const HELP_HR = { home: "handling-applications", apps: "handling-applications", people: "hr-changes" };
+  const HELP = { "": "workbench-pages", home: "hiring", jobs: "hiring", apps: "hiring", pool: "hiring", people: "head-duties", alumni: "alumni" }; const HELP_HR = { home: "handling-applications", apps: "handling-applications", pool: "handling-applications", people: "hr-changes" };
   const helpFor = (title) => (title === "登录失败" ? "cannot-sign-in" : title === "人事工作台" ? HELP[""] : ((ME?.isHR || (CUR === "people" ? ME?.hrPeople : ME?.hrRecruit)) && HELP_HR[CUR]) || HELP[CUR] || HELP[""]);
   const helpLink = (slug) => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("help"), el("span", {}, window.AWDPI_I18N?.lang === "en" ? "Help (Chinese)" : "说明"));
   const head = (title, ...right) => el("div", { class: "head" }, el("h1", {}, title), helpLink(helpFor(title)), ...right);
@@ -230,7 +231,7 @@
     dept_not_confirmed: "部门尚未确认录用。", not_click_sign: "带薪和实习人员线下签署，请将协议上传至协议库后标记已签署。",
     start_missing: "请先在「确认录用」中填写开始日期。", no_email: "申请中没有有效邮箱。", already_signed: "协议已签署。",
     agreements_unavailable: "协议服务暂时无法连接，请稍后重试。", mail_failed: "邮件发送失败，请稍后重试。", sign_pending: "签署链接已发送，申请人签署后自动开通账号。", not_next_choice: "当前志愿不是第二或第三志愿。",
-    not_adjusted: "当前志愿不是调剂。", not_rejectable: "当前阶段不能发送未录用通知。",
+    not_adjusted: "当前志愿不是调剂。", not_rejectable: "当前阶段不能发送未录用通知。", in_pool: "该申请已在人才库，请在「人才库」中办理。", no_talent_consent: "申请人未同意加入人才库。",
     calendar_no_tenant: "面试安排人须使用 AWDPI 工作邮箱。", calendar_not_set_up: "面试安排人的账号地区尚未启用面试日历，请更换为英国账号的同事。",
     calendar_not_in_group: "系统无法使用面试安排人的日历，请联系 IT。", calendar_no_mailbox: "面试安排人的账号没有邮箱，无法创建会议。",
     calendar_unavailable: "日历暂时无法连接，请稍后重试。", booking_off: "该岗位尚未启用在线预约。", too_few: "请至少选择 3 个时间（群面的第二位面试官至少 1 个）。",
@@ -354,7 +355,7 @@
   const STATUS_TONE = {
     等待筛选: "new", 简历已过初筛: "go", 调剂中: "wait", 安排笔试中: "go", 已提交笔试: "go", 笔试超期: "warn", 未过笔试: "stop", 安排面试中: "go",
     已过面试: "ok", 未过面试: "stop", 已发送录用通知: "ok", 已签署协议: "ok", 已加入志愿者社群: "ok", 已开通账号: "ok", 申请人放弃: "stop",
-    撤回入职: "stop", 已发拒信: "stop", 本记录失效: "stop", 招募中: "ok", 草稿: "wait", 待发布: "warn", 暂停: "warn", 已关闭: "stop", 停用: "stop", 待审批: "warn", 未招募: "wait", 已上传: "ok", 待上传: "warn",
+    撤回入职: "stop", 已发拒信: "stop", 本记录失效: "stop", 人才库: "wait", 招募中: "ok", 草稿: "wait", 待发布: "warn", 暂停: "warn", 已关闭: "stop", 停用: "stop", 待审批: "warn", 未招募: "wait", 已上传: "ok", 待上传: "warn",
   };
   // What a stored state is called on the page (12-22, same words as the workbench); the lists keep the stored value.
   const SHOWN = {
@@ -366,7 +367,7 @@
   const roleShown = (v) => String(v || "").replace(/；兼 /g, "；副岗位：");
   const shown = (v) => SHOWN[v] || v || "";
   const tag = (s) => el("span", { class: `tag t-${STATUS_TONE[s] || "wait"}` }, shown(s) || "—");
-  const CLOSED = new Set(["未过笔试", "未过面试", "申请人放弃", "撤回入职", "已发拒信", "本记录失效", "已加入志愿者社群", "已开通账号"]);
+  const CLOSED = new Set(["未过笔试", "未过面试", "申请人放弃", "撤回入职", "已发拒信", "本记录失效", "已加入志愿者社群", "已开通账号", "人才库"]);
 
   function dueOf(a) {
     if (a.RecruitStatus === "等待筛选") return day(a.ScreenDue);
@@ -468,7 +469,7 @@
       const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v && v !== false).map(([k, v]) => [k, v === true ? "1" : v]));
       location.hash = `#/apps${q.toString() ? "?" + q : ""}`;
     };
-    const statuses = (await getOptions()).choices.recruitStatus;
+    const statuses = (await getOptions()).choices.recruitStatus.filter((s) => s !== "人才库"); // they have a page of their own
     const list = pick();
     const filtered = f.job || f.status || f.q || f.due || f.all;
     show(
@@ -483,6 +484,38 @@
         f.due ? el("span", { class: "chip" }, { over: "已超期", today: "今天到期", confirm: "待确认录用" }[f.due], el("button", { class: "x", type: "button", "aria-label": "清除筛选", onclick: () => { f.due = ""; go(); } }, "×")) : null),
       list.length ? appTable(list) : empty("暂无符合条件的申请", filtered ? [" ", el("a", { href: "#/apps" }, "清除筛选")] : null)),
     );
+  }
+
+  // ------------------------------------------------------------ 人才库 (12-28): HR all of it, a head those who chose a position of theirs
+  async function poolPage(params) {
+    const { people, all } = await api("/v1/pool");
+    const f = { unit: params.get("unit") || "", role: params.get("role") || "", q: params.get("q") || "" };
+    const mine = (p) => all || p.own;
+    const units = [...new Map(people.flatMap((x) => x.prefs.filter(mine)).map((p) => [p.deptId, p.unit])).entries()].filter(([id]) => id).sort((x, y) => x[1].localeCompare(y[1], "zh"));
+    const list = people.filter((x) => (!f.unit || x.prefs.some((p) => p.deptId === f.unit)) && (!f.role || x.prefs.some((p) => p.roleId === f.role)) && (!f.q || `${x.no} ${x.name} ${x.school} ${x.major} ${x.occupation} ${x.location}`.toLowerCase().includes(f.q.toLowerCase())));
+    const go = () => { const q = new URLSearchParams(Object.entries(f).filter(([, v]) => v)); location.hash = `#/pool${q.toString() ? "?" + q : ""}`; };
+    const roleName = f.role ? people.flatMap((x) => x.prefs).find((p) => p.roleId === f.role)?.name || "已选岗位" : "";
+    show(head("人才库", el("span", { class: "count" }, String(list.length))),
+      el("p", { class: "sub" }, all ? "本人同意保存 12 个月，到期自动删除" : "选择了本部门岗位的人。如需联系或招募，请联系人力资源与行政部"),
+      el("section", { class: "card" }, el("div", { class: "filters" },
+        el("label", {}, "部门", el("select", { onchange: (e) => { f.unit = e.target.value; go(); } }, el("option", { value: "" }, "全部部门"), units.map(([id, name]) => el("option", { value: id, selected: id === f.unit }, name)))),
+        el("label", {}, "搜索", el("input", { type: "search", value: f.q, placeholder: "姓名、学校、专业或职业", onchange: (e) => { f.q = e.target.value.trim(); go(); } })),
+        f.role ? el("span", { class: "chip" }, roleName, el("button", { class: "x", type: "button", "aria-label": "清除筛选", onclick: () => { f.role = ""; go(); } }, "×")) : null),
+      list.length ? tbl([["姓名", "id"], ["意向岗位"], ["背景"], ["每周时间", null, true], ["保存至", null, true]], list.map((x) => ({ href: `#/apps/${x.id}`, cells: [
+        [el("a", { href: `#/apps/${x.id}` }, x.name || "未填写姓名"), el("span", { class: "sub2 num" }, x.no)],
+        x.prefs.map((p) => el("span", { class: "sub2" }, `${p.name}${p.unit && !p.name.includes(p.unit) ? ` · ${p.unit}` : ""}`, p.open ? [" ", el("span", { class: "tag t-ok" }, "招募中")] : null)),
+        [[x.degree, x.school, x.major].filter(Boolean).join(" · ") || x.occupation || "—", el("span", { class: "sub2" }, x.location)],
+        x.weeklyHours != null ? `${x.weeklyHours} 小时` : "—", x.until]
+      })), "pool") : empty(people.length ? "暂无符合条件的人" : "人才库暂无人员", f.unit || f.role || f.q ? [" ", el("a", { href: "#/pool" }, "清除筛选")] : null)));
+  }
+  // On the page of one person: what HR can do.
+  function poolCard(a, pool) {
+    const m = msgLine(), want = new Set(pool.prefs.map((p) => p.roleId).filter(Boolean)), jobs = [...pool.jobs].sort((x, y) => want.has(y.roleId) - want.has(x.roleId));
+    const job = el("select", {}, el("option", { value: "" }, jobs.length ? "请选择" : "暂无招募中的岗位"), jobs.map((j) => el("option", { value: j.code }, `${j.name} · ${j.unit}${want.has(j.roleId) ? "（本人意向）" : ""}`)));
+    const send = async (b, body, ok, to) => { b.disabled = true; try { await api(`/v1/applications/${a.id}/pool`, { method: "POST", body: { ver: a.ver, ...body } }); m.say(ok); setTimeout(() => { if (to) location.hash = to; else route({ quiet: true }); }, 700); } catch (e) { m.say(errText(e), true); b.disabled = false; } };
+    const go = el("button", { class: "btn primary", type: "button", disabled: !jobs.length, onclick: () => (job.value ? send(go, { action: "recruit", job: job.value }, "已转入应聘申请") : m.say("请选择岗位", true)) }, "转入招募");
+    const del = el("button", { class: "btn danger", type: "button", onclick: () => { if (confirm(`删除 ${a.ApplicantName || a.Title} 的资料？申请和简历会在当晚彻底删除，不能恢复`)) send(del, { action: "delete" }, "已移出，资料当晚删除", "#/pool"); } }, "删除资料");
+    return el("section", { class: "card accent" }, el("h2", {}, "办理"), el("div", { class: "form" }, el("label", { class: "wide" }, "招募中的岗位", job, el("small", {}, "请先与本人确认意愿。转入后从「等待筛选」开始"))), el("div", { class: "actions" }, go, del, m));
   }
 
   // ------------------------------------------------------------ application detail
@@ -504,7 +537,8 @@
   async function appDetail(id) {
     loading();
     const d = await api(`/v1/applications/${encodeURIComponent(id)}`);
-    const a = d.application; const job = d.job; const s = job?.settings;
+    const a = d.application; const job = d.job; const s = job?.settings; const pool = d.pool;
+    if (pool) setNav("pool");
     const opts = ME.isHR || d.can.choice ? await getOptions() : null;
 
     const msg = el("p", { class: "msg", role: "status" });
@@ -512,9 +546,9 @@
 
     // --- handling
     let handle = null;
-    if (d.can.moves.length || ME.isHR) {
+    if (!pool && (d.can.moves.length || ME.isHR)) {
       const status = el("select", {}, el("option", { value: a.RecruitStatus }, `${a.RecruitStatus}（当前）`),
-        d.can.moves.filter((m) => m !== a.RecruitStatus).map((m) => el("option", { value: m }, m)));
+        d.can.moves.filter((m) => m !== a.RecruitStatus && (m !== "人才库" || a.TalentConsent)).map((m) => el("option", { value: m }, m)));
       const note = el("textarea", { rows: 3 }, a.ScreenNote || "");
       let choice = null; let adjust = null;
       if (d.can.choice) {
@@ -548,7 +582,7 @@
 
     // --- hire confirmation
     let confirmBox = null;
-    if (d.can.confirm || a.HRConfirmed || a.DeptConfirmed) {
+    if (!pool && (d.can.confirm || a.HRConfirmed || a.DeptConfirmed)) {
       const cmsg = el("p", { class: "msg", role: "status" });
       const csay = (t, bad) => { cmsg.textContent = t; cmsg.className = `msg ${bad ? "bad" : "ok"}`; };
       const post = async (body, btn) => {
@@ -652,19 +686,19 @@
     const answerFiles = d.files.filter((f) => f.type === "笔试附件");
     const files = cvFiles.length ? el("div", { class: "files" }, cvFiles.map((f) => fileButton(`${f.type || "文件"}：${f.name}`, `/v1/applications/${a.id}/files/${f.id}`)))
       : empty("暂无简历");
-    const tests = testCard(a, d, s, answerFiles);
-    const ivs = interviewCard(a, d, s);
+    const tests = pool ? null : testCard(a, d, s, answerFiles);
+    const ivs = pool ? null : interviewCard(a, d, s);
     if (waitingRound(a, d, s) || waitingTest(a, d, s)) followUp(`/v1/applications/${encodeURIComponent(id)}`);
 
     show(
-      el("p", { class: "crumb" }, el("a", { href: "#/apps" }, "应聘申请"), " / ", a.Title || ""),
+      el("p", { class: "crumb" }, pool ? el("a", { href: "#/pool" }, "人才库") : el("a", { href: "#/apps" }, "应聘申请"), " / ", a.Title || ""),
       head(a.ApplicantName || "未填写姓名", tag(a.RecruitStatus)),
-      el("p", { class: "sub" }, [a.Title, a.CurrentRole, job?.name, a.CurrentChoice, `提交于 ${fmtTime(a.SubmittedAt)}`].filter(Boolean).map((x, i) => [i ? " · " : null, el("span", {}, x)])),
+      el("p", { class: "sub" }, [a.Title, ...(pool ? [] : [a.CurrentRole, job?.name, a.CurrentChoice]), `提交于 ${fmtTime(a.SubmittedAt)}`, pool ? `保存至 ${pool.until}` : ""].filter(Boolean).map((x, i) => [i ? " · " : null, el("span", {}, x)])),
       el("div", { class: "grid2" },
         stack(
-          sideCard, handle, confirmBox, offerCard(a, d), accountCard(a, d), mailCard(a, d),
+          ...(pool ? [d.can.pool ? poolCard(a, pool) : null] : [sideCard, handle, confirmBox, offerCard(a, d), accountCard(a, d), mailCard(a, d)]),
           el("section", { class: "card" }, el("h2", {}, "申请内容"), kv([
-            ["意向岗位", [a.Pref1, a.Pref2, a.Pref3].filter(Boolean).join("、")], ["接受调剂", yes(a.AcceptAdjust)], ["招募批次", a.Batch], ["岗位类型", a.RoleType],
+            ["意向岗位", pool ? pool.prefs.map((p) => `${p.name}${p.unit && !p.name.includes(p.unit) ? `（${p.unit}）` : ""}`).join("、") : [a.Pref1, a.Pref2, a.Pref3].filter(Boolean).join("、")], ["接受调剂", yes(a.AcceptAdjust)], ["招募批次", a.Batch], ["岗位类型", a.RoleType],
             ["每周可投入时间", a.WeeklyHours != null ? `${a.WeeklyHours} 小时` : ""], ["计划服务时长", stay(a.CommitMonths)],
             ["申请动机", pre(a.Motivation)], ["作品集", a.Portfolio], ["申请备注", pre(a.Remarks)]])),
           el("section", { class: "card" }, el("h2", {}, "简历要点（AI 整理）"),
@@ -682,7 +716,7 @@
             a.Referred === "是" && a.WeeklyHours >= 7 && a.CommitMonths >= 6 && a.RecruitStatus === "等待筛选" ? el("p", { class: "note" }, "符合内推条件，可跳过简历筛选。请先向推荐人核实") : null,
             a.BirthDate || a.Gender || a.Hometown ? el("details", {}, el("summary", {}, "出生日期、性别和籍贯"), kv([["出生日期", day(a.BirthDate)], ["性别", a.Gender], ["籍贯", a.Hometown]]),
               el("p", { class: "muted small" }, "仅人力资源与行政部可见，不得用于筛选")) : null),
-          el("section", { class: "card" }, el("h2", {}, "进度"), kv([
+          pool ? null : el("section", { class: "card" }, el("h2", {}, "进度"), kv([
             ["人力跟进人", who(a.HRLead)], ["笔试、面试负责人", who(a.Assessor)], ["简历筛选截止", day(a.ScreenDue)], ["笔试截止", day(a.TestDue)],
             ["面试安排截止", day(a.InterviewDue)], ["状态更新日期", day(a.StatusDate)]])),
           a.NoticeLog ? el("section", { class: "card" }, el("h2", {}, "通知记录"), logList(a.NoticeLog)) : null,
@@ -1398,7 +1432,8 @@
       older.some((x) => x.status !== "已关闭") && !closed ? el("p", { class: "note" }, "该岗位有多份未关闭的招募，请保留一份") : null,
     ];
     show(crumb,
-      head(title, tag(j ? status : "未招募"), j?.seesApps && (live || j.counts.total) ? el("a", { class: "btn", href: `#/apps?job=${encodeURIComponent(j.code)}` }, `查看申请（${j.counts.total}）`) : null),
+      head(title, tag(j ? status : "未招募"), j?.seesApps && (live || j.counts.total) ? el("a", { class: "btn", href: `#/apps?job=${encodeURIComponent(j.code)}` }, `查看申请（${j.counts.total}）`) : null,
+        j?.counts.pool ? el("a", { class: "btn", href: `#/pool?role=${encodeURIComponent(j.roleId)}` }, `人才库（${j.counts.pool}）`) : null),
       j ? el("p", { class: "sub" }, el("span", {}, j.code), j.publicName !== title ? [" · ", el("span", {}, `官网显示为「${j.publicName}」`)] : null) : null,
       note, pub, tests, flowCard, roleBox, j ? historyCard(j) : null, olderCard, reasonBox,
       bar.length ? el("div", { class: "actions sticky" }, bar, msg, need) : null);
@@ -1533,7 +1568,7 @@
         fill(out,
           reason ? el("div", { class: "form" }, el("label", { class: "wide" }, "原因（选填）", reason)) : null,
           reason ? el("div", { class: "actions" }, el("button", { class: "btn small", onclick: () => refresh().catch((e) => say(e.message, true)) }, "刷新预览")) : null,
-          box, el("div", { class: "actions" }, send, el("small", { class: "muted" }, `收件人：${a.Email}${template === 8 ? "。发送后状态改为「已发拒信」" : ""}`)));
+          box, el("div", { class: "actions" }, send, el("small", { class: "muted" }, `收件人：${a.Email}${template === 8 ? a.TalentConsent ? "。发送后转入人才库" : "。发送后状态改为「已发拒信」" : ""}`)));
       } catch (e) { say(e.message, true); } finally { btn.disabled = false; }
     };
     const btns = kinds.map(([n, label]) => { const b = el("button", { class: "btn", onclick: () => open(n, label, b) }, label); return b; });
@@ -2104,11 +2139,12 @@
     ["home", "#/", "首页", "home", () => ME.isHR || ME.isAssessor],
     ["jobs", "#/jobs", "岗位", "jobs", () => ME.keepsJobs || ME.isAssessor],
     ["apps", "#/apps", "应聘申请", "apps", () => ME.isHR || ME.isAssessor],
+    ["pool", "#/pool", "人才库", "pool", () => ME.isHR || ME.isHead],
     ["people", "#/people", "人员", "people", () => ME.hrPeople || ME.hrRoster || ME.isHead],
     ["alumni", "#/alumni", "校友会", "alumni", () => ME.hrPeople],
   ];
   const PAGE_DATA = {
-    home: ["/v1/jobs", "/v1/applications"], jobs: ["/v1/jobs", "/v1/roles"], apps: ["/v1/jobs", "/v1/applications", "/v1/options"], people: ["/v1/people", "/v1/changes"], alumni: ["/v1/alumni"],
+    home: ["/v1/jobs", "/v1/applications"], jobs: ["/v1/jobs", "/v1/roles"], apps: ["/v1/jobs", "/v1/applications", "/v1/options"], people: ["/v1/people", "/v1/changes"], alumni: ["/v1/alumni"], pool: ["/v1/pool"],
     roles: ["/v1/jobs", "/v1/roles"],
   };
   const navEl = document.getElementById("nav");
@@ -2178,6 +2214,7 @@
       else if (parts[0] === "jobs" && parts[1] && parts[1] !== "new") await positionPage(parts[1], "");
       else if (parts[0] === "roles" && parts[1]) await positionPage("", parts[1]);
       else if (parts[0] === "jobs" || parts[0] === "roles") await positions(params, parts[1] === "new"); // #/roles was a page of its own until 12-25
+      else if (parts[0] === "pool") await poolPage(params);
       else if (parts[0] === "apps" && parts[1]) await appDetail(parts[1]);
       else if (parts[0] === "apps") await apps(params);
       else await home();

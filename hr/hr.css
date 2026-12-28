@@ -213,6 +213,8 @@ tr.link { cursor: pointer; }
   .tbl.apps th:nth-child(1) { width: 24%; } .tbl.apps th:nth-child(2) { width: 14%; } .tbl.apps th:nth-child(3) { width: 15%; }
   .tbl.apps th:nth-child(4) { width: 18%; } .tbl.apps th:nth-child(5) { width: 16%; } .tbl.apps th:nth-child(6) { width: 13%; }
   .tbl.apps td { overflow-wrap: anywhere; }
+  .tbl.pool { table-layout: fixed; } .tbl.pool td { overflow-wrap: anywhere; }
+  .tbl.pool th:nth-child(1) { width: 17%; } .tbl.pool th:nth-child(2) { width: 37%; } .tbl.pool th:nth-child(3) { width: 23%; } .tbl.pool th:nth-child(4) { width: 10%; } .tbl.pool th:nth-child(5) { width: 13%; }
 }
 tr.link:hover td.id a, tr.link:hover td.id { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 640px) {

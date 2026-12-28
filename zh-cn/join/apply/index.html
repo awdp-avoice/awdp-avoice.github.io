@@ -31,7 +31,7 @@
 </header>
 
 <main id="main">
-<link rel="stylesheet" href="../../../css/apply.css?v=3b725b1f23">
+<link rel="stylesheet" href="../../../css/apply.css?v=876f3b4479">
 <section class="ph ph--support">
   <div class="wrap ph-support">
     <h1 id="ap-form-h" data-in style="--i:0">志愿者申请表</h1>
@@ -106,6 +106,7 @@
       <div><label class="lbl" for="ap-pref1">第二志愿</label><select id="ap-pref1" name="pref1" data-ap-pref><option value=""></option></select></div>
       <div><label class="lbl" for="ap-pref2">第三志愿</label><select id="ap-pref2" name="pref2" data-ap-pref><option value=""></option></select></div>
     </div>
+    <p class="ap-note ap-pool" data-ap-pool role="status" hidden>你选的岗位目前都没有开放招募，申请会先进人才库，保存 12 个月。有合适的岗位时，我们会联系你。</p>
     <div><label class="lbl" for="ap-adjust">是否接受调剂 <i class="ap-req" aria-hidden="true">*</i></label>
       <select id="ap-adjust" name="acceptAdjust" required aria-describedby="ap-adjust-hint"><option value=""></option><option value="是">是</option><option value="否">否</option></select>
       <p class="ap-hint" id="ap-adjust-hint">志愿岗位不合适时，HR 可能推荐其他岗位，会先征求你的意见。</p></div>
@@ -132,7 +133,7 @@
     <legend>隐私</legend>
     <p class="ap-hint">你的申请由 AWDPI 英国（AWDPI United Kingdom）负责，存放在它位于英国的 Microsoft 365 中，只有人力资源与行政部和参与这次招募的人能看到。我们可能会向你填写的学校、单位或推荐人核实经历。没有录用的申请，在结果确定 6 个月后删除。</p>
     <label class="ap-check"><input type="checkbox" name="privacy" required><span><b>我已阅读<a href="../../../zh-cn/privacy/#recruitment">隐私说明中关于志愿者申请的部分</a> <i class="ap-req" aria-hidden="true">*</i></b></span></label>
-    <label class="ap-check"><input type="checkbox" name="talentPool"><span><b>如果这次没有录用，把我的资料放进人才库 12 个月，有合适的岗位时联系我</b><small>选填，不影响这次的结果。随时可以写信给 recruit@hr.awdpi.org 撤回。</small></span></label>
+    <label class="ap-check"><input type="checkbox" name="talentPool"><span><b>如果这次没有录用，把我的资料放进人才库 12 个月，有合适的岗位时联系我</b><small>选填，不影响这次的结果。人力资源与行政部和你所选岗位的部门负责人能看到。随时可以写信给 recruit@hr.awdpi.org 撤回。</small></span></label>
   </fieldset>
 
   <div class="ap-hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
@@ -144,13 +145,14 @@
 <div class="ap-done" data-ap-done hidden tabindex="-1">
   <h2 class="ap-h2">申请已提交</h2>
   <p>申请编号： <b data-ap-no></b></p>
+  <p data-ap-done-pool hidden>你的资料已进入人才库，从今天起保存 12 个月。有合适的岗位时，我们会联系你。</p>
   <p>几分钟内，你会收到 recruit@hr.awdpi.org 发来的确认邮件，没收到的话请看看垃圾邮件。有问题可以直接回复那封邮件，或写信到 <a href="mailto:recruit@hr.awdpi.org">recruit@hr.awdpi.org</a>，写上申请编号。</p>
 </div>
 
 </div></section>
 <script src="../../../js/person-form.js?v=6f582238d5" defer></script>
-<script type="application/json" id="ap-strings">{"add":"添加","aidone":"已读取，请核对下面的信息。","aimanual":{"empty":"简历里没有读到文字。可以直接提交，HR 会阅读原件。","flagged":"简历里有一段像是写给 AI 的指令，所以没有用 AI 读取。可以直接提交，HR 会阅读原件。","rate":"读取次数太多了，这次不用 AI。可以直接提交，HR 会阅读原件。","scanned":"这份简历像是扫描件，读不出文字。可以直接提交，HR 会阅读原件。","unavailable":"AI 暂时用不了。可以直接提交，HR 会阅读原件。"},"ainone":"简历里没有整理出信息。你可以自己填写，也可以直接提交。","aireading":"正在读取简历，大约需要半分钟……","applythis":"申请这个岗位","catlabel":{"experience":"经历","fields":"专业领域","languages":"语言","links":"链接","skills":"技能","tools":"工具"},"cats":[{"k":"skills","l":"技能"},{"k":"languages","l":"语言"},{"k":"experience","l":"相关经历"},{"k":"fields","l":"专业领域"},{"k":"tools","l":"会用的工具"},{"k":"links","l":"作品链接"}],"closed":"目前没有开放的岗位，暂时不能提交申请。可以先看看申请表，新的招募会发布在官网和我们的公众号上。","closederror":"岗位列表暂时打不开，现在不能提交申请。请稍后刷新页面。","deadline":"截止 {d}","err":{"adult":"需要年满 18 岁才能申请。","birthdate":"请填写正确的出生日期。","check":"有内容没填好，请刷新页面后再检查一遍。","email":"邮箱地址好像不对。","enrolyear":"请填写四位数的年份，如 2019。","file_missing":"请上传简历。","file_too_large":"文件超过 4 MB。","file_type":"只能上传 PDF 或 Word（.docx）文件。","file_unreadable":"这个文件打不开，请换一个文件。","missing":"还有 {n} 项没填好，已用红字标在下面。","name":"请填写姓名。","network":"网络连接失败，请检查网络后再试。你填的内容还在页面上。","number":"请填写 {a} 到 {b} 之间的数字。","phone":"请填写带国家区号的完整号码，如 +44 7911 123456。","portfolio":"链接需要以 http:// 或 https:// 开头。","prefs":"请至少选一个岗位。","prefs_closed":"你选的岗位已经停止招募，请刷新页面重新选择。","privacy":"请先阅读并勾选隐私说明。","privacyversion":"页面版本有误，请刷新后再提交。","rate_limited":"提交次数太多了，请一小时后再试。","required":"这一项必填。","tick":"请勾选这一项。","too_many_pages":"简历超过 10 页。","unavailable":"暂时提交不了，请稍后再试。你填的内容还在页面上。"},"fromcv":"简历原文：{q}","jobdesc":"职位描述","joblang":"语言要求","jobplus":"加分项","jobreq":"任职要求","jobterm":"考核期","level":"水平","org":"单位","perweek":"每周 {h} 小时","remove":"删除","roleserror":"岗位列表暂时打不开，请稍后刷新页面。","rolesnone":"目前没有开放的岗位。新的招募会发布在这里和我们的公众号上。","roletypes":{"成员":"成员","负责人":"负责人","顾问":"顾问"},"sending":"正在提交，请不要关闭页面……","years":"时间"}</script>
-<script src="../../../js/apply.js?v=78aee4a8ad" defer></script>
+<script type="application/json" id="ap-strings">{"add":"添加","aidone":"已读取，请核对下面的信息。","aimanual":{"empty":"简历里没有读到文字。可以直接提交，HR 会阅读原件。","flagged":"简历里有一段像是写给 AI 的指令，所以没有用 AI 读取。可以直接提交，HR 会阅读原件。","rate":"读取次数太多了，这次不用 AI。可以直接提交，HR 会阅读原件。","scanned":"这份简历像是扫描件，读不出文字。可以直接提交，HR 会阅读原件。","unavailable":"AI 暂时用不了。可以直接提交，HR 会阅读原件。"},"ainone":"简历里没有整理出信息。你可以自己填写，也可以直接提交。","aireading":"正在读取简历，大约需要半分钟……","applythis":"申请这个岗位","catlabel":{"experience":"经历","fields":"专业领域","languages":"语言","links":"链接","skills":"技能","tools":"工具"},"cats":[{"k":"skills","l":"技能"},{"k":"languages","l":"语言"},{"k":"experience","l":"相关经历"},{"k":"fields","l":"专业领域"},{"k":"tools","l":"会用的工具"},{"k":"links","l":"作品链接"}],"closed":"岗位列表暂时打不开，现在不能提交申请。请稍后刷新页面。","closederror":"岗位列表暂时打不开，现在不能提交申请。请稍后刷新页面。","closedgroup":"{g}（暂未开放）","deadline":"截止 {d}","err":{"adult":"需要年满 18 岁才能申请。","birthdate":"请填写正确的出生日期。","check":"有内容没填好，请刷新页面后再检查一遍。","email":"邮箱地址好像不对。","enrolyear":"请填写四位数的年份，如 2019。","file_missing":"请上传简历。","file_too_large":"文件超过 4 MB。","file_type":"只能上传 PDF 或 Word（.docx）文件。","file_unreadable":"这个文件打不开，请换一个文件。","missing":"还有 {n} 项没填好，已用红字标在下面。","name":"请填写姓名。","network":"网络连接失败，请检查网络后再试。你填的内容还在页面上。","number":"请填写 {a} 到 {b} 之间的数字。","phone":"请填写带国家区号的完整号码，如 +44 7911 123456。","portfolio":"链接需要以 http:// 或 https:// 开头。","prefs":"请至少选一个岗位。","prefs_closed":"你选的岗位已经停止招募，请刷新页面重新选择。","privacy":"请先阅读并勾选隐私说明。","privacyversion":"页面版本有误，请刷新后再提交。","rate_limited":"提交次数太多了，请一小时后再试。","required":"这一项必填。","talentpool":"你选的岗位暂未开放，请勾选放进人才库的那一项。","tick":"请勾选这一项。","too_many_pages":"简历超过 10 页。","unavailable":"暂时提交不了，请稍后再试。你填的内容还在页面上。"},"fromcv":"简历原文：{q}","jobdesc":"职位描述","joblang":"语言要求","jobplus":"加分项","jobreq":"任职要求","jobterm":"考核期","level":"水平","opengroup":"正在招募","org":"单位","perweek":"每周 {h} 小时","remove":"删除","roleserror":"岗位列表暂时打不开，请稍后刷新页面。","rolesnone":"目前没有正在招募的岗位。你可以先填写申请表，选你感兴趣的岗位，资料会进入人才库。","roletypes":{"成员":"成员","负责人":"负责人","顾问":"顾问"},"sending":"正在提交，请不要关闭页面……","talentpool":"把我的资料放进人才库 12 个月，有合适的岗位时联系我","talentpoolhint":"你选的岗位暂未开放，需要勾选这一项才能提交。人力资源与行政部和你所选岗位的部门负责人能看到。随时可以写信给 recruit@hr.awdpi.org 撤回。","years":"时间"}</script>
+<script src="../../../js/apply.js?v=949b303d06" defer></script>
 
 </main>
 <footer class="foot">

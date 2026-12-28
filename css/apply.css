@@ -48,7 +48,7 @@
 .ap input[type="file"] { width: 100%; padding: 14px; border: 1.5px dashed #d9c3ab; border-radius: 14px; background: var(--bg); font: 500 15px/1.4 var(--f-t); cursor: pointer; }
 .ap input[type="file"]::file-selector-button { margin-right: 14px; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 700 14px/1 var(--f-t); cursor: pointer; }
 .ap-page .ap, .ap-page .ap-done { margin-inline: auto; }
-.ap [data-ap-closed] { max-width: none; padding: 16px 20px; border-radius: 16px; background: var(--orange-t); color: var(--ink); font-weight: 600; }
+.ap [data-ap-closed], .ap .ap-pool { max-width: none; padding: 16px 20px; border-radius: 16px; background: var(--orange-t); color: var(--ink); font-weight: 600; }
 .ap fieldset:disabled input, .ap fieldset:disabled select, .ap fieldset:disabled textarea, .ap fieldset:disabled .ap-check { cursor: not-allowed; }
 .ap fieldset:disabled input:not([type="checkbox"]), .ap fieldset:disabled select, .ap fieldset:disabled textarea { background-color: var(--bg); }
 .ap button[type="submit"]:disabled { opacity: .5; cursor: not-allowed; }
