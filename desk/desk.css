@@ -209,6 +209,13 @@ code.small { font-size: 12px; overflow-wrap: anywhere; }
 .key { display: flex; align-items: center; gap: 7px; margin: 14px 0 0; font-size: 12px; color: var(--muted); }
 .key i { width: 10px; height: 10px; border-radius: 2px; background: #9c4a24; }
 .key i.rest { margin-left: 10px; }
+/* Columns that end at the same height: the last card of each takes what is left. */
+.grid.even { align-items: stretch; }
+.grid.even > * { display: flex; flex-direction: column; }
+.grid.even > * > .card { display: flex; flex-direction: column; align-items: stretch; }
+.grid.even > * > .card:last-child { flex: 1; }
+.grid.even .wheel-row { margin-block: auto; }
+.grid.even .key { margin-top: auto; padding-top: 14px; }
 .line-box { position: relative; min-height: 220px; touch-action: pan-y; }
 .line-box svg { display: block; }
 .line-box text { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }

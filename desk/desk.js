@@ -129,7 +129,7 @@
   // By the tab's key, or by the title where one page serves many things; every other page: what each page does.
   const SUPPORT = "https://support.awdpi.org/";
   const HELP = { "": "workbench-pages", reports: "reports", review: "monitoring", "review-todo": "monitoring", "review-summary": "monitoring", "review-settings": "monitoring", requests: "requests-overview", "requests-mine": "requests-overview", "requests-todo": "approving", "requests-done": "approving", "requests-records": "finance", hours: "hours", "hours-team": "hours", surveys: "surveys",
-    "me-info": "member-info", "me-job": "leaving", handover: "head-handover", training: "training", "training-dept": "training", "training-progress": "training", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", voice: "complaints", "voice-cases": "complaints", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", files: "where-files-go", assets: "it-desk", access: "permissions" };
+    "me-info": "member-info", "me-job": "leaving", handover: "head-handover", training: "training", "training-dept": "training", "training-progress": "training", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", voice: "complaints", "voice-cases": "complaints", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", "publish-social": "social-numbers", files: "where-files-go", assets: "it-desk", access: "permissions" };
   const HELP_TITLE = [[/^(生日祝福|周年回顾)$/, "wishes"], [/^报销/, "expenses"], [/^用印/, "seal"], [/^发文需求$/, "publishing"], [/^推荐信/, "recommendation"], [/^休假/, "time-off"], [/^密码库$/, "vault"], [/^外部访客$/, "guests"], [/^新建 Team$/, "chat-or-team"], [/^(共享邮箱|软件|许可证|站点访问)$/, "access-requests"], [/^(添加成员|核对信息|可能重复)$/, "adding-people"], [/^登录失败$/, "cannot-sign-in"]];
   const helpFor = (title) => HELP_TITLE.find(([re]) => re.test(String(title)))?.[1] || (CUR === "org" && HOME?.roles.unitHead ? "org-changes" : HELP[CUR]) || HELP[""];
   const helpLink = (slug, text = "说明") => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("it"), el("span", null, I18N_EN && text === "说明" ? "Help (Chinese)" : text)); // 「说明」 is a column elsewhere, with another English word
@@ -456,7 +456,7 @@
     { label: "人事工作台", icon: "hr", admin: true, href: "/hr/", see: (h) => h.roles.hr || h.roles.hrRecruit || h.roles.hrPeople || h.roles.hrRoster || h.roles.head },
     { label: "负责人交接", icon: "handover", admin: true, tabs: [["handover", "#/handover", "负责人交接", (h) => !!h.roles.handover]] },
     { label: "团队与群组", icon: "groups", admin: true, tabs: [["groups", "#/groups", "项目组", mayGroup], ["groups-lists", "#/groups/lists", "群发邮箱", mayGroup], ["reviews", "#/reviews", "成员复查", (h) => h.roles.open && (h.roles.reviews ?? (h.roles.head || h.roles.it))]] },
-    { label: "内容发布", icon: "news", admin: true, tabs: [["news", "#/news", "公告", (h) => h.roles.open && (h.roles.post ?? (h.roles.hr || h.roles.orgAdmin || h.roles.it))], ["publish-board", "#/publish/board", "发文需求", (h) => h.roles.open && h.roles.publish]] },
+    { label: "内容发布", icon: "news", admin: true, tabs: [["news", "#/news", "公告", (h) => h.roles.open && (h.roles.post ?? (h.roles.hr || h.roles.orgAdmin || h.roles.it))], ["publish-board", "#/publish/board", "发文需求", (h) => h.roles.open && h.roles.publish], ["publish-social", "#/publish/social", "社媒数据", (h) => h.roles.open && h.roles.publish]] },
     { label: "文件搜索", icon: "files", admin: true, tabs: [["files", "#/files", "文件搜索", (h) => has(h, "readers")]] },
     { label: "监测评估", icon: "goal", admin: true, tabs: [["review", "#/review", "本期进度", (h) => h.roles.open && h.roles.review], ["review-todo", "#/review/todo", "待审阅", (h) => h.roles.open && h.roles.review], ["review-summary", "#/review/summary", "汇总", (h) => h.roles.open && h.roles.review], ["review-settings", "#/review/settings", "设置", (h) => h.roles.open && h.roles.reviewSet]] },
     { label: "数据概览", icon: "board", admin: true, tabs: [["board", "#/board", "数据概览", (h) => has(h, "dashboard.view")]] },
@@ -521,7 +521,7 @@
   const PAGE_DATA = {
     home: ["/v1/desk/home"], me: ["/v1/desk/me"], people: ["/v1/desk/directory"], org: ["/v1/org"],
     requests: ["/v1/desk/requests", "/v1/desk/requests/options", "/v1/desk/approvals", "/v1/desk/tickets"], reviews: ["/v1/desk/reviews"], tenants: ["/v1/desk/tenants?basic=1", "/v1/desk/tenants"], news: ["/v1/desk/announcements"],
-    files: ["/v1/files"], access: ["/v1/access"], calendar: ["/v1/desk/events"], assets: ["/v1/desk/assets"], "requests-records": ["/v1/desk/approval-records"], groups: ["/v1/desk/groups"], board: ["/v1/desk/board"], "publish-board": ["/v1/desk/publish/board?range=all"], hours: ["/v1/desk/hours"], surveys: ["/v1/desk/surveys"], handover: ["/v1/desk/handovers"], training: ["/v1/desk/training"],
+    files: ["/v1/files"], access: ["/v1/access"], calendar: ["/v1/desk/events"], assets: ["/v1/desk/assets"], "requests-records": ["/v1/desk/approval-records"], groups: ["/v1/desk/groups"], board: ["/v1/desk/board"], "publish-board": ["/v1/desk/publish/board?range=all"], "publish-social": ["/v1/desk/publish/social?range=28"], hours: ["/v1/desk/hours"], surveys: ["/v1/desk/surveys"], handover: ["/v1/desk/handovers"], training: ["/v1/desk/training"],
   };
   const hover = (e) => { const a = e.target.closest && e.target.closest("a[data-nav]"); if (a && HOME?.roles.open) prefetch(PAGE_DATA[a.dataset.nav] || []); };
   navEl.addEventListener("mouseover", hover); navEl.addEventListener("focusin", hover); navEl.addEventListener("touchstart", hover, { passive: true });
@@ -2647,7 +2647,7 @@
   const pubRow = (x) => el("li", null, el("div", { class: "l1" }, x.link ? el("a", { href: x.link, target: "_blank", rel: "noopener noreferrer" }, x.title) : el("span", null, x.title), tag(x.state)),
     el("div", { class: "l2" }, [x.no, `期望 ${x.expected || "未填写"}`, ...x.platforms.map((p) => `${p.name}：${p.status}`)].join(" · ")));
   async function pagePublish(sub) {
-    if (sub === "board") return pagePublishBoard();
+    if (sub === "board") return pagePublishBoard(); if (sub === "social") return pagePublishSocial();
     const r = await api("/v1/desk/publish");
     const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
       r.units.length > 1 ? field("提报部门", sel("unitId", r.units.map((u) => [u.id, u.name]))) : field("提报部门", el("input", { value: r.units[0]?.name || "", disabled: true })),
@@ -2685,7 +2685,7 @@
   function lineBox(days, label) {
     const box = el("div", { class: "line-box", role: "img", "aria-label": label }); const tip = el("div", { class: "tip", hidden: true });
     const draw = () => {
-      const W = box.clientWidth; if (!W) return; const H = 220, L = 28, R = 14, T = 18, B = 26; const max = Math.max(1, ...days.map((d) => d.n)); const top = max < 4 ? max : Math.ceil(max / 4) * 4;
+      const W = box.clientWidth; if (!W) return; const H = 220, R = 14, T = 18, B = 26; const max = Math.max(1, ...days.map((d) => d.n)); const top = max < 4 ? max : Math.ceil(max / 4) * 4; const L = Math.max(28, 12 + 8 * String(top).length);
       const x = (i) => (days.length === 1 ? (L + W - R) / 2 : L + (i / (days.length - 1)) * (W - L - R)), y = (n) => T + (1 - n / top) * (H - T - B);
       const ticks = [...new Set((max < 4 ? Array.from({ length: max + 1 }, (_, i) => i) : [0, top / 4, top / 2, (top * 3) / 4, top]).map(Math.round))];
       const every = Math.max(1, Math.ceil(days.length / Math.max(2, Math.floor((W - L - R) / 62)))); const cross = svg("line", { y1: T, y2: H - B, class: "cross", visibility: "hidden" }), on = svg("circle", { r: 5, class: "pt on", visibility: "hidden" });
@@ -2718,7 +2718,7 @@
     const us = r.units.slice(0, 8), rest = r.units.slice(8).reduce((n, x) => n + x.n, 0); const cols = rest ? [...us, { name: "其他", n: rest }] : us; const um = Math.max(1, ...cols.map((x) => x.n));
     const units = cols.length ? el("ul", { class: "bars" }, cols.map((x) => el("li", null, el("span", { class: "bl" }, x.name), el("span", { class: "bt", "aria-hidden": "true" }, grow("", "width", (x.n / um) * 100)), el("b", { class: "num" }, String(x.n))))) : empty("暂无数据");
     const pts = dayPoints(r.days);
-    const best = r.titles.slice(0, 3), more = r.titles.slice(3, 8);
+    const best = r.titles.slice(0, 3), more = r.titles.slice(3, 10);
     const rank = best.length ? el("div", null, el("ol", { class: "podium" }, [1, 0, 2].filter((i) => best[i]).map((i) => el("li", { class: `m${i + 1}`, value: i + 1 }, el("b", null, String(i + 1)), el("span", null, best[i].name), el("small", { class: "num" }, String(best[i].n))))),
       more.length ? el("ol", { class: "rank", start: 4 }, more.map((x, i) => el("li", null, el("span", { class: "num" }, String(i + 4)), el("span", null, x.name), el("b", { class: "num" }, String(x.n))))) : null) : empty("暂无数据");
     const done = r.reviews.filter((x) => x.name), none = r.reviews.find((x) => !x.name)?.n || 0; const last = done.slice(-4), early = done.slice(0, -4).reduce((n, x) => n + x.n, 0);
@@ -2731,12 +2731,44 @@
       el("div", { class: "head2" }, el("label", { class: "inline" }, "期望发布时间", pick)),
       el("div", { class: "stats board" }, stat(r.total, "需求总数"), stat(r.waiting, "待审核需求数"), stat(r.planned, "已排期需求数"), stat(r.out, "已发布需求数")),
       !r.total ? card(null, empty("暂无发文需求")) : [
-        el("div", { class: "grid" }, el("div", { class: "s4" }, card(h2("需求状态分布"), wheel(r.states.map((x) => ({ ...x, color: STATE_COLOR[x.name] })), 0))),
+        el("div", { class: "grid even" }, el("div", { class: "s4" }, card(h2("需求状态分布"), wheel(r.states.map((x) => ({ ...x, color: STATE_COLOR[x.name] })), 0))),
           el("div", { class: "s4" }, card(h2("各平台发布需求分布"), plats, el("p", { class: "key" }, el("i", null), "已完成", el("i", { class: "rest" }), "未完成"))), el("div", { class: "s4" }, card(h2("责任来源需求分布"), units))),
-        el("div", { class: "grid" }, stack("s8", card(h2("期望发布时间趋势"), pts.length ? lineBox(pts, `期望发布时间从 ${pts[0].name} 到 ${r.days[r.days.length - 1].name}，每天的需求数`) : empty("暂无数据")), card(h2("审核时间分布"), wheel(review, 0.62))), el("div", { class: "s4" }, card(h2("帖子类型排行"), rank))),
+        el("div", { class: "grid even" }, stack("s8", card(h2("期望发布时间趋势"), pts.length ? lineBox(pts, `期望发布时间从 ${pts[0].name} 到 ${r.days[r.days.length - 1].name}，每天的需求数`) : empty("暂无数据")), card(h2("审核时间分布"), wheel(review, 0.62))), el("div", { class: "s4" }, card(h2("帖子类型排行"), rank))),
         card(h2("发布需求明细", r.rows.length), tbl([["需求", "id"], ["提报部门+POC"], ["期望发布", "date"], ["各平台"], ["海报"], ["特殊发布需求"], ["审核"], ["状态", "st"]], r.rows.slice(0, 200).map((x) => ({
           cells: [[x.title || "未填写", el("span", { class: "sub2" }, x.no, " · ", link(x))], x.dept, x.expected || "—", plat(x), x.poster || "—", x.special || "—", [x.reviewer || "—", x.reviewedOn ? el("span", { class: "sub2" }, x.reviewedOn) : null], tag(x.state)] }))),
           r.rows.length > 200 ? el("p", { class: "muted small" }, "仅显示最新 200 条") : null)]);
+  }
+
+  // ------------------------------------------------------------ 内容发布：社媒数据 (12-27)
+  // Our own accounts, read once a day (tools/social-stats). Instagram so far; 公众号 comes when the account is verified.
+  let SOC_RANGE = "28", SOC_SORT = "d";
+  async function pagePublishSocial() {
+    const r = await api(`/v1/desk/publish/social?range=${SOC_RANGE}`), g = r.instagram, now = g.now, nr = (n) => (n == null ? "—" : Number(n).toLocaleString("en-GB"));
+    const pick = sel("range", Object.entries(r.spans).sort(([a], [b]) => ["28", "90", "month", "last"].indexOf(a) - ["28", "90", "month", "last"].indexOf(b)), SOC_RANGE); pick.addEventListener("change", () => { SOC_RANGE = pick.value; route({ quiet: true }); });
+    const bar = [top(el("a", { class: "btn", href: `https://www.instagram.com/${encodeURIComponent(now?.user || "awdpi_global")}/`, target: "_blank", rel: "noopener noreferrer" }, "打开 Instagram")), el("div", { class: "head2" }, el("label", { class: "inline" }, "时间范围", pick), el("p", { class: "sub" }, dots("Instagram", `${r.from} 至 ${r.to}`, g.until ? `数据更新到 ${g.until}` : null)))];
+    if (!now || g.views == null) return show(bar, card(null, empty("这段时间没有数据")));
+    const stat = (n, label, sub) => el("div", { class: "stat" }, el("span", null, label), el("b", null, nr(n)), sub ? el("small", null, sub) : null);
+    const than = (k) => { const b = g.before?.[k]; if (!b) return null; const p = Math.round(((g[k] - b) / b) * 100); return p === 0 ? "与上一时段持平" : p > 0 ? `比上一时段多 ${p}%` : `比上一时段少 ${-p}%`; };
+    const change = g.gained == null ? null : g.gained > 0 ? `增加 ${nr(g.gained)}` : g.gained < 0 ? `减少 ${nr(-g.gained)}` : "没有变化";
+    const pts = dayPoints(g.series.map((x) => ({ name: x.d, n: x.views })));
+    const grow = (v) => { const i = el("i"); i.style.width = `${v}%`; return i; };
+    const names = (() => { try { return new Intl.DisplayNames([window.AWDPI_I18N?.lang === "en" ? "en" : "zh-CN"], { type: "region" }); } catch { return null; } })(), land = (k) => { try { return names?.of(k) || k; } catch { return k; } };
+    const share = (l, name) => (l?.length ? el("ul", { class: "bars" }, l.map((x) => el("li", null, el("span", { class: "bl", translate: "no" }, name(x.k)), el("span", { class: "bt", "aria-hidden": "true" }, grow((x.p / Math.max(...l.map((y) => y.p))) * 100)), el("b", { class: "num" }, `${x.p}%`)))) : empty("暂无数据"));
+    const SORT = { d: "最新发布", views: "浏览量最多", interactions: "互动最多" }, s = sel("sort", Object.entries(SORT), SOC_SORT), box = el("div"); let shown = 10;
+    const draw = () => {
+      const l = [...g.list].sort((a, b) => (SOC_SORT === "d" ? b.d.localeCompare(a.d) : (b[SOC_SORT] ?? -1) - (a[SOC_SORT] ?? -1)));
+      box.replaceChildren(...(l.length ? [tbl([["帖子", "id"], ["浏览量", "num", true], ["触达账号", "num", true], ["点赞", "num", true], ["评论", "num", true], ["收藏", "num", true], ["分享", "num", true]], l.slice(0, shown).map((x) => ({
+        cells: [[el("a", { href: x.link, target: "_blank", rel: "noopener noreferrer", translate: "no" }, x.text || "Instagram"), el("span", { class: "sub2" }, dots(x.d, x.kind))], ...["views", "reach", "likes", "comments", "saves", "shares"].map((k) => nr(x[k]))] }))),
+        l.length > shown ? el("div", { class: "actions" }, el("button", { class: "btn", type: "button", onclick: () => { shown += 50; draw(); } }, "加载更多")) : ""] : [empty("这段时间没有发布帖子")]));
+    };
+    s.addEventListener("change", () => { SOC_SORT = s.value; shown = 10; draw(); }); draw();
+    const old = Math.round((Date.parse(today()) - Date.parse(now.day)) / 864e5);
+    show(bar, old > 3 ? el("p", { class: "note bad" }, `数据已有 ${old} 天没有更新，请联系 IT`) : null,
+      el("div", { class: "stats board" }, stat(now.followers, "粉丝", change), stat(g.views, "浏览量", than("views")), stat(g.interactions, "互动", than("interactions")), stat(g.visits, "主页访问", than("visits"))),
+      card(h2("浏览量趋势"), pts.length ? lineBox(pts, `浏览量从 ${pts[0].name} 到 ${g.until}`) : empty("暂无数据")),
+      card(h2("帖子", g.list.length), el("div", { class: "filters" }, el("label", null, "排序", s)), box, el("p", { class: "muted small" }, "每条帖子显示发布至今的累计数据，最近两天的数据还会变化")),
+      el("div", { class: "grid even" }, stack("s4", card(h2("粉丝所在国家和地区"), share(now.audience.country, land))), stack("s4", card(h2("粉丝所在城市"), share(now.audience.city, (k) => k.split(",")[0]))),
+        stack("s4", card(h2("粉丝年龄"), share([...now.audience.age].sort((a, b) => a.k.localeCompare(b.k)), (k) => k)), card(h2("粉丝性别"), share(now.audience.gender, (k) => (window.AWDPI_I18N?.t ?? ((x) => x))({ F: "女性", M: "男性" }[k] || "未知"))))));
   }
 
   // ------------------------------------------------------------ 系统管理：操作日志 (12-19)
@@ -3032,7 +3064,7 @@
 
   // ------------------------------------------------------------ 月报与 OKR, 监测评估 (12-27): reports.js, read when one of its pages opens
   let REPORTS = null;
-  const reportsApp = () => (REPORTS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/reports.css?v=2" })), asset(el("script", { src: "/desk/reports.js?v=6" }))]).then(() => window.AWDPIReports({
+  const reportsApp = () => (REPORTS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/reports.css?v=2" })), asset(el("script", { src: "/desk/reports.js?v=7" }))]).then(() => window.AWDPIReports({
     el, api, call, forget, show, act, msgLine, own, tag, dots, top, card, h2, field, wide, sel, tbl, empty, check, back, head, icon, helpLink, kv, fmtTime, t: (x) => window.AWDPI_I18N?.t(x) ?? x, known: (v) => v, route: (o) => route(o), seq: () => SEQ, STALE, from: () => new URLSearchParams(location.hash.split("?")[1] || "").get("from") || "",
   })).catch((e) => { REPORTS = null; throw e; }));
   async function pageReports(id) { const seq = SEQ, r = await reportsApp(); if (seq !== SEQ) throw STALE; return r.page(id); }
@@ -3044,7 +3076,7 @@
   // The tab an address belongs to, and whether it is a page under a tab (a form, one record) rather than the tab itself.
   function whereIs([a = "", b = "", c = ""]) {
     const tab = `${a}-${b}`; const isTab = MENU.some((m) => m.tabs?.some((t) => t[0] === tab));
-    if (a === "publish") return b === "board" ? ["publish-board", false] : ["requests", true];
+    if (a === "publish") return ["board", "social"].includes(b) ? [tab, false] : ["requests", true];
     if (a === "approvals") return b === "forms" && HOME?.roles.orgAdmin ? ["forms", !!c] : ["requests", true];
     if (a === "it" || a === "letters") return ["requests", true];
     if (a === "surveys") return ["surveys", !!b];
