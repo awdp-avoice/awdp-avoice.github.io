@@ -1727,7 +1727,7 @@
             const sub = [p.netId, p.WorkAccount].filter(Boolean).join(" · ");
             return { href: `#/people/${p.id}`, cells: [[el("a", { href: `#/people/${p.id}` }, p.name || "未填写姓名"), sub ? el("span", { class: "sub2" }, sub) : null],
               p.Department || "—", roleShown(p.Role) || "—", p.PersonType || "—", p.Entity || "—",
-              te ? el("span", { class: te < t ? "due over" : te <= soon ? "due today" : "" }, te) : "—", stag(p.AccountStatus), p.unconfirmed ? el("span", { class: "tag t-warn" }, "待审批") : stag(p.PersonStatus)] };
+              te ? el("span", { class: te < t ? "due over" : te <= soon ? "due today" : "" }, te) : "—", stag(p.AccountStatus), p.unconfirmed ? el("span", { class: "tag t-warn" }, "待审批") : p.declined ? el("span", { class: "tag t-stop" }, "建档未通过") : stag(p.PersonStatus)] };
           }))
           : empty("暂无符合条件的人员", q || all || noInfo ? [" ", el("a", { href: "#/people" }, "清除筛选")] : null)));
   }
@@ -1911,7 +1911,7 @@
     }
     show(
       el("p", { class: "crumb" }, el("a", { href: "#/people" }, "人员"), " / ", p.name),
-      head(p.name || "未填写姓名", p.unconfirmed ? el("span", { class: "tag t-warn" }, "待审批") : stag(p.PersonStatus)),
+      head(p.name || "未填写姓名", p.unconfirmed ? el("span", { class: "tag t-warn" }, "待审批") : p.declined ? el("span", { class: "tag t-stop" }, "建档未通过") : stag(p.PersonStatus)),
       el("p", { class: "sub" }, [p.netId, p.Department, roleShown(p.Role), p.WorkAccount].filter(Boolean).join(" · ") || "—"),
       el("div", { class: "grid2" },
         stack(
@@ -1996,6 +1996,7 @@
     const box = el("section", { class: "card" }, el("h2", {}, "协议"), el("span", { class: "sk sk-sub" }));
     const g = p.signing;
     const m = el("p", { class: "msg", role: "status" });
+    const keys = g?.keys?.length ? g.keys : ["负责人入职协议"], named = keys.map((k) => `《${k}》`).join(""); // what the link holds (12-28)
     const lead = () => {
       if (!g && p.RoleType !== "负责人") return null;
       const rows = g ? [
@@ -2014,7 +2015,7 @@
       const end = el("input", { type: "date", value: g?.end && g.state !== "已签" ? g.end : "" });
       const label = !g || g.state === "已取消" ? "发送签署链接" : g.state === "已签" ? "重新签署" : g.state === "待发" ? "发送签署链接" : "重发签署链接";
       const send = el("button", { class: "btn primary small", type: "button", onclick: async () => {
-        if (g?.state === "已签" && !confirm("该成员已签署《负责人入职协议》。确认重新发送签署链接？")) return;
+        if (g?.state === "已签" && !confirm(`该成员已签署${named}。确认重新发送签署链接？`)) return;
         if (g?.state === "已发" && !confirm("确认重发？原签署链接将失效。")) return;
         send.disabled = true;
         try {
@@ -2029,7 +2030,7 @@
         try { await api(`/v1/people/${p.id}/signing`, { method: "POST", body: { action: "cancel" } }); route({ quiet: true }); } catch (er) { m.textContent = errText(er); m.className = "msg bad"; }
       } }, "取消签署") : null;
       return el("div", { class: "stack" },
-        el("h3", {}, "《负责人入职协议》"),
+        el("h3", {}, named),
         rows.length ? kv(rows, "cols2") : null,
         note ? el("p", { class: `note${g?.state === "待发" || g?.state === "已过期" ? " bad" : ""}` }, note) : null,
         open ? el("div", { class: "form" }, el("label", {}, "任期开始日期", start), el("label", {}, "任期结束日期", end, el("small", {}, "留空则为一年"))) : null,
