@@ -75,10 +75,10 @@
     }, ms);
   }
   // 说明 (12-25): the article of 支持中心 (support.awdpi.org) for the page that is open, as on the workbench.
-  const SUPPORT = "https://support.awdpi.org/";
+  const SUPPORT = `https://support.awdpi.org/${window.AWDPI_I18N?.lang === "en" ? "?lang=en" : ""}`;
   const HELP = { "": "workbench-pages", home: "hiring", jobs: "hiring", apps: "hiring", pool: "hiring", people: "head-duties", alumni: "alumni" }; const HELP_HR = { home: "handling-applications", apps: "handling-applications", pool: "handling-applications", people: "hr-changes" };
   const helpFor = (title) => (title === "登录失败" ? "cannot-sign-in" : title === "人事工作台" ? HELP[""] : ((ME?.isHR || (CUR === "people" ? ME?.hrPeople : ME?.hrRecruit)) && HELP_HR[CUR]) || HELP[CUR] || HELP[""]);
-  const helpLink = (slug) => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("help"), el("span", {}, window.AWDPI_I18N?.lang === "en" ? "Help (Chinese)" : "说明"));
+  const helpLink = (slug) => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("help"), el("span", {}, window.AWDPI_I18N?.lang === "en" ? "Help" : "说明"));
   const head = (title, ...right) => el("div", { class: "head" }, el("h1", {}, title), helpLink(helpFor(title)), ...right);
   const h2c = (text, n, tools) => el("h2", {}, text, n != null ? el("span", { class: "count" }, String(n)) : null, tools ? el("span", { class: "tools" }, tools) : null);
   const card = (title, ...kids) => el("section", { class: "card" }, typeof title === "string" ? el("h2", {}, title) : title, ...kids);

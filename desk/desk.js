@@ -127,12 +127,12 @@
   const stack = (cls, ...kids) => el("div", { class: `stack ${cls || ""}` }, ...kids);
   // 说明 (12-25): the article of 支持中心 (support.awdpi.org, tools/support) for the page that is open, next to its title.
   // By the tab's key, or by the title where one page serves many things; every other page: what each page does.
-  const SUPPORT = "https://support.awdpi.org/";
+  const SUPPORT = `https://support.awdpi.org/${window.AWDPI_I18N?.lang === "en" ? "?lang=en" : ""}`; // it keeps the language
   const HELP = { "": "workbench-pages", reports: "reports", review: "monitoring", "review-todo": "monitoring", "review-summary": "monitoring", "review-settings": "monitoring", requests: "requests-overview", "requests-mine": "requests-overview", "requests-todo": "approving", "requests-done": "approving", "requests-records": "finance", hours: "hours", "hours-team": "hours", surveys: "surveys",
     "me-info": "member-info", "me-job": "leaving", handover: "head-handover", training: "training", "training-dept": "training", "training-progress": "training", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", voice: "complaints", "voice-cases": "complaints", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", "publish-social": "social-numbers", files: "where-files-go", assets: "it-desk", access: "permissions" };
   const HELP_TITLE = [[/^(生日祝福|周年回顾)$/, "wishes"], [/^报销/, "expenses"], [/^用印/, "seal"], [/^发文需求$/, "publishing"], [/^推荐信/, "recommendation"], [/^休假/, "time-off"], [/^密码库$/, "vault"], [/^外部访客$/, "guests"], [/^新建 Team$/, "chat-or-team"], [/^(共享邮箱|软件|许可证|站点访问)$/, "access-requests"], [/^(添加成员|核对信息|可能重复)$/, "adding-people"], [/^登录失败$/, "cannot-sign-in"]];
   const helpFor = (title) => HELP_TITLE.find(([re]) => re.test(String(title)))?.[1] || (CUR === "org" && HOME?.roles.unitHead ? "org-changes" : HELP[CUR]) || HELP[""];
-  const helpLink = (slug, text = "说明") => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("it"), el("span", null, I18N_EN && text === "说明" ? "Help (Chinese)" : text)); // 「说明」 is a column elsewhere, with another English word
+  const helpLink = (slug, text = "说明") => el("a", { class: "help", href: `${SUPPORT}#/${slug}`, target: "_blank", rel: "noopener" }, icon("it"), el("span", null, I18N_EN && text === "说明" ? "Help" : text)); // 「说明」 is a column elsewhere, with another English word
   const head = (title, ...right) => el("div", { class: "head" }, el("h1", null, title), helpLink(helpFor(title)), ...right);
   const kv = (rows, cls) => el("dl", { class: cls ? `kv ${cls}` : "kv" },
     rows.filter(([, v]) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && !v.length)).flatMap(([k, v]) => [el("dt", null, k), el("dd", null, v)]));
