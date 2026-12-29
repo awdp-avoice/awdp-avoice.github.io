@@ -154,9 +154,17 @@ window.AWDPIReports = (H) => {
         r.log.length ? el("details", null, el("summary", null, "操作记录"), el("ul", { class: "rp-log" }, r.log.map((l) => el("li", { translate: "no" }, l.replace("T", " "))))) : null));
     }
     drawSide();
+    // What the members of the unit wrote in these months (工作记录, 12-29), to put into the field that was being typed in.
+    const mates = el("div"); let field0 = null; if (!ro) {
+      root.addEventListener("focusin", (e) => { if (e.target.matches("textarea")) field0 = e.target; });
+      const d = (x) => String(x || ""), from = `${d(r.round.from).slice(0, 7)}-01`, to = new Date(Date.UTC(Number(d(r.round.to).slice(0, 4)), Number(d(r.round.to).slice(5, 7)), 0)).toISOString().slice(0, 10);
+      api(`/v1/desk/hours/period?unit=${encodeURIComponent(r.unitId)}&from=${from}&to=${to}`).then((w) => { if (seq !== H.seq() || !w.rows.length) return; const wm = msgLine();
+        mates.append(card(null, el("details", null, el("summary", null, `成员工作记录（${w.rows.length}）`), el("p", { class: "muted small" }, "先点左边要写的栏目，再点「插入」"), wm, el("ul", { class: "rp-mates" }, w.rows.map((x) => el("li", null, el("div", null, own(x.activity), x.result ? el("small", { translate: "no" }, x.result) : null, el("small", null, dots(own(x.person), x.date))),
+          btn("插入", () => { if (!field0?.isConnected || field0.readOnly || field0.disabled) return wm.say("请先点一下要写的栏目", true); const t = `${x.activity}${x.result ? `：${x.result}` : ""}`; field0.value = [field0.value.trimEnd(), t].filter(Boolean).join("\n"); field0.dispatchEvent(new Event("input", { bubbles: true })); return wm.say("已插入"); }, "small"))))))); }).catch(() => {}); // nothing for whoever fills it in from outside the unit
+    }
     show(back(H.from() === "review" ? "监测评估" : "月报与 OKR", H.from() === "review" ? "#/review" : "#/reports"), head(r.unit), el("p", { class: "sub" }, dots(own(r.round.name), r.form.name ? H.known(r.form.name) : null)),
       r.note ? el("div", { class: "note bad" }, el("b", null, "需要修改："), own(r.note)) : null, r.can.proxy && !ro ? el("p", { class: "note" }, "你在代填这个单位的报告。提交后会注明由你代填，需由另一位同事审阅。") : null, ro ? null : el("p", { class: "note" }, "只填数量和工作情况。不要写求助者的姓名、经历或其他个案内容。"),
-      (root.append(el("div", { class: "stack" }, sections(r, { ro, changed })), el("aside", { class: "rp-side" }, side)), root));
+      (root.append(el("div", { class: "stack" }, sections(r, { ro, changed })), el("aside", { class: "rp-side" }, side, mates)), root));
     if (held && dirty) changed();
   }
 

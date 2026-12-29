@@ -118,3 +118,5 @@
 }
 @container (max-width: 520px) { .rp-line, .rp-line.kr { grid-template-columns: 2.8em minmax(0, 1fr); padding-left: 0; } .rp-line .btn { grid-column: 2; justify-self: start; } .rp-addkr { margin-left: 3.4em; } }
 @media (max-width: 760px) { .rp-block { scroll-margin-top: 64px; } } /* below the bar at the top */
+/* 工作记录 of the members, next to the report (12-29) */
+.rp-side > div + div:not(:empty) { margin-top: 12px; } .rp-mates { list-style: none; margin: 10px 0 0; padding: 0; } .rp-mates li { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 13.5px; } .rp-mates small { display: block; color: var(--muted); }

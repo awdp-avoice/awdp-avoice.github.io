@@ -128,7 +128,7 @@
   // 说明 (12-25): the article of 支持中心 (support.awdpi.org, tools/support) for the page that is open, next to its title.
   // By the tab's key, or by the title where one page serves many things; every other page: what each page does.
   const SUPPORT = `https://support.awdpi.org/${window.AWDPI_I18N?.lang === "en" ? "?lang=en" : ""}`; // it keeps the language
-  const HELP = { "": "workbench-pages", reports: "reports", review: "monitoring", "review-todo": "monitoring", "review-summary": "monitoring", "review-settings": "monitoring", requests: "requests-overview", "requests-mine": "requests-overview", "requests-todo": "approving", "requests-done": "approving", "requests-records": "finance", hours: "hours", "hours-team": "hours", surveys: "surveys",
+  const HELP = { "": "workbench-pages", reports: "reports", review: "monitoring", "review-todo": "monitoring", "review-summary": "monitoring", "review-settings": "monitoring", requests: "requests-overview", "requests-mine": "requests-overview", "requests-todo": "approving", "requests-done": "approving", "requests-records": "finance", hours: "hours", "hours-timeline": "hours", "hours-team": "hours", surveys: "surveys",
     "me-info": "member-info", adds: "referrals", "me-job": "leaving", handover: "head-handover", training: "training", "training-dept": "training", "training-progress": "training", "me-docs": "certificates", "me-access": "permissions", "me-account": "new-phone", voice: "complaints", "voice-cases": "complaints", groups: "chat-or-team", "groups-lists": "mail", reviews: "member-review", "publish-board": "publishing", "publish-social": "social-numbers", files: "where-files-go", assets: "it-desk", access: "permissions" };
   const HELP_TITLE = [[/^(生日祝福|周年回顾)$/, "wishes"], [/^报销/, "expenses"], [/^用印/, "seal"], [/^发文需求$/, "publishing"], [/^推荐信/, "recommendation"], [/^休假/, "time-off"], [/^密码库$/, "vault"], [/^外部访客$/, "guests"], [/^新建 Team$/, "chat-or-team"], [/^(共享邮箱|软件|许可证|站点访问)$/, "access-requests"], [/^(添加成员|核对信息|可能重复)$/, "adding-people"], [/^登录失败$/, "cannot-sign-in"]];
   const helpFor = (title) => HELP_TITLE.find(([re]) => re.test(String(title)))?.[1] || (CUR === "org" && HOME?.roles.unitHead ? "org-changes" : HELP[CUR]) || HELP[""];
@@ -149,6 +149,7 @@
     草稿: "wait", 待发布: "warn", 收集中: "ok", 已截止: "stop",
     待审核: "warn", 已排期: "go", 已发布: "ok", 不发布: "stop",
     待批准: "warn", 已批准: "ok", 未批准: "stop",
+    有成果: "ok", 未有成果: "stop", 已填写: "ok", 待填写: "warn", 没有安排工作: "stop", 休假免填: "wait", 当月加入: "wait", 不要求: "wait",
     新建: "new", 处理中: "go", 等待提问人: "warn", 已解决: "ok", 已关闭: "ok",
     待审批: "warn", "待 IT 审核": "warn", "待 IT 执行": "go", 执行中: "go", 已生效: "ok", 已拒绝: "stop", 已撤回: "stop", 已到期收回: "stop", 失败: "bad",
     待确认: "warn", 待生效: "go", 已执行: "ok", 待复查: "warn", 保留: "ok", 移出: "stop", 有效: "ok", 作废: "stop",
@@ -327,6 +328,7 @@
     no_owner: "该资源未设置负责人，请联系 IT。", card: "请勿填写完整卡号，填写尾号即可。", expireOn: "请填写到期日期；长期有效的，续订方式请选「没有到期」。", renewal: "请选择续订方式。", ownerEmail: "负责人邮箱格式有误。", url: "链接须以 https:// 开头。", category: "请选择分类。", audience: "请选择可见范围。", ownerUnit: "请选择你负责的部门。",
     coOwner: "请选择第二位所有者。", coOwner_guest: "所有者须有 AWDPI 正式账号，请更换。", prefix: "地址只能包含小写字母、数字和连字符，以字母开头，3 到 32 位。", name_used: "名称已被使用，请更换。", endOn: "结束日期须晚于今天，最长 3 年。", members: "请选择成员，且不超过上限。",
     expected: "期望发布时间须在今天起 1 年内。", poster: "请选择是否提供海报。", wantRed: "请选择是否发布小红书。", wantOa: "请选择是否发布公众号。", wantIns: "请选择是否发布 INS。", wantLi: "请选择是否发布 LinkedIn。",
+    workState: "请选择状态。", oldDate: "请选择今天或以前的日期。", none_twice: "本月已经提交过了。", workExtra: "请检查本部门增加的问题。", workPhoto: "图片无法读取，请重新选择。", workPhotos: "最多 3 张图片。", talkResult: "请选择沟通结果。", questions: "请检查问题：单选至少要有两个选项。",
     workDate: "日期须在最近 180 天内。", hours: "时长须为 0.5 到 24，最小单位 0.5。", hoursDay: "当天合计超过 24 小时。", activity: "请填写工作内容。",
     alumniEmail: "请填写离任后长期使用的邮箱。", alumniAgree: "加入校友会需要勾选同意。", alumniMailbox: "申请校友邮箱需要勾选同意。",
     note: "请填写原因。", purpose: "请填写用途。", title: "请填写标题。", eventStart: "请填写开始时间。", eventEnd: "结束时间须晚于开始时间，最长 60 天。", reviewOn: "复核日期有误。", other_tenant: "你的账号无法使用此共享邮箱。", team_unit_name: "与部门名称重复，请更换。", until: "有效期须晚于今天，且不超过最长期限。", acknowledged: "请勾选离任须知。",
@@ -451,7 +453,7 @@
     { label: "机构日程", icon: "calendar", tabs: [["calendar", "#/calendar", "即将开始", isOpen], ["calendar-past", "#/calendar/past", "已结束", isOpen]] },
     { label: "培训材料", icon: "training", tabs: [["training", "#/training", "组织培训", (h) => h.roles.open && h.roles.training], ["training-dept", "#/training/dept", "部门培训", (h) => h.roles.open && h.roles.training], ["training-progress", "#/training/progress", "部门进度", (h) => h.roles.open && h.roles.training && (h.roles.hr || h.roles.hrPeople)]] },
     { label: "月报与 OKR", icon: "report", tabs: [["reports", "#/reports", "月报与 OKR", (h) => h.roles.open && h.roles.reports]] },
-    { label: "志愿时长", icon: "hours", tabs: [["hours", "#/hours", "我的时长", isOpen], ["hours-team", "#/hours/team", "部门汇总", (h) => h.roles.open && h.roles.unitHead]] },
+    { label: "工作记录", icon: "hours", tabs: [["hours", "#/hours", "我的记录", isOpen], ["hours-timeline", "#/hours/timeline", "时间轴", isOpen], ["hours-team", "#/hours/team", "部门记录", (h) => h.roles.open && h.roles.workTeam]] },
     { label: "问卷和报名", icon: "survey", tabs: [["surveys", "#/surveys", "问卷和报名", (h) => h.roles.open && h.roles.surveys]] },
     { label: "投诉建议", icon: "voice", tabs: [["voice", "#/voice", "提交", (h) => h.roles.open && h.roles.voice, "Submit"], ["voice-cases", "#/voice/cases", "处理", (h) => h.roles.open && h.roles.voiceReader, "Cases"]] },
     { label: "个人中心", icon: "me", tabs: [["me", "#/me", "个人信息", isOpen], ["me-info", "#/me/info", "成员信息", isOpen], ["me-job", "#/me/job", "任职", isOpen], ["me-docs", "#/me/docs", "协议与证明", isOpen], ["me-access", "#/me/access", "权限", isOpen], ["me-account", "#/me/account", "账号设置", isOpen]] },
@@ -597,7 +599,7 @@
     if (h.leaving) return homeLeaving(h);
     const date = new Date().toLocaleDateString("zh-CN", { timeZone: "Europe/London", month: "long", day: "numeric", weekday: "short" });
     const greet = el("div", { class: "greet" }, head(`你好，${firstName(h.name)}`), el("p", { class: "sub" }, date));
-    const quick = on ? el("div", { class: "quick" }, [...(h.forms || []).slice(0, 3).map((f) => [f.name, `#/approvals/new/${f.id}`, formIcon(f.name)[0]]), ["IT 支持", "#/requests/new/it", "it"], ["登记时长", "#/hours/new", "hours"], ["全部申请", "#/requests", null]]
+    const quick = on ? el("div", { class: "quick" }, [...(h.forms || []).slice(0, 3).map((f) => [f.name, `#/approvals/new/${f.id}`, formIcon(f.name)[0]]), ["IT 支持", "#/requests/new/it", "it"], ["写工作记录", "#/hours/new", "hours"], ["全部申请", "#/requests", null]]
       .map(([label, href, ic]) => el("a", { class: "btn", href }, ic ? icon(ic) : null, label))) : null;
     const row = (t) => el("li", null, el("a", { href: t.link }, el("span", null, t.text), el("span", null, "处理")));
     const todo = on
@@ -616,7 +618,7 @@
   // ------------------------------------------------------------ 生日和加入周年的祝福 (12-26)
   // The film is drawn by celebrate.js, which is only fetched when there is one to show. Nobody but the person gets any of this.
   let FILM = null; let PLAYER = null;
-  const filmCode = () => (FILM ||= new Promise((ok, no) => { document.head.append(el("link", { rel: "stylesheet", href: "/desk/celebrate.css?v=1" }), el("script", { src: "/desk/celebrate.js?v=1", onload: () => ok(window.Celebrate), onerror: () => { FILM = null; no(new Error(ERR.network || "网络异常，请稍后重试。")); } })); }));
+  const filmCode = () => (FILM ||= new Promise((ok, no) => { document.head.append(el("link", { rel: "stylesheet", href: "/desk/celebrate.css?v=1" }), el("script", { src: "/desk/celebrate.js?v=2", onload: () => ok(window.Celebrate), onerror: () => { FILM = null; no(new Error(ERR.network || "网络异常，请稍后重试。")); } })); }));
   const inEnglish = () => window.AWDPI_I18N?.lang === "en";
   const wishTitle = (w) => (w.kind === "birthday" ? `${w.name}，生日快乐` : `${w.name}，加入 AWDPI ${w.years} 周年`);
   const wishCards = (list) => (list?.length ? el("div", { class: "wishes" }, list.map((x) => {
@@ -631,9 +633,9 @@
     if (kind === "anniversary") counts = await fetch("/desk/site-counts.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
     // Articles of the twelve months up to the day, by month.
     const from = `${Number(d.on.slice(0, 4)) - 1}${d.on.slice(4, 7)}`, articles = Object.entries(counts.articles || {}).filter(([m]) => m > from && m <= d.on.slice(0, 7)).reduce((n, [, v]) => n + v, 0);
-    const data = { name: en ? d.nameEn : d.name, joined: d.joined, today: d.on, unit: T(d.unit || ""), role: T(d.role || ""), hours: d.hours, members: d.members, countries: d.countries,
+    const data = { name: en ? d.nameEn : d.name, joined: d.joined, today: d.on, unit: T(d.unit || ""), role: T(d.role || ""), hours: d.hours, stars: d.stars || [], members: d.members, countries: d.countries,
       year: [{ n: articles, zh: "篇文章发布在官网", en: "articles on our website" }, { n: y.hours, zh: "小时志愿服务", en: "hours volunteered" }, { n: y.joined, zh: "位新同事加入", en: "new colleagues" }] };
-    show(back("首页", "#/"), head(kind === "birthday" ? "生日祝福" : "周年回顾"), box, el("p", { class: "muted small" }, "只有你能看到。不想收到，可以在", el("a", { href: "#/me/info" }, "「成员信息」"), "里关闭"));
+    show(back("首页", "#/"), head(kind === "birthday" ? "生日祝福" : "周年回顾"), box, d.stars?.length ? card(h2("这一年，你标了星的事"), el("ul", { class: "rows" }, d.stars.map((x) => el("li", null, el("div", { class: "l1" }, el("span", { translate: "no" }, x))))), el("div", { class: "actions" }, el("a", { class: "btn small", href: "#/hours/timeline" }, "看完整时间轴"))) : null, el("p", { class: "muted small" }, "只有你能看到。不想收到，可以在", el("a", { href: "#/me/info" }, "「成员信息」"), "里关闭"));
     const p = await C.mount(box, { kind, lang: en ? "en" : "zh", portrait, data, autoplay: true, words: en ? C.WORDS_EN : null }); if (seq !== SEQ) p.close(); else PLAYER = p;
   }
   // 成员信息: what one wants to get, and the last ones again.
@@ -1124,7 +1126,7 @@
     const fTerm = field("新任期结束", el("input", { name: "newTermEnd", type: "date", min: today() }));
     const fHand = field("交接人", el("input", { name: "handover", maxlength: 200 }));
     const leadNote = el("p", { class: "note wide", hidden: true }, "由上级负责人和人力资源与行政部审批。批准后系统建立交接清单，由人事指定接任人。离任后账号保留 60 天，只能用邮箱、Teams 聊天、自己的 OneDrive 和交接页");
-    const fAck = check(el("input", { type: "checkbox", name: "acknowledged" }), "离任时交还账号和资料，离任后账号停用", "wide");
+    const fAck = check(el("input", { type: "checkbox", name: "acknowledged" }), "离任时交还账号和资料，离任后账号停用", "wide"), fSave = el("p", { class: "muted small wide" }, "离任后工作台打不开。想保留时间轴，请先在「工作记录」中保存为图片或 PDF");
     // 校友会: read when the page opens; without an answer the form is simply as before.
     const joinBox = el("div", { class: "wide", hidden: true }), alBox = el("div"); let al = null, AL = null;
     const alWant = el("input", { type: "checkbox" }), effIn = el("input", { name: "effectiveDate", type: "date", min: today() });
@@ -1135,10 +1137,10 @@
     }).catch(() => {});
     const sf = el("form", { class: "form", onsubmit: (e) => e.preventDefault() },
       field("申请类型", sType), el("label", null, "生效日期", effIn, effHint), fTerm, fHand,
-      wide("原因（选填）", el("textarea", { name: "reason", rows: 3, maxlength: 2000 })), leadNote, fAck, joinBox);
+      wide("原因（选填）", el("textarea", { name: "reason", rows: 3, maxlength: 2000 })), leadNote, fAck, fSave, joinBox);
     const syncType = () => {
       const quit = sType.value === "离任";
-      fTerm.hidden = quit; fHand.hidden = !quit; fAck.hidden = !quit; joinBox.hidden = !quit || !al;
+      fTerm.hidden = quit; fHand.hidden = !quit; fAck.hidden = fSave.hidden = !quit; joinBox.hidden = !quit || !al;
       const lead = quit && HOME?.roles.unitHead && HOME.roles.handoverOn;
       effHint.textContent = lead ? "最后工作日的次日。负责人请尽量提前 4 周提出" : quit ? "最后工作日的次日" : "新任期的第一天，当天生效";
       leadNote.hidden = !lead; fHand.firstChild.textContent = lead ? "推荐的接任人（选填）" : "交接人";
@@ -1821,8 +1823,9 @@
       field("收信人（选填）", el("input", { name: "recipient", maxlength: 120, placeholder: "例如：Admissions Committee" }), "写在信的开头"), field("希望完成日期（选填）", el("input", { name: "due", type: "date", min: r.today })),
       wide("需要推荐人知道的信息（选填）", el("textarea", { name: "note", rows: 5, maxlength: 4000, placeholder: "希望重点写的经历、字数要求、项目链接等" })),
       wide("交付方式", sel("delivery", [["申请人下载", "写好后由我下载"], ["推荐人发送", "保密，由推荐人直接发送给对方"]]), "选保密后，你只能看到是否写好和是否发出，看不到内容"));
+    const from = el("div"); recordsApp().then((r2) => r2.chooser((x) => { const n = f.elements.note; n.value = [n.value.trim(), x].filter(Boolean).join("\n").slice(0, 4000); n.dispatchEvent(new Event("input", { bubbles: true })); })).then((x) => x && from.append(x)).catch(() => {});
     const go = el("button", { class: "btn primary", type: "button", onclick: () => act(go, m, async () => { const x = await api(LTR, { method: "POST", form: f, body: formData(f) }); location.hash = `#/letters/${x.id}`; return x; }, { reload: false, ok: "已提交，已邮件通知推荐人" }) }, "提交");
-    show(back(), head("推荐信"), el("div", { class: "grid" }, el("div", { class: "s8" }, card(null, f, el("div", { class: "actions" }, go, m))),
+    show(back(), head("推荐信"), el("div", { class: "grid" }, el("div", { class: "s8" }, card(null, f, from, el("div", { class: "actions" }, go, m))),
       el("div", { class: "s4" }, card(h2("流程"), el("ul", { class: "rows flow" }, ["推荐人收到邮件和待办", "推荐人写正文、签名", "系统排版，生成 PDF"].map((t, i) => el("li", null, el("div", { class: "l1" }, el("span", null, `${i + 1}. `, t)))))))));
   }
   const letterFacts = (d) => kv([["用途", el("span", { class: "pre-line" }, d.purpose)], ["语言", d.lang], ["收信人", d.recipient], ["希望完成日期", d.due], ["交付方式", d.delivery === "推荐人发送" ? "保密，由推荐人直接发送" : "申请人下载"], ["补充信息", d.note ? el("span", { class: "pre-line" }, d.note) : ""]]);
@@ -2610,23 +2613,12 @@
     const yes = el("button", { class: "btn primary small", type: "button", onclick: () => send(yes, true) }, "批量同意"), no = el("button", { class: "btn small", type: "button", onclick: () => send(no, false) }, "批量退回");
     return card(h2("志愿时长", list.length), el("div", { class: "review-list" }, box), el("div", { class: "actions" }, yes, note, no, m));
   }
-  async function pageHours(sub) {
-    const r = await api("/v1/desk/hours");
-    if (sub === "team") return show(top(), card(null, r.team.length ? tbl([["姓名", "id"], ["部门"], ["今年", null, true], ["累计", null, true]], r.team.map((t) => ({ cells: [t.person, t.unit, hoursOf(t.year), hoursOf(t.total)] }))) : empty("暂无记录")));
-    const form = (x) => {
-      const f = el("form", { class: "form", onsubmit: (e) => e.preventDefault() }, field("日期", el("input", { type: "date", name: "date", max: r.today, value: x?.date || r.today })), field("时长（小时）", el("input", { type: "number", name: "hours", min: 0.5, max: 24, step: 0.5, value: x?.hours || "" }), "最小 0.5"),
-        r.units.length > 1 ? field("服务部门", sel("unitId", r.units.map((u) => [u.id, u.name]), x?.unitId || r.units[0].id)) : el("input", { type: "hidden", name: "unitId", value: r.units[0]?.id || "" }), wide("工作内容", el("input", { name: "activity", maxlength: 250, value: x?.activity || "", placeholder: "例如：校对公众号文章" }), "请勿填写求助者信息"));
-      const m = msgLine(); const go = el("button", { class: "btn primary small", type: "button", onclick: () => act(go, m, () => { const d = formData(f); return api(x ? `/v1/desk/hours/${x.id}` : "/v1/desk/hours", { method: x ? "PATCH" : "POST", body: { ...d, hours: Number(d.hours) }, form: f }); }, { ok: "已提交" }) }, "提交");
-      const off = x ? el("button", { class: "btn small", type: "button", onclick: () => act(off, m, () => api(`/v1/desk/hours/${x.id}`, { method: "PATCH", body: { action: "withdraw" } }), { ok: "已撤回" }) }, "撤回") : null;
-      return [f, el("div", { class: "actions" }, go, off, m)];
-    };
-    const row = (x) => { const o = ["待确认", "已退回"].includes(x.status) ? opener("编辑", () => form(x)) : null; return el("li", null, el("div", { class: "l1" }, el("span", null, x.activity), el("span", { class: "num" }, hoursOf(x.hours)), tag(x.status), o?.b), el("div", { class: "l2" }, [x.date, x.unit].filter(Boolean).join(" · ")), x.note ? el("p", { class: "small" }, `原因：${x.note}`) : null, o?.box); };
-    const live = r.entries.filter((x) => x.status !== "已撤回");
-    const add = r.canAdd ? newCard("登记时长", "登记时长", () => form(null)) : null; if (sub === "new" && add) add.b.click();
-    show(top(add?.b), el("p", { class: "sub" }, "审批通过的时长计入志愿服务证明"), add?.box, r.canAdd ? null : el("p", { class: "note" }, "人员档案通过后可登记"),
-      live.length ? el("div", { class: "stats two" }, el("div", { class: "stat" }, el("span", null, "已同意"), el("b", null, hoursOf(r.total))), el("div", { class: "stat" }, el("span", null, "待审批"), el("b", null, hoursOf(r.pending)))) : null,
-      card(null, live.length ? el("ul", { class: "rows" }, live.map(row)) : empty("暂无记录")));
-  }
+  // 工作记录 (12-29): records.js, read when somebody opens it.
+  let RECORDS = null;
+  const recordsApp = () => (RECORDS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/records.css?v=1" })), asset(el("script", { src: "/desk/records.js?v=1" }))]).then(() => window.AWDPIRecords({
+    el, api, forget, refreshHome, show, act, msgLine, own, tag, dots, shown, top, card, h2, field, wide, sel, tbl, empty, back, head, kv, formData, today, addDays, EN: I18N_EN, t: (x) => window.AWDPI_I18N?.t?.(x) ?? x, route: (o) => route(o),
+  })).catch((e) => { RECORDS = null; throw e; }));
+  async function pageHours(a, b) { const seq = SEQ, r = await recordsApp(); if (seq !== SEQ) throw STALE; return r.page(a, b); }
 
   // ------------------------------------------------------------ 数据概览 (12-22): numbers only
   async function pageBoard() {
@@ -3126,7 +3118,7 @@
 
   // ------------------------------------------------------------ 月报与 OKR, 监测评估 (12-27): reports.js, read when one of its pages opens
   let REPORTS = null;
-  const reportsApp = () => (REPORTS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/reports.css?v=2" })), asset(el("script", { src: "/desk/reports.js?v=7" }))]).then(() => window.AWDPIReports({
+  const reportsApp = () => (REPORTS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/reports.css?v=3" })), asset(el("script", { src: "/desk/reports.js?v=8" }))]).then(() => window.AWDPIReports({
     el, api, call, forget, show, act, msgLine, own, tag, dots, top, card, h2, field, wide, sel, tbl, empty, check, back, head, icon, helpLink, kv, fmtTime, t: (x) => window.AWDPI_I18N?.t(x) ?? x, known: (v) => v, route: (o) => route(o), seq: () => SEQ, STALE, from: () => new URLSearchParams(location.hash.split("?")[1] || "").get("from") || "",
   })).catch((e) => { REPORTS = null; throw e; }));
   async function pageReports(id) { const seq = SEQ, r = await reportsApp(); if (seq !== SEQ) throw STALE; return r.page(id); }
@@ -3145,6 +3137,7 @@
     if (a === "voice" && b && b !== "cases") return [HOME?.roles.voiceReader ? "voice-cases" : "voice", true];
     if (a === "onboard") return ["people", true];
     if (a === "adds") return ["adds", !!b];
+    if (a === "hours" && b === "person") return ["hours-team", true];
     if (a === "wish") return ["home", true];
     if (a === "handover") return ["handover", !!b];
     if (a === "training" && b && !isTab) return ["training", true];

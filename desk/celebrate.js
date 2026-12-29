@@ -21,10 +21,10 @@
   // ------------------------------------------------------------ words
   const W = {
     zh: { wish: "先许个愿。", happy: "生日快乐", today: "今天是你来到 AWDPI 的", day: (n) => ["第", n, "天"], dot: "每个点，是其中的一天。", bye: ["祝你新的一岁", "平安、开心。"], from: "AWDPI 全体同事",
-      joined: "这一天，你加入了 AWDPI。", years: () => "周年", hours: "小时", hoursNote: "你的志愿时长", with: (n) => ["和你一起的，", `还有 ${n} 位同事。`], in: (n) => `大家在 ${n} 个国家。`, you: "你", yearTitle: "这一年，我们一起",
+      joined: "这一天，你加入了 AWDPI。", years: () => "周年", hours: "小时", hoursNote: "你的志愿时长", starsTitle: "这一年，你标了星的事", with: (n) => ["和你一起的，", `还有 ${n} 位同事。`], in: (n) => `大家在 ${n} 个国家。`, you: "你", yearTitle: "这一年，我们一起",
       thanks: "谢谢你，", stop: "。", comma: "，", org: "亚裔女性国际发展计划" },
     en: { wish: "Make a wish.", happy: "Happy birthday", today: "Today at AWDPI is your", day: (n) => ["day", n, ""], dot: "Each dot is one of them.", bye: ["Have a good year,", "and a happy one."], from: "Everyone at AWDPI",
-      joined: "The day you joined AWDPI.", years: (n) => (n === 1 ? "year" : "years"), hours: "hours", hoursNote: "You volunteered", with: (n) => ["Beside you,", `${n} colleagues.`], in: (n) => `In ${n} countries.`, you: "You", yearTitle: "This year, together",
+      joined: "The day you joined AWDPI.", years: (n) => (n === 1 ? "year" : "years"), hours: "hours", hoursNote: "You volunteered", starsTitle: "What you starred this year", with: (n) => ["Beside you,", `${n} colleagues.`], in: (n) => `In ${n} countries.`, you: "You", yearTitle: "This year, together",
       thanks: "Thank you, ", stop: ".", comma: ",", org: "Asian Women Development Plan International" },
   };
 
@@ -171,17 +171,24 @@
     const p = out3(seg(t, at + 0.3, 0.7)), hh = 84, ww = hh * im.width / im.height; g.save(); g.globalAlpha = p; g.drawImage(im, x - ww / 2, y + 40 + (1 - p) * 16, ww, hh); g.restore();
   }
 
+  // One or two lines of at most w; what does not fit ends in an ellipsis.
+  function cutTwo(g, s, size, w) {
+    const words = String(s).match(/[A-Za-z0-9.,;:!?'"()%/_-]+|\s|./gu) || [], out = [""]; for (const x of words) { const l = out.at(-1) + x; if (width(g, l, size, 700) <= w) out[out.length - 1] = l; else if (out.length === 1) out.push(x.trimStart()); else { let z = out[1]; while (z && width(g, `${z}…`, size, 700) > w) z = z.slice(0, -1); out[1] = `${z}…`; break; } }
+    return out;
+  }
+
   // ------------------------------------------------------------ 加入周年
   function anniversary(o, L, w, h) {
     const { data } = o, tall = h > w, n = daysBetween(data.joined, data.today), ys = Math.max(1, yearsBetween(data.joined, data.today)), shown = Math.min(n, 2500), total = Math.max(shown, 1100);
     const F = tall ? [360, 850, 305] : [905, 360, 300], lx = tall ? 60 : 90, lw = tall ? 600 : 500, R = rng(5);
-    const hours = Math.floor(Number(data.hours) || 0), members = Number(data.members) || 0, year = (data.year || []).filter((x) => x.n > 0).slice(0, 3);
+    const stars = (data.stars || []).slice(0, 3), hours = Math.floor(Number(data.hours) || 0), members = Number(data.members) || 0, year = (data.year || []).filter((x) => x.n > 0).slice(0, 3);
     // the scenes, one after the other
-    let c = 0; const at = {}; const scene = (k, d, on = true) => { if (on) { at[k] = c; c += d; } }; scene("first", 3.4); scene("grow", 6.2); scene("years", 4.8); scene("hours", 4.6, hours >= 10); scene("people", 5, members >= 5); scene("year", 4.8, year.length > 0); scene("thanks", 6);
+    let c = 0; const at = {}; const scene = (k, d, on = true) => { if (on) { at[k] = c; c += d; } }; scene("first", 3.4); scene("grow", 6.2); scene("years", 4.8); scene("hours", 4.6, hours >= 10); scene("stars", 3.2 + 1.3 * stars.length, stars.length > 0); scene("people", 5, members >= 5); scene("year", 4.8, year.length > 0); scene("thanks", 6);
     const dur = c, keys = Object.keys(at), until = (k) => (at[keys[keys.indexOf(k) + 1]] ?? 1e9) - 0.15;
     const yearOf = (i) => yearsBetween(data.joined, new Date(utc(data.joined) + i * 86400000).toISOString().slice(0, 10));
     const petals = flower(total, shown, ...F, [C.coral, C.blue, C.amber, C.red, C.ink], yearOf);
     const spin = (i, t, x, y, r) => { const a = Math.max(0, t - at.grow) * 0.045, s = Math.sin(a), k = Math.cos(a), dx = x - F[0], dy = y - F[1], p = i >= shown ? 0 : i ? back(clamp((t - at.grow - 0.2 - 4.2 * io2(i / shown)) / 0.35)) : 1; return [F[0] + dx * k - dy * s, F[1] + dx * s + dy * k, r * Math.max(0, p)]; };
+    const starY = (i) => (tall ? 430 : 290) + i * (tall ? 170 : 104);
     const io2 = (p) => { let a = 0, b = 1; for (let k = 0; k < 16; k++) { const m = (a + b) / 2; if (io3(m) < p) a = m; else b = m; } return (a + b) / 2; };         // when the running number reaches that day
     const forms = [{ at: 0, pts: petals, live: (i, t, x, y, r) => { if (t >= at.grow) return spin(i, t, x, y, r); if (i) return [x, y, 0]; const p = seg(t, 0.7, 1.1), b = p < 0.45 ? 1 - (p / 0.45) ** 2 : p < 0.8 ? 0.16 * Math.sin(((p - 0.45) / 0.35) * Math.PI) : 0.03 * Math.sin(((p - 0.8) / 0.2) * Math.PI); return [F[0], F[1] - b * (F[1] + 60), mix(30, r, io3(seg(t, at.grow - 0.5, 0.6)))]; } }];
     const NB = tall ? [60, 90, 600, 640] : [70, 60, 520, 600], tx = tall ? 60 : 640;     // the number first, then the word: 2 周年
@@ -190,6 +197,8 @@
       const k = Math.min(hours, total), area = tall ? [60, 560, 600, 620] : [640, 90, 550, 540], cols = Math.max(5, Math.round(Math.sqrt(k * area[2] / area[3]))), rows = Math.ceil(k / cols), s = Math.min(area[2] / cols, area[3] / rows, 64), ox = area[0] + (area[2] - s * cols) / 2, oy = area[1] + (area[3] - s * rows) / 2;
       forms.push({ at: at.hours, d: 1.1, spread: 0.7, pts: fill(total, (i) => (i < k ? [ox + (i % cols + 0.5) * s, oy + (((i / cols) | 0) + 0.5) * s, s * 0.36, i % 9 === 4 ? C.cream : i % 7 === 2 ? C.blue : C.ink] : [ox + R() * s * cols, oy + s * rows / 2, 0, C.ink])), live: (i, t, x, y, r) => [x, y, r * (1 + 0.2 * Math.max(0, Math.sin(t * 2.6 - (x + y) * 0.009)))] });
     }
+    // one big dot for each, the others in a loose band behind the words
+    if ("stars" in at) forms.push({ at: at.stars, d: 1.1, spread: 0.6, pts: fill(total, (i) => (i < stars.length ? [lx + 14, starY(i) - 14, 15, C.red] : [R() * w, (tall ? 1010 : 610) + (R() - 0.5) * (tall ? 260 : 130), 2 + R() ** 2 * 9, [C.coral, C.amber, C.blue, C.sand, C.ink][(R() * 5) | 0]])), live: (i, t, x, y, r) => (i < stars.length ? [x, y, r * (1 + 0.12 * Math.sin(t * 3 - i))] : [x, y + Math.sin(x * 0.01 + t) * 14, r]) });
     let crowd = null;
     if ("people" in at) {
       const k = Math.min(members, 150), area = tall ? [50, 560, 620, 600] : [610, 80, 610, 560], cols = Math.max(4, Math.round(Math.sqrt(k * area[2] / area[3] * 1.15))), rows = Math.ceil(k / cols), sx = Math.min(area[2] / (cols + 0.5), 96), sy = Math.min(area[3] / rows, sx * 1.2), ox = area[0] + (area[2] - sx * (cols + 0.5)) / 2, oy = area[1] + (area[3] - sy * rows) / 2, me = Math.min(k - 1, (((rows - 1) / 2) | 0) * cols + (cols >> 1)), hue = [C.coral, C.amber, C.red, "#8c5f7c", "#7fa3c4", "#e0988b"];
@@ -203,7 +212,7 @@
     forms.push({ at: at.thanks, d: 1.3, spread: 0.6, pts: o.mark ? stencil(total, ...MB, [C.coral, C.coral, C.coral, C.red], (g, bw, bh) => { const s = Math.min(bw / o.mark.width, bh / o.mark.height); g.imageSmoothingQuality = "high"; g.drawImage(o.mark, (bw - o.mark.width * s) / 2, (bh - o.mark.height * s) / 2, o.mark.width * s, o.mark.height * s); }) : petals, live: (i, t, x, y, r) => [x + Math.sin(t * 1.4 + y * 0.012) * 5, y, r] });
     const dots = makeDots(total, forms);
     const floods = [{ c: C.cream }], from = (k, x, y, col) => k in at && floods.push({ at: at[k], x, y, c: col });
-    from("years", F[0], F[1], C.blue); from("hours", w, h, C.amber); from("people", w * 0.7, h, C.cream); from("year", 0, h, C.coral); from("thanks", w / 2, h, C.cream);
+    from("years", F[0], F[1], C.blue); from("hours", w, h, C.amber); from("stars", 0, 0, C.cream); from("people", w * 0.7, h, C.cream); from("year", 0, h, C.coral); from("thanks", w / 2, h, C.cream);
     const date = (i) => new Date(utc(data.joined) + i * 86400000).toISOString().slice(0, 10).replace(/-/g, ".");
     const ty = tall ? 190 : 0;
 
@@ -223,6 +232,8 @@
       say(g, t, [data.unit, data.role].filter(Boolean).join(" · "), tx, tall ? 1082 : 500, 32, { at: a3 + 0.7, till: e3, color: C.cream, weight: 700, max: 560, step: 0.02 });
       // 4 hours
       if ("hours" in at && t > at.hours) { const a = at.hours + 0.6, e = until("hours"), s = Math.round(hours * out3(seg(t, a, 1.4))).toLocaleString("en-US"), size = Math.min(tall ? 220 : 200, lw * 0.78 / width(g, hours.toLocaleString("en-US"), 1, 900)), y = tall ? 380 : 400; say(g, t, L.hoursNote, lx, y - size * 0.78 - 34, 38, { at: a, till: e, weight: 700, max: lw }); g.save(); g.globalAlpha = seg(t, a, 0.3) * (1 - in3(seg(t, e, 0.35))); g.fillStyle = C.ink; g.font = `900 ${size}px ${FONT}`; g.fillText(s, lx, y); const ww = width(g, s, size, 900); g.font = `900 50px ${FONT}`; g.fillText(L.hours, lx + ww + 18, y); g.restore(); }
+      // what they marked themselves in their work records
+      if ("stars" in at) { const a = at.stars + 0.5, e = until("stars"), sw = w - lx * 2 - 60; say(g, t, L.starsTitle, lx, tall ? 260 : 170, tall ? 58 : 54, { at: a, till: e, max: w - 2 * lx }); stars.forEach((x, k) => { const [p, q] = cutTwo(g, x, tall ? 38 : 34, sw); say(g, t, p, lx + 50, starY(k), tall ? 38 : 34, { at: a + 0.6 + k * 1.1, till: e, weight: 700, max: sw }); if (q) say(g, t, q, lx + 50, starY(k) + (tall ? 50 : 42), tall ? 38 : 34, { at: a + 0.75 + k * 1.1, till: e, weight: 700, max: sw }); }); }
       // 5 the others
       if (crowd) { const a = at.people + 0.6, e = until("people"), [p, q] = L.with(members - 1), s = tall ? 70 : 62; say(g, t, p, lx, tall ? 250 : 320, s, { at: a, till: e, max: lw }); say(g, t, q, lx, tall ? 344 : 404, s, { at: a + 0.25, till: e, max: lw }); if (data.countries > 1) say(g, t, L.in(data.countries), lx, tall ? 420 : 474, 32, { at: a + 1.2, till: e, weight: 700, color: C.muted, max: lw });
         const [mx, my] = crowd.spots[crowd.me], b = back(seg(t, at.people + 2, 0.4)) * (1 - in3(seg(t, e, 0.3))); if (b > 0) { g.save(); g.translate(mx, my - crowd.sy * 0.2 - 10 - hop(t)); g.scale(b, b); g.font = `900 26px ${FONT}`; const ww = g.measureText(L.you).width + 30; box(g, -ww / 2, -46, ww, 42, 21, C.blue); g.beginPath(); g.moveTo(-8, -6); g.lineTo(8, -6); g.lineTo(0, 6); g.fill(); g.fillStyle = C.cream; g.textAlign = "center"; g.fillText(L.you, 0, -16); g.restore(); } }
