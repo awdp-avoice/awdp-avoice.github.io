@@ -8544,6 +8544,18 @@
                 href="https://awdpi.org/zh-cn/sexual-violence-clock/"
                 />
   </url><url>
+    <loc>https://awdpi.org/cn/</loc>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://awdpi.org/cn/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://awdpi.org/zh-cn/cn/"
+                />
+  </url><url>
     <loc>https://awdpi.org/sexual-violence-clock/method/</loc>
     <xhtml:link
                 rel="alternate"
@@ -8571,6 +8583,18 @@
     <loc>https://awdpi.org/au/privacy/</loc>
   </url><url>
     <loc>https://awdpi.org/be/privacy/</loc>
+  </url><url>
+    <loc>https://awdpi.org/cn/privacy/</loc>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://awdpi.org/cn/privacy/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://awdpi.org/zh-cn/cn/privacy/"
+                />
   </url><url>
     <loc>https://awdpi.org/uk/privacy/</loc>
   </url><url>

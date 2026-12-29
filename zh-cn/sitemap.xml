@@ -8375,6 +8375,18 @@
                 href="https://awdpi.org/zh-cn/about/"
                 />
   </url><url>
+    <loc>https://awdpi.org/zh-cn/cn/</loc>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://awdpi.org/cn/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://awdpi.org/zh-cn/cn/"
+                />
+  </url><url>
     <loc>https://awdpi.org/zh-cn/chat/</loc>
     <xhtml:link
                 rel="alternate"
@@ -8493,6 +8505,18 @@
                 rel="alternate"
                 hreflang="zh-CN"
                 href="https://awdpi.org/zh-cn/privacy/"
+                />
+  </url><url>
+    <loc>https://awdpi.org/zh-cn/cn/privacy/</loc>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://awdpi.org/cn/privacy/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://awdpi.org/zh-cn/cn/privacy/"
                 />
   </url><url>
     <loc>https://awdpi.org/zh-cn/donate/au/</loc>
