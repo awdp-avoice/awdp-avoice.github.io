@@ -399,7 +399,7 @@ main:not(.sheet) { margin: 0 auto; padding: 28px; }
 .round-booking h3 { margin: 0 0 6px; }
 .wk-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px; }
 .wk-bar label.inline { margin-left: auto; }
-.wk-grid { display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); gap: 3px; overflow-x: auto; }
+.wk-grid { display: grid; grid-template-columns: 52px repeat(7, minmax(64px, 1fr)); gap: 3px; overflow-x: auto; } /* as wide as .wk-col at least: narrower, one day lay on top of the next (12-29) */
 .wk-col { display: grid; grid-auto-rows: 24px; gap: 2px; min-width: 64px; }
 .wk-col:first-child { min-width: 0; }
 .wk-h { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; line-height: 24px; white-space: nowrap; }
