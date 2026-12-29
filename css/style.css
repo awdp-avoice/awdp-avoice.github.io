@@ -726,6 +726,15 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
 .books b { display: block; font: 600 17px/1.3 var(--f-d); }
 .books span { font-size: 14px; color: var(--muted); }
 .books .arrow { width: 38px; height: 38px; }
+/* A guide with its cover, above the list of handbooks */
+.guide { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 36px; align-items: center; margin-bottom: 12px; padding: 28px 32px 28px 28px; }
+.guide__cover { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 14px 28px -16px rgba(38, 24, 14, .5); }
+.guide__body h3 { font-size: clamp(22px, 2.2vw, 28px); }
+.guide__body p { margin-top: 12px; max-width: 40em; }
+.guide__body .guide__meta { font-size: 14.5px; color: var(--muted); }
+.guide .btn-row { margin-top: 22px; justify-content: flex-start; }
+.guide .btn small { font-size: 13px; font-weight: 500; }
+.guide .btn:hover svg { transform: translateY(3px); }
 .safety { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .safety li { background: var(--surface); border-radius: var(--r-sm); padding: 22px 24px; box-shadow: var(--shadow); font-size: 15.5px; color: var(--muted); }
 .safety b { display: block; color: var(--ink); font: 700 17px/1.3 var(--f-d); margin-bottom: 6px; }
@@ -855,6 +864,8 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
   .head { margin-bottom: 36px; }
   .head p { font-size: 17px; }
   .g2, .g3, .g4, .steps, .problems, .safety, .books, .px__items { grid-template-columns: 1fr; }
+  .guide { grid-template-columns: 1fr; gap: 22px; padding: 22px; }
+  .guide__cover { width: 168px; }
   .tstep { padding: 0 2px 4px; }
   .tstep b { display: none; }
   .tstep time { font-size: 14px; }
@@ -1522,6 +1533,7 @@ a.need:hover .need__go svg { transform: translateX(4px); }
 .hp__list a:hover { background: #fff; }
 .hp__list a:hover i { background: var(--red); color: #fff; }
 .hp__book { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-top: 18px; padding: 14px 18px; border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; box-shadow: 0 8px 20px -16px rgba(38, 24, 14, .35); transition: transform .2s var(--ease), box-shadow .2s; }
+.hp__book + .hp__book { margin-top: 10px; }
 .hp__book > i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--yellow-t); color: var(--yellow-d); }
 .hp__book > i svg { width: 22px; height: 22px; }
 .hp__book b { display: block; font: 600 17px/1.3 var(--f-d); }
