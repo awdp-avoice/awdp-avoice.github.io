@@ -90,7 +90,7 @@ window.AWDPIRecords = (H) => {
   }
 
   // ------------------------------------------------------------ 时间轴
-  const NODE = { joined: () => "加入 AWDPI", moved: (n) => `调任 ${n.a}`, added: (n) => `增加副岗位：${n.a}`, ended: (n) => `结束副岗位：${n.a}`, swapped: (n) => `主岗位改为 ${n.a}`, head: (n) => `担任负责人：${n.a}`, certificate: (n) => `获得${n.a}`, letter: (n) => `收到 ${n.a} 写的推荐信` };
+  const NODE = { joined: () => "加入 AWDPI", moved: (n) => `调任 ${n.a}`, added: (n) => `增加副岗位：${n.a}`, ended: (n) => `结束副岗位：${n.a}`, swapped: (n) => `主岗位改为 ${n.a}`, head: (n) => `担任负责人：${n.a}`, letter: (n) => `收到 ${n.a} 写的推荐信` };
   const T = (s) => H.t(s);
   const since = (from, to) => { let m = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) - (to.slice(8) < from.slice(8) ? 1 : 0); m = Math.max(0, m); const y = Math.floor(m / 12); return EN ? [y ? `${y} yr` : "", m % 12 || !y ? `${m % 12} mo` : ""].filter(Boolean).join(" ") : [y ? `${y} 年` : "", m % 12 || !y ? `${m % 12} 个月` : ""].filter(Boolean).join(" "); };
   let YEAR = "";

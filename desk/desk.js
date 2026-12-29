@@ -2615,7 +2615,7 @@
   }
   // 工作记录 (12-29): records.js, read when somebody opens it.
   let RECORDS = null;
-  const recordsApp = () => (RECORDS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/records.css?v=1" })), asset(el("script", { src: "/desk/records.js?v=1" }))]).then(() => window.AWDPIRecords({
+  const recordsApp = () => (RECORDS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/desk/records.css?v=1" })), asset(el("script", { src: "/desk/records.js?v=2" }))]).then(() => window.AWDPIRecords({
     el, api, forget, refreshHome, show, act, msgLine, own, tag, dots, shown, top, card, h2, field, wide, sel, tbl, empty, back, head, kv, formData, today, addDays, EN: I18N_EN, t: (x) => window.AWDPI_I18N?.t?.(x) ?? x, route: (o) => route(o),
   })).catch((e) => { RECORDS = null; throw e; }));
   async function pageHours(a, b) { const seq = SEQ, r = await recordsApp(); if (seq !== SEQ) throw STALE; return r.page(a, b); }
