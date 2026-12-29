@@ -171,9 +171,9 @@ window.AWDPIRoles = (() => {
   // rolesOf(unitId) → [{ id, name, kind }]; value: [{ deptId, roleId | role }] to start with. The main position is not here.
   // → { el, value(): [{ deptId, roleId }] (rows left empty are dropped), check(mainRoleId): marks what is wrong, true when fine }
   const MAX_POSTS = 5;
-  function posts(el, { units, rolesOf, value = [], max = MAX_POSTS, onChange = () => {} }) {
+  function posts(el, { units, rolesOf, value = [], max = MAX_POSTS, onChange = () => {}, labels = ["副岗位部门", "副岗位", "添加副岗位"] }) {
     const rows = []; const list = el("div", { class: "post-rows" });
-    const add = el("button", { class: "btn small", type: "button", onclick: () => { row({}, true); onChange(); } }, "添加副岗位");
+    const add = el("button", { class: "btn small", type: "button", onclick: () => { row({}, true); onChange(); } }, labels[2]);
     const opt = (v, t) => el("option", { value: v }, t);
     const label = (x) => (["负责人", "管理层"].includes(x.kind) && !x.name.includes(x.kind) ? `${x.name}（${x.kind}）` : x.name);
     const sync = () => { add.hidden = rows.length >= max; };
@@ -189,7 +189,7 @@ window.AWDPIRoles = (() => {
       dept.value = v.deptId || ""; fillRoles(v.roleId || v.role);
       const r = { dept, role };
       const gone = el("button", { class: "btn small", type: "button", onclick: () => { rows.splice(rows.indexOf(r), 1); box.remove(); sync(); onChange(); add.focus(); } }, "移除");
-      const box = el("div", { class: "post-row" }, el("label", {}, "副岗位部门", dept), el("label", {}, "副岗位", role), gone);
+      const box = el("div", { class: "post-row" }, el("label", {}, labels[0], dept), el("label", {}, labels[1], role), gone);
       dept.addEventListener("change", () => { fillRoles(); dept.classList.remove("bad-field"); onChange(); });
       role.addEventListener("change", () => { role.classList.remove("bad-field"); onChange(); });
       rows.push(r); list.append(box); sync(); if (focus) dept.focus();

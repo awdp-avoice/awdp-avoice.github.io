@@ -8390,6 +8390,18 @@
                 href="https://awdpi.org/zh-cn/about/"
                 />
   </url><url>
+    <loc>https://awdpi.org/join/positions/</loc>
+    <xhtml:link
+                rel="alternate"
+                hreflang="en"
+                href="https://awdpi.org/join/positions/"
+                />
+    <xhtml:link
+                rel="alternate"
+                hreflang="zh-CN"
+                href="https://awdpi.org/zh-cn/join/positions/"
+                />
+  </url><url>
     <loc>https://awdpi.org/avoice/</loc>
     <xhtml:link
                 rel="alternate"

@@ -1,4 +1,4 @@
-// Volunteer application: the page with the open roles (layouts/join/single.html) and the form on its own (apply.html). Talks to the recruitment API (tools/recruit-apply):
+// Volunteer application form (layouts/join/apply.html). Talks to the recruitment API (tools/recruit-apply):
 // GET /v1/jobs lists open roles, POST /v1/parse turns the CV into fields the applicant checks, POST /v1/apply submits.
 // Hugo lowercases front-matter keys, so the strings in S are read in lower case.
 // Nothing is kept in the browser: no storage, no cookies. "website" is a honeypot that people never see.
@@ -16,75 +16,38 @@
     kids.flat().forEach(c => c != null && n.append(c));
     return n;
   };
-  const rolesBox = $('[data-ap-roles]'), section = $('[data-ap-section]');
   const P = window.AWDPIPerson(form, S), { say, v, c, status } = P;
   const submit = form.querySelector('button[type="submit"]');
-  // others: positions that are not recruiting. They can be chosen too; an application with none that is goes to the talent pool.
-  let jobs = [], others = [];
+  let jobs = [];
 
-  // ---------------------------------------------------------------- roles
+  // ---------------------------------------------------------------- a role that is recruiting, or the talent pool
   const pick = (j, k) => (en && j[k + 'En']) || j[k];
-  const prefSelects = [...form.querySelectorAll('[data-ap-pref]')];
-  function renderRoles() {
-    rolesBox.textContent = '';
-    if (!jobs.length) { rolesBox.append(el('p', { class: 'ap-note', text: S.rolesnone })); return; }
-    jobs.forEach(j => {
-      const meta = [pick(j, 'department'), S.roletypes[j.roleType] || j.roleType, j.weeklyHours && (/^\d+(\.\d+)?$/.test(String(j.weeklyHours)) ? S.perweek.replace('{h}', j.weeklyHours) : String(j.weeklyHours)), j.location].filter(Boolean).join(' · ');
-      const parts = [['description', S.jobdesc], ['requirements', S.jobreq], ['plus', S.jobplus], ['languages', S.joblang], ['term', S.jobterm]]
-        .filter(([k]) => j[k]).map(([k, h]) => el('div', { class: 'ap-role__part' }, el('h4', { text: h }), el('p', { text: j[k] })));
-      const go = el('button', { type: 'button', class: 'btn btn--line ap-role__go' }, S.applythis);
-      go.addEventListener('click', () => choose(j.code));
-      rolesBox.append(el('details', { class: 'ap-role' },
-        el('summary', {}, el('span', { class: 'ap-role__t' }, el('b', { text: pick(j, 'name') }), el('small', { text: meta })),
-          j.deadline ? el('span', { class: 'ap-role__dl', text: S.deadline.replace('{d}', j.deadline.slice(0, 10)) }) : null),
-        el('div', { class: 'ap-role__body' }, parts, go)));
-    });
-  }
-  const known = code => jobs.some(j => j.code === code) || others.some(j => j.code === code);
-  function fillPrefs() {
-    const group = (label, list, text) => list.length ? el('optgroup', { label }, list.map(j => el('option', { value: j.code, text: text(j) }))) : null;
-    const name = j => { const n = pick(j, 'name'), d = pick(j, 'department'); return d && !n.includes(d) ? `${n} · ${d}` : n; };
-    const groups = [...new Set(others.map(o => o.group))];
-    prefSelects.forEach(s => {
-      const keep = s.value;
-      s.querySelectorAll('optgroup').forEach(g => g.remove());
-      [group(S.opengroup, jobs, name), ...groups.map(g => { const list = others.filter(o => o.group === g); return group(S.closedgroup.replace('{g}', pick(list[0], 'group')), list, name); })]
-        .forEach(g => g && s.append(g));
-      s.value = known(keep) ? keep : '';
-    });
-    poolState();
-  }
-  // Only positions that are not recruiting: the talent pool is then what the application is for, so it has to be ticked.
-  const poolNote = $('[data-ap-pool]', form), talent = form.elements.talentPool, talentText = talent.closest('label').querySelector('b'), talentHint = talent.closest('label').querySelector('small');
+  const prefSelects = [...form.querySelectorAll('[data-ap-pref]')], adjust = form.elements.acceptAdjust;
+  const way = $('[data-ap-way]', form), rolesPart = $('[data-ap-roles-part]', form), poolBox = $('[data-ap-pool]', form);
+  const talent = form.elements.talentPool, talentText = talent.closest('label').querySelector('b'), talentHint = talent.closest('label').querySelector('small');
   const talentWas = [talentText.textContent, talentHint.textContent];
-  function poolState() {
-    const prefs = prefSelects.map(s => s.value).filter(Boolean), pool = prefs.length > 0 && !prefs.some(x => jobs.some(j => j.code === x));
-    poolNote.hidden = !pool; talent.required = pool;
-    talentText.textContent = pool ? S.talentpool : talentWas[0]; talentHint.textContent = pool ? S.talentpoolhint : talentWas[1];
-    if (pool) talentText.append(' ', el('i', { class: 'ap-req', 'aria-hidden': 'true', text: '*' }));
-    return pool;
+  let pool = false;
+  // The talent pool has no choice of roles, and is only possible with the applicant's consent.
+  function setPool(on) {
+    pool = on; rolesPart.hidden = on; poolBox.hidden = !on; $('[data-ap-pool-none]', form).hidden = jobs.length > 0;
+    prefSelects[0].required = !on; adjust.required = !on; talent.required = on;
+    talentText.textContent = on ? S.talentpool : talentWas[0]; talentHint.textContent = on ? S.talentpoolhint : talentWas[1];
+    if (on) talentText.append(' ', el('i', { class: 'ap-req', 'aria-hidden': 'true', text: '*' }));
   }
-  prefSelects.forEach(s => s.addEventListener('change', poolState));
-  function choose(code) {
-    const vals = prefSelects.map(s => s.value);
-    if (!vals.includes(code)) { const free = prefSelects.find(s => !s.value) || prefSelects[0]; free.value = code; }
-    section.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    (prefSelects.find(s => s.value === code) || prefSelects[0]).focus({ preventScroll: true });
-  }
-  // On its own the form is always there. When the positions cannot be read it is only to be read.
+  form.querySelectorAll('[name="way"]').forEach(r => r.addEventListener('change', () => setPool(form.elements.way.value === 'pool')));
+  // When the roles cannot be read the form is only to be read.
   const closed = $('[data-ap-closed]', form);
   function close(text) {
     closed.textContent = text; closed.hidden = false; submit.disabled = true;
     form.querySelectorAll('fieldset').forEach(f => { f.disabled = true; });
   }
   fetch(api + '/v1/jobs').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then(d => {
-    jobs = Array.isArray(d.jobs) ? d.jobs : []; others = Array.isArray(d.others) ? d.others : [];
-    const any = jobs.length + others.length > 0;
-    if (rolesBox) { renderRoles(); section.hidden = !any; } else if (!any) return close(S.closed);
-    fillPrefs();
+    jobs = Array.isArray(d.jobs) ? d.jobs : [];
+    prefSelects.forEach(s => jobs.forEach(j => s.append(el('option', { value: j.code, text: `${pick(j, 'name')}${pick(j, 'department') ? ' · ' + pick(j, 'department') : ''}` }))));
+    way.hidden = !jobs.length; setPool(!jobs.length);
     const want = new URLSearchParams(location.search).get('role');
-    if (want && known(want)) { prefSelects[0].value = want; poolState(); }
-  }).catch(() => { if (!rolesBox) return close(S.closederror); rolesBox.textContent = ''; rolesBox.append(el('p', { class: 'ap-note', text: S.roleserror })); });
+    if (want && jobs.some(j => j.code === want)) prefSelects[0].value = want;
+  }).catch(() => close(S.closederror));
 
   // ---------------------------------------------------------------- CV and AI fields
   const noAI = form.elements.noAI;
@@ -155,11 +118,11 @@
     if (form.classList.contains('is-sending')) return;
     say(status, '');
     if (!P.ready()) return;
-    const prefs = [...new Set(prefSelects.map(s => s.value).filter(Boolean))];
-    const first = [...jobs, ...others].find(j => j.code === (prefs.find(x => jobs.some(o => o.code === x)) || prefs[0]));
+    const prefs = pool ? [] : [...new Set(prefSelects.map(s => s.value).filter(Boolean))];
+    const first = jobs.find(j => j.code === prefs[0]);
     const body = {
       applicant: { name: v('name'), email: v('email'), ...P.person() },
-      application: { roleType: first ? first.roleType : '', prefs, acceptAdjust: v('acceptAdjust'), motivation: v('motivation'), ...P.more() },
+      application: { roleType: first ? first.roleType : '', ...(pool ? { pool: true } : { prefs, acceptAdjust: v('acceptAdjust') }), motivation: v('motivation'), ...P.more() },
       ai: noAI.checked ? { noAI: true }
         : ai && ai.fields ? { noAI: false, fields: collectFields(), sig: ai.sig }
         : { noAI: false, flagged: !!(ai && ai.reason === 'flagged') },

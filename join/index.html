@@ -31,146 +31,33 @@
 </header>
 
 <main id="main">
-<link rel="stylesheet" href="../css/apply.css?v=876f3b4479">
+<link rel="stylesheet" href="../css/apply.css?v=1139271cd9">
 <section class="ph ph--support">
-  <div class="wrap ph-support">
+  <div class="wrap ph-support jn">
     <h1 data-in style="--i:0">Volunteer with us</h1>
-    <p class="ph-lead" data-in style="--i:1">Asian women abroad who face violence or discrimination need people who can help them find legal and psychological support. Your skills and time can help more of them. Choose a role, upload your CV and send your application.</p>
-    <p class="ap-direct" data-in style="--i:2"><a class="btn btn--main" href="../join/apply/">Go to the application form <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+    <p class="ph-lead" data-in style="--i:1">Asian women abroad who face violence or discrimination need people who can help them find legal and psychological support. Your skills and time can help more of them. Upload your CV and send your application.</p>
+    <div class="jn-roles" id="roles" data-ap-open data-in style="--i:2">
+      <h2 class="jn-h2">Open roles</h2>
+      <div class="ap-roles" data-ap-roles data-endpoint="https://crviacc5t1.execute-api.eu-north-1.amazonaws.com" data-lang="en" data-apply="/join/apply/" aria-live="polite"><p class="ap-note">Loading roles…</p></div>
+      <noscript><p class="ap-note">The list of roles and the form need JavaScript.</p></noscript>
+    </div>
+    <a class="gift" href="../join/apply/" data-in style="--i:3"><span class="gift__txt"><b class="gift__t">Join us</b><span class="gift__d" data-ap-card data-none="There are no open roles at the moment. You can join our talent pool: we will suggest roles from your CV and contact you when there is a suitable one.">Apply for one of the roles above, or join our talent pool and we will suggest roles from your CV.</span></span><span class="btn btn--main">Fill in the application form <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>
+    <a class="gift gift--plain" href="../join/positions/" data-in style="--i:4"><span class="gift__txt"><b class="gift__t">Look up all roles</b><span class="gift__d">See all our volunteer roles by department and division.</span></span><span class="btn btn--line">Search <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></a>
   </div>
 </section>
 
-<section class="section section--tight ap-steps-wrap" aria-labelledby="ap-steps-h"><div class="wrap">
-  <h2 id="ap-steps-h" class="ap-h2">How it works</h2>
-  <ol class="ap-steps">
-    <li><span class="ap-steps__n" aria-hidden="true">1</span><b>Apply</b><span>Choose one to three roles and upload your CV. You will get an e-mail confirming we have it.</span></li>
-    <li><span class="ap-steps__n" aria-hidden="true">2</span><b>Review</b><span>Our HR team reads every application.</span></li>
-    <li><span class="ap-steps__n" aria-hidden="true">3</span><b>Written task</b><span>For some roles only.</span></li>
-    <li><span class="ap-steps__n" aria-hidden="true">4</span><b>Interview</b><span>Online.</span></li>
-    <li><span class="ap-steps__n" aria-hidden="true">5</span><b>Agreement and training</b><span>Sign a volunteer agreement and complete induction training.</span></li>
+<section class="section jn-steps" aria-labelledby="ap-steps-h"><div class="wrap" data-reveal>
+  <h2 id="ap-steps-h" class="jn-h2">How it works</h2>
+  <ol class="jn-line">
+    <li><span class="jn-line__n" aria-hidden="true">1</span><b>Apply</b><span>Upload your CV and apply for an open role, or join our talent pool. You will get an e-mail confirming we have it.</span></li>
+    <li><span class="jn-line__n" aria-hidden="true">2</span><b>Review</b><span>Our HR team reads every application.</span></li>
+    <li><span class="jn-line__n" aria-hidden="true">3</span><b>Written task</b><span>For some roles only.</span></li>
+    <li><span class="jn-line__n" aria-hidden="true">4</span><b>Interview</b><span>Online.</span></li>
+    <li><span class="jn-line__n" aria-hidden="true">5</span><b>Agreement and training</b><span>Sign a volunteer agreement and complete induction training.</span></li>
   </ol>
 </div></section>
-
-<section class="section section--white" id="roles" aria-labelledby="ap-roles-h"><div class="wrap">
-  <h2 id="ap-roles-h" class="ap-h2">Open roles</h2>
-  <div class="ap-roles" data-ap-roles aria-live="polite"><p class="ap-note">Loading roles…</p></div>
-  <noscript><p class="ap-note">The list of roles and the form need JavaScript.</p></noscript>
-</div></section>
-
-<section class="section" id="apply" aria-labelledby="ap-form-h" hidden data-ap-section><div class="wrap">
-<form class="ap" data-ap-form novalidate data-endpoint="https://crviacc5t1.execute-api.eu-north-1.amazonaws.com" data-lang="en" data-privacy-version="2026-12-26">
-  <h2 id="ap-form-h" class="ap-h2">Application form</h2>
-  <p class="ap-note" data-ap-closed role="status" hidden></p>
-  <p class="ap-note">Fields marked * are required. It takes about 15 minutes.</p>
-
-  <fieldset class="ap-card">
-    <legend>Your CV</legend>
-    <div>
-      <label class="lbl" for="ap-file">Upload your CV <i class="ap-req" aria-hidden="true">*</i></label>
-      <input id="ap-file" name="file" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required aria-describedby="ap-file-hint">
-      <p class="ap-hint" id="ap-file-hint">In Chinese or English, Chinese if you have both. PDF (preferred) or Word (.docx), up to 4 MB and 10 pages. We do not need a photo, family status or religion in your CV. If the upload does not work, try a computer; if it still fails, send your name, the role and your CV to recruit@hr.awdpi.org.</p>
-    </div>
-    <label class="ap-check"><input type="checkbox" name="noAI"><span><b>Do not use AI to read my CV</b><small>This does not affect the outcome: HR will read your CV directly.</small></span></label>
-    <div class="ap-ai" data-ap-ai hidden>
-      <p class="ap-ai__status" data-ap-ai-status role="status" aria-live="polite"></p>
-      <div class="ap-ai__body" data-ap-ai-body hidden>
-        <p class="ap-hint">AI has taken the details below from your CV. They go to HR together with your CV. Please check them: remove anything wrong and add anything missing. The AI does not score you or make any decision.</p>
-        <div data-ap-cats></div>
-      </div>
-    </div>
-  </fieldset>
-
-  <fieldset class="ap-card">
-  <legend>About you</legend>
-  <div class="ap-two">
-    <div><label class="lbl" for="ap-name">Name <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-name" name="name" maxlength="100" autocomplete="name" required></div>
-    <div><label class="lbl" for="ap-email">E-mail <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-email" name="email" type="email" maxlength="254" autocomplete="email" required aria-describedby="ap-email-hint"><p class="ap-hint" id="ap-email-hint">We send results, written tasks and interview details here, so please check it.</p></div>
-    <div><label class="lbl" for="ap-phone">Phone <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-phone" name="phone" type="tel" maxlength="40" autocomplete="tel" placeholder="+44 7911 123456" required data-pf-phone aria-describedby="ap-phone-hint"><p class="ap-hint" id="ap-phone-hint">Used when you join. Include the country code, for example &#43;44 7911 123456.</p></div>
-    <div><label class="lbl" for="ap-wechat">WeChat ID <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-wechat" name="wechat" maxlength="60" autocomplete="off" required aria-describedby="ap-wechat-hint"><p class="ap-hint" id="ap-wechat-hint">If you do not use WeChat, enter “none”.</p></div>
-  </div>
-  <div><label class="lbl" for="ap-location">Country and city where you live (list all if several) <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-location" name="location" maxlength="200" required placeholder="UK, London; China, Beijing"></div>
-  <div class="ap-three">
-    <div><label class="lbl" for="ap-birth">Date of birth <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-birth" name="birthDate" type="date" min="1920-01-01" autocomplete="bday" required data-pf-birth></div>
-    <div><label class="lbl" for="ap-gender">Gender <i class="ap-req" aria-hidden="true">*</i></label><select id="ap-gender" name="gender" required><option value=""></option><option value="女">Female</option><option value="男">Male</option><option value="非二元或其他">Non-binary or other</option><option value="不便透露">Prefer not to say</option></select></div>
-    <div><label class="lbl" for="ap-hometown">Place of origin (optional)</label><input id="ap-hometown" name="hometown" maxlength="100" placeholder="For example: Anhui, China"></div>
-  </div>
-  <p class="ap-hint">We use your date of birth to check that you are 18 or over and for volunteer benefits after you join; gender and place of origin are only for our own statistics. Only HR can see these three answers, and they do not affect the outcome.</p>
-</fieldset>
-
-<fieldset class="ap-card">
-  <legend>Study and work</legend>
-  <div class="ap-two">
-    <div><label class="lbl" for="ap-degree">Highest degree (including current study) <i class="ap-req" aria-hidden="true">*</i></label><select id="ap-degree" name="degree" required><option value=""></option><option value="高中及以下">Secondary school or below</option><option value="专科">Diploma or associate degree</option><option value="本科">Bachelor&#39;s</option><option value="硕士">Master&#39;s</option><option value="博士">Doctorate</option><option value="其他">Other</option></select></div>
-    <div><label class="lbl" for="ap-enrol">Year you started that degree <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-enrol" name="enrolYear" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" placeholder="For example: 2019" required data-pf-year></div>
-    <div><label class="lbl" for="ap-school">School or university of that degree <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-school" name="school" maxlength="120" required></div>
-    <div><label class="lbl" for="ap-major">Field of study <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-major" name="major" maxlength="120" required></div>
-    <div><label class="lbl" for="ap-occupation">Currently <i class="ap-req" aria-hidden="true">*</i></label>
-      <select id="ap-occupation" name="occupation" required><option value=""></option><option value="学生">Studying</option><option value="在职">Employed</option><option value="自由职业">Self-employed</option><option value="求职中">Looking for work</option><option value="其他">Other</option></select></div>
-    <div data-pf-when="occupation=在职|自由职业" hidden><label class="lbl" for="ap-profession">Occupation <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-profession" name="profession" maxlength="50" placeholder="For example: lawyer, HR, marketing, teacher" required></div>
-    <div data-pf-when="occupation=在职" hidden><label class="lbl" for="ap-employer">Employer <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-employer" name="employer" maxlength="120" autocomplete="organization" required></div>
-    <div data-pf-when="occupation=在职|自由职业|求职中|其他" hidden><label class="lbl" for="ap-workyears">Years of work experience <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-workyears" name="workYears" type="number" min="0" max="60" step="0.5" inputmode="decimal" required></div>
-  </div>
-  <div><label class="lbl" for="ap-former">Have you worked with AWDPI or Avoice before? <i class="ap-req" aria-hidden="true">*</i></label><select id="ap-former" name="formerMember" required><option value=""></option><option value="是">Yes</option><option value="否">No</option></select></div>
-  <div data-pf-when="formerMember=是" hidden><label class="lbl" for="ap-pastrole">Your role then <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-pastrole" name="pastRole" maxlength="120" required></div>
-  <div data-pf-when="formerMember=是" hidden><label class="lbl" for="ap-pastwork">What you took part in and contributed <i class="ap-req" aria-hidden="true">*</i></label><textarea id="ap-pastwork" name="pastWork" maxlength="2000" class="ap-short" required></textarea></div>
-</fieldset>
-
-
-  <fieldset class="ap-card">
-    <legend>Roles</legend>
-    
-    <div class="ap-three">
-      <div><label class="lbl" for="ap-pref0">First choice <i class="ap-req" aria-hidden="true">*</i></label><select id="ap-pref0" name="pref0" data-ap-pref required><option value=""></option></select></div>
-      <div><label class="lbl" for="ap-pref1">Second choice</label><select id="ap-pref1" name="pref1" data-ap-pref><option value=""></option></select></div>
-      <div><label class="lbl" for="ap-pref2">Third choice</label><select id="ap-pref2" name="pref2" data-ap-pref><option value=""></option></select></div>
-    </div>
-    <p class="ap-note ap-pool" data-ap-pool role="status" hidden>None of the roles you chose is open at the moment. Your application will go into our talent pool for 12 months, and we will contact you when there is a suitable role.</p>
-    <div><label class="lbl" for="ap-adjust">Are you open to other roles? <i class="ap-req" aria-hidden="true">*</i></label>
-      <select id="ap-adjust" name="acceptAdjust" required aria-describedby="ap-adjust-hint"><option value=""></option><option value="是">Yes</option><option value="否">No</option></select>
-      <p class="ap-hint" id="ap-adjust-hint">If your choices are not a good fit, HR may suggest another role. We will ask you first.</p></div>
-    <div class="ap-two">
-  <div><label class="lbl" for="ap-hours">Hours a week you can give <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-hours" name="weeklyHours" type="number" min="1" max="80" step="1" inputmode="numeric" required aria-describedby="ap-hours-hint"><p class="ap-hint" id="ap-hours-hint">There is no strict minimum; we hope you can take part steadily.</p></div>
-  <div><label class="lbl" for="ap-months">Months you plan to stay, at least <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-months" name="commitMonths" type="number" min="1" max="120" step="1" inputmode="numeric" required aria-describedby="ap-months-hint"><p class="ap-hint" id="ap-months-hint">It takes time to learn the work and settle in, so we hope for 6 months or more. Less than 6 months is recorded as short-term.</p></div>
-</div>
-
-    <div><label class="lbl" for="ap-motivation">Why do you want to apply? <i class="ap-req" aria-hidden="true">*</i></label><textarea id="ap-motivation" name="motivation" maxlength="4000" required aria-describedby="ap-motivation-hint"></textarea><p class="ap-hint" id="ap-motivation-hint">Tell us why you want to join, what you would like to do and what you can bring, including relevant background and experience.</p></div>
-    <div><label class="lbl" for="ap-portfolio">Link to a portfolio or other files (optional)</label><input id="ap-portfolio" name="portfolio" type="url" maxlength="245" placeholder="https://"></div>
-<div class="ap-two">
-  <div><label class="lbl" for="ap-channel">Where did you hear about this?</label>
-    <select id="ap-channel" name="channel"><option value=""></option><option value="官网">This website</option><option value="小红书">Xiaohongshu (RED)</option><option value="AWDPI公众号">AWDPI WeChat account</option><option value="Avoice公众号">Avoice WeChat account</option><option value="其他公众号">Another WeChat account</option><option value="内部成员介绍">An AWDPI member</option><option value="AWDPI或Avoice社群">AWDPI or Avoice community group</option><option value="留学生微信群">International students&#39; WeChat group</option><option value="其他微信群">Another WeChat group</option><option value="领英">LinkedIn</option><option value="其他志愿者组织">Another volunteer organisation</option><option value="其他">Other</option></select></div>
-  <div><label class="lbl" for="ap-referred">Has an AWDPI member or partner referred you? <i class="ap-req" aria-hidden="true">*</i></label>
-    <select id="ap-referred" name="referred" required aria-describedby="ap-referred-hint"><option value=""></option><option value="是">Yes</option><option value="否">No</option></select></div>
-</div>
-<p class="ap-hint" id="ap-referred-hint">If you have a referral and can give at least 7 hours a week for at least 6 months, you skip the CV review and go straight to the written task or interview.</p>
-<div data-pf-when="referred=是" hidden><label class="lbl" for="ap-referrer">Name of the person who referred you <i class="ap-req" aria-hidden="true">*</i></label><input id="ap-referrer" name="referrer" maxlength="100" required></div>
-<div><label class="lbl" for="ap-remarks">Anything else you would like us to know (optional)</label><textarea id="ap-remarks" name="remarks" maxlength="2000" class="ap-short"></textarea></div>
-
-  </fieldset>
-
-  <fieldset class="ap-card">
-    <legend>Privacy</legend>
-    <p class="ap-hint">Your application is handled by AWDPI United Kingdom and stored in its Microsoft 365 in the United Kingdom. Only the HR team and the people involved in this recruitment can see it. We may check the experience you list with the school, employer or referrer you name. If you are not offered a role, your application is deleted 6 months after the decision.</p>
-    <label class="ap-check"><input type="checkbox" name="privacy" required><span><b>I have read <a href="../privacy/#recruitment">the section of the privacy page on applying to volunteer</a> <i class="ap-req" aria-hidden="true">*</i></b></span></label>
-    <label class="ap-check"><input type="checkbox" name="talentPool"><span><b>If I am not offered a role this time, keep my details in the talent pool for 12 months and contact me about suitable roles</b><small>Optional, and it does not affect this application. Human Resources and the heads of the departments you chose can see it. You can withdraw at any time by writing to recruit@hr.awdpi.org.</small></span></label>
-  </fieldset>
-
-  <div class="ap-hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
-  <div class="ap-send">
-    <button class="btn btn--main" type="submit">Send application <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <p class="ap-status" data-ap-status role="status" aria-live="polite"></p>
-  </div>
-</form>
-<div class="ap-done" data-ap-done hidden tabindex="-1">
-  <h2 class="ap-h2">Application sent</h2>
-  <p>Application number: <b data-ap-no></b></p>
-  <p data-ap-done-pool hidden>Your details are now in our talent pool for 12 months from today. We will contact you when there is a suitable role.</p>
-  <p>Within a few minutes you will get an e-mail from recruit@hr.awdpi.org confirming that we have it. If you cannot find it, check your spam folder. For questions, reply to that e-mail or write to <a href="mailto:recruit@hr.awdpi.org">recruit@hr.awdpi.org</a> with your application number.</p>
-</div>
-
-</div></section>
-<script src="../js/person-form.js?v=6f582238d5" defer></script>
-<script type="application/json" id="ap-strings">{"add":"Add","aidone":"Done. Please check the details below.","aimanual":{"empty":"No text was found in your CV. You can still send it: HR will read the original.","flagged":"Your CV contains text that looks like instructions to an AI, so AI was not used. You can still send it: HR will read the original.","rate":"Too many CVs were read from this connection, so AI was not used this time. You can still send your application: HR will read your CV.","scanned":"This CV looks like a scan, so no text could be read. You can still send it: HR will read the original.","unavailable":"The AI is not available right now. You can still send your application: HR will read your CV."},"ainone":"No details were found in your CV. You can add them yourself or just send your application.","aireading":"Reading your CV. This takes about half a minute…","applythis":"Apply for this role","catlabel":{"experience":"Role","fields":"Field","languages":"Language","links":"Link","skills":"Skill","tools":"Tool"},"cats":[{"k":"skills","l":"Skills"},{"k":"languages","l":"Languages"},{"k":"experience","l":"Relevant experience"},{"k":"fields","l":"Fields"},{"k":"tools","l":"Tools"},{"k":"links","l":"Links to your work"}],"closedgroup":"{g} (not open yet)","deadline":"Closes {d}","err":{"adult":"You need to be 18 or over to apply.","birthdate":"Please enter a valid date of birth.","check":"Something is not filled in correctly. Please reload the page and check again.","email":"Please check your e-mail address.","enrolyear":"Please enter a four-digit year, for example 2019.","file_missing":"Please upload your CV.","file_too_large":"The file is larger than 4 MB.","file_type":"Only PDF or Word (.docx) files can be uploaded.","file_unreadable":"This file cannot be opened. Please try another file.","missing":"{n} item(s) still need your attention. They are marked in red below.","name":"Please enter your name.","network":"No connection. Please check your network and try again; what you entered is still on the page.","number":"Please enter a number from {a} to {b}.","phone":"Please enter the full number with its country code, for example +44 7911 123456.","portfolio":"The link needs to start with http:// or https://.","prefs":"Please choose at least one role.","prefs_closed":"A role you chose has closed. Please reload the page and choose again.","privacy":"Please read the privacy section and tick the box.","privacyversion":"Please reload the page and send it again.","rate_limited":"Too many applications from this connection. Please try again in an hour.","required":"This field is required.","talentpool":"The roles you chose are not open yet. Please tick the talent pool box.","tick":"Please tick this box.","too_many_pages":"The CV is longer than 10 pages.","unavailable":"Your application could not be sent right now. Please try again later; what you entered is still on the page."},"fromcv":"From your CV: {q}","jobdesc":"About the role","joblang":"Languages","jobplus":"Nice to have","jobreq":"What you need","jobterm":"Probation","level":"Level","opengroup":"Open now","org":"Organisation","perweek":"{h} hours a week","remove":"Remove","roleserror":"The list of roles cannot be loaded right now. Please reload the page later.","rolesnone":"There are no open roles at the moment. You can still fill in the form and choose the roles you are interested in; your details will go into our talent pool.","roletypes":{"成员":"Member","负责人":"Lead","顾问":"Adviser"},"sending":"Sending. Please keep this page open…","talentpool":"Keep my details in the talent pool for 12 months and contact me about suitable roles","talentpoolhint":"The roles you chose are not open yet, so please tick this box to send your application. Human Resources and the heads of the departments you chose can see it. You can withdraw at any time by writing to recruit@hr.awdpi.org.","years":"When"}</script>
-<script src="../js/apply.js?v=949b303d06" defer></script>
+<script type="application/json" id="ap-strings">{"add":"Add","aidone":"Done. Please check the details below.","aimanual":{"empty":"No text was found in your CV. You can still send it: HR will read the original.","flagged":"Your CV contains text that looks like instructions to an AI, so AI was not used. You can still send it: HR will read the original.","rate":"Too many CVs were read from this connection, so AI was not used this time. You can still send your application: HR will read your CV.","scanned":"This CV looks like a scan, so no text could be read. You can still send it: HR will read the original.","unavailable":"The AI is not available right now. You can still send your application: HR will read your CV."},"ainone":"No details were found in your CV. You can add them yourself or just send your application.","aireading":"Reading your CV. This takes about half a minute…","applythis":"Apply for this role","catlabel":{"experience":"Role","fields":"Field","languages":"Language","links":"Link","skills":"Skill","tools":"Tool"},"cats":[{"k":"skills","l":"Skills"},{"k":"languages","l":"Languages"},{"k":"experience","l":"Relevant experience"},{"k":"fields","l":"Fields"},{"k":"tools","l":"Tools"},{"k":"links","l":"Links to your work"}],"deadline":"Closes {d}","err":{"adult":"You need to be 18 or over to apply.","birthdate":"Please enter a valid date of birth.","check":"Something is not filled in correctly. Please reload the page and check again.","email":"Please check your e-mail address.","enrolyear":"Please enter a four-digit year, for example 2019.","file_missing":"Please upload your CV.","file_too_large":"The file is larger than 4 MB.","file_type":"Only PDF or Word (.docx) files can be uploaded.","file_unreadable":"This file cannot be opened. Please try another file.","missing":"{n} item(s) still need your attention. They are marked in red below.","name":"Please enter your name.","network":"No connection. Please check your network and try again; what you entered is still on the page.","number":"Please enter a number from {a} to {b}.","phone":"Please enter the full number with its country code, for example +44 7911 123456.","portfolio":"The link needs to start with http:// or https://.","prefs":"Please choose at least one role.","prefs_closed":"A role you chose has closed. Please reload the page and choose again.","privacy":"Please read the privacy section and tick the box.","privacyversion":"Please reload the page and send it again.","rate_limited":"Too many applications from this connection. Please try again in an hour.","required":"This field is required.","talentpool":"To join the talent pool, please tick the talent pool box.","tick":"Please tick this box.","too_many_pages":"The CV is longer than 10 pages.","unavailable":"Your application could not be sent right now. Please try again later; what you entered is still on the page."},"found":"{n} roles","fromcv":"From your CV: {q}","isopen":"Open","jobdesc":"About the role","joblang":"Languages","jobplus":"Nice to have","jobreq":"What you need","jobterm":"Probation","level":"Level","notopen":"Not open yet","org":"Organisation","perweek":"{h} hours a week","poolask":"Roles that are not open yet cannot be applied for directly.","poolgo":"Fill in the form to join the talent pool","remove":"Remove","roleserror":"The list of roles cannot be loaded right now. Please reload the page later.","roletypes":{"成员":"Member","负责人":"Lead","顾问":"Adviser"},"sending":"Sending. Please keep this page open…","talentpool":"Keep my details in the talent pool for 12 months and contact me about suitable roles","talentpoolhint":"Joining the talent pool needs this box to be ticked. Human Resources and the heads of the departments of the suggested roles can see your details. You can withdraw at any time by writing to recruit@hr.awdpi.org.","years":"When"}</script>
+<script src="../js/positions.js?v=eca97af1d3" defer></script>
 
 </main>
 <footer class="foot">
