@@ -239,7 +239,7 @@
     round_done: "该轮面试已有结果。", no_scheduler: "该轮面试尚未指定安排人。",
     certificate_unavailable: "证明服务暂时无法连接，请稍后重试。", certificate_void: "该证明已作废。",
     mgmt_admin_only: "「管理层」岗位只能由超级管理员新建、修改或审批。",
-    incomplete: "资料不全，请补充标红的字段。", after_publish: "岗位已发布，笔试和面试安排由人力资源与行政部修改。", job_exists: "该岗位已有一份招募，请刷新页面。", job_closed: "招募已关闭，不能修改。",
+    incomplete: "资料不全，请补充标红的字段。", after_publish: "岗位已发布，笔试和面试安排由人力资源与行政部修改。", job_exists: "该岗位已有一份招募，请刷新页面。", job_closed: "招募已关闭，不能修改。", job_full: "已招满，请先调高招募人数，再恢复招募。",
     job_in_use: "该招募已发布过或已有申请，不能删除，可以关闭。", no_earlier: "没有更早的版本。",
     not_pending: "该档案已处理。", nothing_to_cancel: "没有可取消的签署。", no_request: "没有待处理的更正申请。", record_unconfirmed: "人员档案通过审批后可生成证明。",
   };
@@ -1328,7 +1328,8 @@
       el("label", { class: "check" }, F.hasTest, el("span", {}, "需要笔试")), el("label", { class: "check" }, F.hasInterview, el("span", {}, "需要面试")),
       testBox,
       el("label", {}, "笔试、面试负责人", assessorPick.node, el("small", {}, dflt ? `未填写时为部门负责人：${dflt.name || dflt.email}` : "负责阅卷和面试，可查看进入笔试、面试的申请"), errs.assessorEmail),
-      fld("targetCount", "招募人数", el("input", { type: "number", min: 0, max: 999, value: s.targetCount ?? "" })),
+      fld("targetCount", "招募人数", el("input", { type: "number", min: 0, max: 999, value: s.targetCount ?? "" }),
+        [live && j.counts.signed ? el("span", {}, `已签协议 ${j.counts.signed} 人。`) : null, el("span", {}, "签协议的人数达到后，自动暂停招募；留空则不自动暂停")]),
       fld("persona", "人选要求", area(3, s.persona), null, true)),
       locked ? el("p", { class: "muted small" }, "岗位已发布，笔试和面试安排由人力资源与行政部修改") : null);
     if (locked) { F.hasTest.disabled = true; F.hasInterview.disabled = true; }
@@ -1443,6 +1444,7 @@
     const note = [
       j?.returnNote ? el("p", { class: "note bad" }, el("b", {}, "已退回："), el("span", {}, j.returnNote)) : null,
       j?.submitted ? el("p", { class: "note" }, `${j.submitted.by} 于 ${fmtTime(j.submitted.on)} 提交，待人力资源与行政部发布`) : null,
+      status === "暂停" && s.targetCount > 0 && j.counts.signed >= s.targetCount ? el("p", { class: "note" }, el("b", {}, "已招满："), el("span", {}, `已签协议 ${j.counts.signed} 人，招募人数 ${s.targetCount} 人。`), el("span", {}, hr ? "如需继续招募，请先调高招募人数，再点「恢复招募」" : "如需继续招募，请先调高招募人数，再请人力资源与行政部恢复")) : null,
       older.some((x) => x.status !== "已关闭") && !closed ? el("p", { class: "note" }, "该岗位有多份未关闭的招募，请保留一份") : null,
     ];
     show(crumb,
