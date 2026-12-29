@@ -50,11 +50,14 @@
 /* form */
 .ap { display: flex; flex-direction: column; gap: 22px; max-width: 880px; }
 .ap-card { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: clamp(24px, 3vw, 36px); border: 0; border-radius: 24px; background: var(--surface); box-shadow: var(--shadow); min-width: 0; }
-.ap-card legend { float: left; width: 100%; padding: 0; margin-bottom: 4px; font: 700 21px/1.25 var(--f-d); }
-.ap-card legend + * { clear: both; }
-.ap-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.ap-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-@media (max-width: 720px) { .ap-two, .ap-three { grid-template-columns: 1fr; } }
+.ap-card > *, .ap-two > *, .ap-three > * { min-width: 0; }
+/* A heading, not fieldset and legend: WebKit (every browser on an iPhone) draws a legend on the edge of the box. */
+.ap-card__h { font: 700 21px/1.25 var(--f-d); letter-spacing: -0.01em; }
+.ap-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+.ap-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 16px; }
+@media (max-width: 720px) { .ap-two, .ap-three { grid-template-columns: minmax(0, 1fr); } }
+/* Notes run to the edge of their field; the site's text-wrap: pretty would leave each one narrower. */
+html[lang] .ap :is(p, small), html[lang] .ap-done p { text-wrap: wrap; }
 .ap input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .ap select, .ap textarea { width: 100%; padding: 13px 15px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); font: 500 16.5px/1.4 var(--f-t); color: var(--ink); transition: border-color .2s, box-shadow .2s; }
 .ap select { appearance: none; padding-right: 40px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%236e5d50' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center / 16px; }
 .ap input:hover, .ap select:hover, .ap textarea:hover { border-color: #d9c3ab; }
@@ -62,26 +65,49 @@
 .ap textarea { min-height: 150px; resize: vertical; }
 .ap textarea.ap-short { min-height: 90px; }
 .ap ::placeholder { color: #b6a796; }
+.ap input:placeholder-shown { text-overflow: ellipsis; }
 .ap input[type="file"] { width: 100%; padding: 14px; border: 1.5px dashed #d9c3ab; border-radius: 14px; background: var(--bg); font: 500 15px/1.4 var(--f-t); cursor: pointer; }
 .ap input[type="file"]::file-selector-button { margin-right: 14px; padding: 9px 16px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 700 14px/1 var(--f-t); cursor: pointer; }
 .ap-page .ap, .ap-page .ap-done { margin-inline: auto; }
 .ap [data-ap-closed] { max-width: none; padding: 16px 20px; border-radius: 16px; background: var(--orange-t); color: var(--ink); font-weight: 600; }
 .ap .ap-pool { padding: 18px 20px; border-radius: 16px; background: var(--orange-t); } .ap .ap-pool p { margin: 0; } .ap .ap-pool p + p { margin-top: 8px; }
-.ap-way, .ap-roles-part { display: flex; flex-direction: column; gap: 16px; } .ap-way[hidden], .ap-roles-part[hidden] { display: none; }
-.ap fieldset:disabled input, .ap fieldset:disabled select, .ap fieldset:disabled textarea, .ap fieldset:disabled .ap-check { cursor: not-allowed; }
-.ap fieldset:disabled input:not([type="checkbox"]):not([type="radio"]), .ap fieldset:disabled select, .ap fieldset:disabled textarea { background-color: var(--bg); }
+.ap-way, .ap-roles-part { display: flex; flex-direction: column; gap: 18px; } .ap-way[hidden], .ap-roles-part[hidden] { display: none; }
+.ap :is(input, select, textarea):disabled { cursor: not-allowed; }
+.ap :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):disabled { background-color: var(--bg); }
 .ap button[type="submit"]:disabled { opacity: .5; cursor: not-allowed; }
 .ap-req { font-style: normal; color: var(--red-d); }
 .ap input.ap-bad:not([type="checkbox"]):not([type="file"]), .ap select.ap-bad, .ap textarea.ap-bad { border-color: var(--red-d); }
 .ap input[type="file"].ap-bad { outline: 2px solid var(--red-d); outline-offset: 4px; border-radius: 10px; }
-.ap-check.ap-bad input { outline: 2px solid var(--red-d); outline-offset: 2px; }
+.ap-check.ap-bad input { outline: 2px solid var(--red-d); outline-offset: 1px; border-radius: 5px; }
 .ap-field-err { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; font-weight: 600; color: var(--red-d); }
+.ap-check + .ap-field-err { margin-top: -10px; }
 .ap-hint { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
 .ap-hint a, .ap-check a { color: var(--orange-d); }
 .ap-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
 .ap-check input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--orange-d); }
 .ap-check b { display: block; font-weight: 600; font-size: 16px; line-height: 1.45; }
 .ap-check small { display: block; margin-top: 2px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+
+.ap-card > .ap-hint { margin-top: 0; } .ap-three + .ap-hint { margin-top: -8px; }
+.ap :is(select, textarea), .ap input:not([type="checkbox"]):not([type="radio"]) { display: block; }
+/* One height for every one-line field. An iPhone gives a date field a width and height of its own. */
+.ap input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .ap select { height: 52px; padding-block: 0; }
+.ap input[type="date"] { min-width: 0; max-width: 100%; }
+@supports (font: -apple-system-body) { /* WebKit only: elsewhere the calendar button would leave the right edge */
+  .ap input[type="date"]:not([type="checkbox"]):not([type="radio"]) { -webkit-appearance: none; appearance: none; display: flex; align-items: center; }
+  .ap input[type="date"]::-webkit-date-and-time-value { margin: 0; text-align: left; }
+  .ap input[type="date"]::-webkit-datetime-edit { padding: 0; }
+}
+@supports (-webkit-touch-callout: none) { .ap input[type="date"].is-empty::before { content: attr(data-ph); color: #b6a796; } }
+/* The file field, in the page's language: the real one lies over it. */
+.ap .ap-file { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 14px; border: 1.5px dashed #d9c3ab; border-radius: 14px; background: var(--bg); }
+.ap .ap-file input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.ap .ap-file input[type="file"]::file-selector-button { cursor: pointer; }
+.ap-file__b { flex: none; padding: 11px 18px; border-radius: 999px; background: var(--ink); color: #fff; font: 700 14.5px/1 var(--f-t); }
+.ap-file__n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--muted); }
+.ap-file:hover { border-color: var(--orange); }
+.ap-file:focus-within { border-color: var(--orange); box-shadow: 0 0 0 4px rgba(255, 110, 79, .16); }
+.ap-file:has(.ap-bad) { border-color: var(--red-d); border-style: solid; }
 
 /* AI fields */
 .ap-ai { padding: 18px 20px; border-radius: 18px; background: var(--bg); }
@@ -98,12 +124,12 @@
 .ap-row__in { display: flex; gap: 8px; min-width: 0; }
 .ap-row__in input:first-child { flex: 2; }
 .ap-row__in input + input { flex: 1; }
-.ap .ap-row input { padding: 9px 12px; font-size: 15.5px; border-radius: 10px; }
+.ap .ap-row input:not([type="file"]):not([type="checkbox"]):not([type="radio"]) { height: 42px; padding: 0 12px; font-size: 16px; border-radius: 10px; }
 .ap-row__rm { width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
 .ap-row__rm:hover { background: var(--red-t); color: var(--red-d); }
 .ap-row__ev { grid-column: 1 / -1; font-size: 13px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
 .ap-add { margin-top: 8px; padding: 6px 0; border: 0; background: none; color: var(--orange-d); font: 700 14.5px/1 var(--f-t); cursor: pointer; }
-@media (max-width: 560px) { .ap-row__in { flex-direction: column; } }
+@media (max-width: 560px) { .ap-row__in { flex-direction: column; } .ap-row .ap-row__in input { flex: none; } }
 
 /* send and result */
 .ap-send { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }

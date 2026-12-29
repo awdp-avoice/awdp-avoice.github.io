@@ -39,7 +39,7 @@
   const closed = $('[data-ap-closed]', form);
   function close(text) {
     closed.textContent = text; closed.hidden = false; submit.disabled = true;
-    form.querySelectorAll('fieldset').forEach(f => { f.disabled = true; });
+    [...form.elements].forEach(f => { f.disabled = true; });
   }
   fetch(api + '/v1/jobs').then(r => (r.ok ? r.json() : Promise.reject(r.status))).then(d => {
     jobs = Array.isArray(d.jobs) ? d.jobs : [];

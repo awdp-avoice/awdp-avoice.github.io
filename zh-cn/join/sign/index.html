@@ -32,7 +32,7 @@
 </header>
 
 <main id="main">
-<link rel="stylesheet" href="../../../css/apply.css?v=1139271cd9">
+<link rel="stylesheet" href="../../../css/apply.css?v=b82efcc3fc">
 <section class="ph ph--support">
   <div class="wrap ph-support">
     <h1 data-in style="--i:0">签署协议</h1>
@@ -58,8 +58,8 @@
       </div>
     </div>
     <div data-sg-agreements></div>
-    <fieldset class="ap-card">
-      <legend>签署</legend>
+    <div class="ap-card" role="group" aria-labelledby="ap-h3">
+      <h2 class="ap-card__h" id="ap-h3">签署</h2>
       <label class="ap-check"><input type="checkbox" name="adult"><span><b>我确认年满 18 周岁。</b></span></label>
       <div>
         <label class="lbl" for="sg-fullname">请输入您的全名</label>
@@ -67,7 +67,7 @@
         <p class="ap-hint" id="sg-fullname-hint"><span data-sg-for="app">与申请时填写的姓名一致：</span><span data-sg-for="record" hidden>与人事档案里的姓名一致：</span> <b data-sg-name-hint></b></p>
       </div>
       <p class="ap-hint">点击「我已阅读并同意」，即表示您以输入的全名签署上面勾选同意的全部协议，效力与手写签名相同。系统会记录签署时间、IP 地址、协议版本和文本哈希值。</p>
-    </fieldset>
+    </div>
     <div class="ap-hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
     <div class="ap-send">
       <button class="btn btn--main" type="submit">我已阅读并同意</button>

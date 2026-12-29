@@ -22,6 +22,8 @@ window.AWDPIPerson = (form, S) => {
   const checkYear = () => year.setCustomValidity(!year.value.trim() || (/^(19|20)\d{2}$/.test(year.value.trim()) && Number(year.value) <= new Date().getFullYear() + 1) ? '' : S.err.enrolyear);
   year.addEventListener('input', checkYear);
   const now = new Date(), pad = n => String(n).padStart(2, '0');
+  // An empty date field is blank on an iPhone: the page writes the pattern into it (apply.css).
+  const blank = () => birth.classList.toggle('is-empty', !birth.value); birth.addEventListener('input', blank); birth.addEventListener('change', blank); blank();
   birth.max = `${now.getFullYear() - 18}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
   // ---- errors: written in red under each question and counted next to the button. The browser's own bubble is easy to
@@ -40,7 +42,7 @@ window.AWDPIPerson = (form, S) => {
     bad.forEach(n => {
       const m = document.createElement('p'); m.className = 'ap-field-err'; m.textContent = errText(n);
       const check = n.closest('.ap-check');
-      if (check) { check.classList.add('ap-bad'); check.after(m); } else { n.classList.add('ap-bad'); (n.nextElementSibling && n.nextElementSibling.matches('.ap-hint') ? n.nextElementSibling : n).after(m); }
+      if (check) { check.classList.add('ap-bad'); check.after(m); } else { n.classList.add('ap-bad'); const at = n.closest('.ap-file') || n; (at.nextElementSibling && at.nextElementSibling.matches('.ap-hint') ? at.nextElementSibling : at).after(m); }
       n.setAttribute('aria-invalid', 'true'); errs.set(n, m);
     });
     return bad;
@@ -60,7 +62,7 @@ window.AWDPIPerson = (form, S) => {
     if (!bad.length) return true;
     say(status, S.err.missing.replace('{n}', bad.length), 'err');
     const first = bad[0];
-    (first.closest('.ap-check') || first.closest('div') || first).scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    (first.closest('.ap-check') || (first.closest('.ap-file') || first).parentElement).scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     first.focus({ preventScroll: true });
     return false;
   };
@@ -73,8 +75,9 @@ window.AWDPIPerson = (form, S) => {
     r.onerror = () => bad(r.error);
     r.readAsDataURL(f);
   });
+  const fileName = form.querySelector('[data-ap-file-name]'), fileNone = fileName.textContent;
   fileIn.addEventListener('change', async () => {
-    file = null; onFile(null);
+    file = null; onFile(null); fileName.textContent = fileIn.files[0] ? fileIn.files[0].name : fileNone;
     fileIn.setCustomValidity('');
     const f = fileIn.files[0]; if (!f) return;
     const wrong = f.size > MAX_BYTES ? S.err.file_too_large : /\.(pdf|docx)$/i.test(f.name) ? '' : S.err.file_type;
