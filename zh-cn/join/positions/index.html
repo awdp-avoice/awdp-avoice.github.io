@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>全岗位查询 | AWDPI</title>
-<meta name="description" content="按部门和处查询 AWDPI 的全部志愿者岗位，以及哪些岗位正在招募。">
+<meta name="description" content="按部门和处查询 AWDPI 的全部志愿者岗位，每个岗位的职责和要求，以及哪些岗位正在招募。">
 <link rel="canonical" href="https://awdpi.org/zh-cn/join/positions/">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff">
-<meta property="og:title" content="全岗位查询 | AWDPI"><meta property="og:description" content="按部门和处查询 AWDPI 的全部志愿者岗位，以及哪些岗位正在招募。"><meta property="og:image" content="https://awdpi.org/share.jpg">
+<meta property="og:title" content="全岗位查询 | AWDPI"><meta property="og:description" content="按部门和处查询 AWDPI 的全部志愿者岗位，每个岗位的职责和要求，以及哪些岗位正在招募。"><meta property="og:image" content="https://awdpi.org/share.jpg">
 <link rel="alternate" hreflang="en" href="../../../join/positions/">
 <link rel="icon" href="../../../img/awdpi-favicon.png"><link rel="apple-touch-icon" href="../../../img/awdpi-touch.png">
 <link rel="stylesheet" href="../../../css/fonts-zh.css?v=74340fe04d">
@@ -31,11 +31,11 @@
 </header>
 
 <main id="main">
-<link rel="stylesheet" href="../../../css/apply.css?v=16930f984b">
+<link rel="stylesheet" href="../../../css/apply.css?v=ab37aef395">
 <section class="ph ph--support">
   <div class="wrap ph-support">
     <h1 data-in style="--i:0">全岗位查询</h1>
-    <p class="ph-lead" data-in style="--i:1">选择查询条件，或直接点“查询”查看全部岗位。</p>
+    <p class="ph-lead" data-in style="--i:1">按部门查找岗位，查看职责和要求。也可以在下方组织架构图里点部门。</p>
   </div>
 </section>
 <section class="section ap-find" aria-label="全岗位查询"><div class="wrap">
@@ -43,17 +43,51 @@
   <form class="ap ap-find__form" data-ap-find data-endpoint="https://crviacc5t1.execute-api.eu-north-1.amazonaws.com" data-lang="zh-cn" data-apply="/zh-cn/join/apply/">
     <div class="ap-card">
       <div class="ap-three">
-        <div><label class="lbl" for="ap-f-group">所在部门</label><select id="ap-f-group" name="group"><option value="">全部</option></select></div>
-        <div><label class="lbl" for="ap-f-division">所在处</label><select id="ap-f-division" name="division"><option value="">全部</option></select></div>
+        <div><label class="lbl" for="ap-f-group">所在部门（一级部门）</label><select id="ap-f-group" name="group"><option value="">全部</option></select></div>
+        <div><label class="lbl" for="ap-f-division">所在处（二级部门）</label><select id="ap-f-division" name="division"><option value="">全部</option></select></div>
         <div><label class="lbl" for="ap-f-position">岗位</label><select id="ap-f-position" name="position"><option value="">全部</option></select></div>
       </div>
-      <div class="ap-send"><button class="btn btn--main" type="submit" disabled>查询</button><p class="ap-status" data-ap-status role="status" aria-live="polite">正在加载岗位……</p></div>
+      <div class="ap-send"><button class="btn btn--main" type="submit" disabled>查询</button><p class="ap-status" data-ap-status role="status" aria-live="polite">正在加载岗位……</p><a class="link ap-find__chart" href="#org"><span>看组织架构图</span></a></div>
     </div>
   </form>
-  <div class="ap-roles ap-find__list" data-ap-found></div>
+  <div class="ap-find__list" data-ap-found></div>
+</div></section>
+<section class="section section--white ap-org" id="org" aria-labelledby="ap-org-h"><div class="wrap">
+  <div class="head" data-reveal><h2 id="ap-org-h">组织架构</h2><p>点部门或处的名称，查看那里的岗位。</p></div>
+  <div data-ap-org="[&#34;AWDPI理事会&#34;,&#34;顾问委员会&#34;,&#34;其他专门委员会&#34;,&#34;审计与风险委员会&#34;,&#34;AWDPI全球秘书处&#34;,&#34;8&#34;,&#34;4&#34;,&#34;1&#34;,&#34;财务部&#34;,&#34;法律事务部&#34;,&#34;人力资源与行政部&#34;,&#34;招募管理处&#34;,&#34;培训发展处&#34;,&#34;绩效评估处&#34;,&#34;员工关系处&#34;,&#34;行政事务处&#34;,&#34;项目质量部&#34;,&#34;项目设计处&#34;,&#34;监测评估处&#34;,&#34;学术研究处&#34;,&#34;课程研发处&#34;,&#34;IT信息处&#34;,&#34;救助支持部&#34;,&#34;个案监督处&#34;,&#34;个案对接处&#34;,&#34;法律支持处&#34;,&#34;心理支持处&#34;,&#34;语言支持处&#34;,&#34;社群支持处&#34;,&#34;合作发展部&#34;,&#34;合作拓展处&#34;,&#34;筹资管理处&#34;,&#34;救助资源处&#34;,&#34;传播部&#34;,&#34;采写与内容处&#34;,&#34;品牌与社媒处&#34;,&#34;视觉设计处&#34;,&#34;倡导与影响力部&#34;,&#34;国家和地区办公室&#34;,&#34;比利时国家办公室&#34;,&#34;综合事务处&#34;,&#34;筹资处&#34;,&#34;合作拓展处&#34;,&#34;救助支持处&#34;,&#34;英国国家办公室&#34;,&#34;综合事务处&#34;,&#34;筹资处&#34;,&#34;合作拓展处&#34;,&#34;救助支持处&#34;,&#34;美国国家办公室&#34;,&#34;综合事务处&#34;,&#34;筹资处&#34;,&#34;合作拓展处&#34;,&#34;救助支持处&#34;,&#34;澳大利亚国家办公室&#34;,&#34;综合事务处&#34;,&#34;筹资处&#34;,&#34;合作拓展处&#34;,&#34;救助支持处&#34;,&#34;东南亚地区办公室&#34;,&#34;战略合作与伙伴关系处&#34;,&#34;合作拓展处&#34;,&#34;综合事务处&#34;,&#34;品牌与传播处&#34;]"><div class="org">
+<div class="gov" data-reveal>
+  <div class="gov__top">
+    <div class="gnode gnode--main c-orange"><b>AWDPI理事会</b><span>治理层</span></div>
+    <div class="gnode gnode--aside"><b>顾问委员会</b></div>
+  </div>
+  <div class="gov__row">
+    <div class="gnode"><b>其他专门委员会</b></div>
+    <div class="gnode gnode--audit"><b>审计与风险委员会</b></div>
+    <div class="gnode gnode--main gnode--chief c-red"><b>AWDPI全球秘书处</b><span>执行层</span></div>
+  </div>
+</div>
+<p class="org__facts" data-reveal>全球秘书处之下：<b>8</b> 个部门、<b>4</b> 个国家办公室和 <b>1</b> 个地区办公室。</p>
+<div class="ds" data-reveal>
+  <div class="ds__grp ds__grp--watched c-orange">
+    <p class="ds__note">审计与风险委员会的监督范围</p>
+    <div class="ds__row"><h3 class="ds__name">财务部</h3><span class="ds__none" aria-hidden="true"></span></div>
+    <div class="ds__row"><h3 class="ds__name">法律事务部</h3><span class="ds__none" aria-hidden="true"></span></div>
+    <div class="ds__row"><h3 class="ds__name">人力资源与行政部</h3><ul class="ds__teams"><li>招募管理处</li><li>培训发展处</li><li>绩效评估处</li><li>员工关系处</li><li>行政事务处</li></ul></div>
+    <div class="ds__row"><h3 class="ds__name">项目质量部</h3><ul class="ds__teams"><li>项目设计处</li><li>监测评估处</li><li>学术研究处</li><li>课程研发处</li><li>IT信息处</li></ul></div>
+  </div>
+  <div class="ds__grp c-yellow">
+    <div class="ds__row"><h3 class="ds__name ds__name--has">救助支持部<small>Avoice 海外华人女性保护项目</small></h3><ul class="ds__teams"><li>个案监督处</li><li>个案对接处</li><li>法律支持处</li><li>心理支持处</li><li>语言支持处</li><li>社群支持处</li></ul></div>
+    <div class="ds__row"><h3 class="ds__name">合作发展部</h3><ul class="ds__teams"><li>合作拓展处</li><li>筹资管理处</li><li>救助资源处</li></ul></div>
+    <div class="ds__row"><h3 class="ds__name">传播部</h3><ul class="ds__teams"><li>采写与内容处</li><li>品牌与社媒处</li><li>视觉设计处</li></ul></div>
+    <div class="ds__row"><h3 class="ds__name">倡导与影响力部</h3><span class="ds__none" aria-hidden="true"></span></div>
+  </div>
+  <div class="ds__grp ds__grp--offices"><div class="ds__row"><h3 class="ds__name">国家和地区办公室</h3><ul class="ds__offices"><li><p class="ds__office"><span class="flag"><img src="../../../img/flags/be.svg" alt="" width="30" height="20"></span><b>比利时国家办公室</b></p><ul class="ds__teams"><li>综合事务处</li><li>筹资处</li><li>合作拓展处</li><li>救助支持处</li></ul></li><li><p class="ds__office"><span class="flag"><img src="../../../img/flags/uk.svg" alt="" width="30" height="20"></span><b>英国国家办公室</b></p><ul class="ds__teams"><li>综合事务处</li><li>筹资处</li><li>合作拓展处</li><li>救助支持处</li></ul></li><li><p class="ds__office"><span class="flag"><img src="../../../img/flags/us.svg" alt="" width="30" height="20"></span><b>美国国家办公室</b></p><ul class="ds__teams"><li>综合事务处</li><li>筹资处</li><li>合作拓展处</li><li>救助支持处</li></ul></li><li><p class="ds__office"><span class="flag"><img src="../../../img/flags/au.svg" alt="" width="30" height="20"></span><b>澳大利亚国家办公室</b></p><ul class="ds__teams"><li>综合事务处</li><li>筹资处</li><li>合作拓展处</li><li>救助支持处</li></ul></li><li><p class="ds__office"><span class="flag"><img src="../../../img/flags/th.svg" alt="" width="30" height="20"></span><b>东南亚地区办公室</b></p><ul class="ds__teams"><li>战略合作与伙伴关系处</li><li>合作拓展处</li><li>综合事务处</li><li>品牌与传播处</li></ul></li></ul></div></div>
+</div>
+</div></div>
+  <p class="org__more"><a class="link" href="../../../img/org-chart-zh.jpg" target="_blank" rel="noopener"><span>查看完整组织架构图（图片）</span></a></p>
 </div></section>
 <script type="application/json" id="ap-strings">{"add":"添加","aidone":"已读取，请核对下面的信息。","aimanual":{"empty":"简历里没有读到文字。可以直接提交，HR 会阅读原件。","flagged":"简历里有一段像是写给 AI 的指令，所以没有用 AI 读取。可以直接提交，HR 会阅读原件。","rate":"读取次数太多了，这次不用 AI。可以直接提交，HR 会阅读原件。","scanned":"这份简历像是扫描件，读不出文字。可以直接提交，HR 会阅读原件。","unavailable":"AI 暂时用不了。可以直接提交，HR 会阅读原件。"},"ainone":"简历里没有整理出信息。你可以自己填写，也可以直接提交。","aireading":"正在读取简历，大约需要半分钟……","applythis":"申请这个岗位","catlabel":{"experience":"经历","fields":"专业领域","languages":"语言","links":"链接","skills":"技能","tools":"工具"},"cats":[{"k":"skills","l":"技能"},{"k":"languages","l":"语言"},{"k":"experience","l":"相关经历"},{"k":"fields","l":"专业领域"},{"k":"tools","l":"会用的工具"},{"k":"links","l":"作品链接"}],"deadline":"截止 {d}","err":{"adult":"需要年满 18 岁才能申请。","birthdate":"请填写正确的出生日期。","check":"有内容没填好，请刷新页面后再检查一遍。","email":"邮箱地址好像不对。","enrolyear":"请填写四位数的年份，如 2019。","file_missing":"请上传简历。","file_too_large":"文件超过 4 MB。","file_type":"只能上传 PDF 或 Word（.docx）文件。","file_unreadable":"这个文件打不开，请换一个文件。","missing":"还有 {n} 项没填好，已用红字标出。","name":"请填写姓名。","network":"网络连接失败，请检查网络后再试。你填的内容还在页面上。","number":"请填写 {a} 到 {b} 之间的数字。","phone":"请填写带国家区号的完整号码，如 +44 7911 123456。","portfolio":"链接需要以 http:// 或 https:// 开头。","prefs":"请至少选一个岗位。","prefs_closed":"你选的岗位已经停止招募，请刷新页面重新选择。","privacy":"请先阅读并勾选隐私说明。","privacyversion":"页面版本有误，请刷新后再提交。","rate_limited":"提交次数太多了，请一小时后再试。","required":"这一项必填。","talentpool":"加入人才库，请勾选放进人才库的那一项。","tick":"请勾选这一项。","too_many_pages":"简历超过 10 页。","unavailable":"暂时提交不了，请稍后再试。你填的内容还在页面上。"},"found":"共 {n} 个岗位","fromcv":"简历原文：{q}","isopen":"招募中","jobdesc":"职位描述","joblang":"语言要求","jobplus":"加分项","jobreq":"任职要求","jobterm":"适应期","level":"水平","notopen":"暂未开放","org":"单位","perweek":"每周 {h} 小时","poolask":"暂未开放的岗位不能直接申请。","poolgo":"填写申请表，加入人才库","remove":"删除","roleserror":"岗位列表暂时打不开，请稍后刷新页面。","roletypes":{"成员":"成员","负责人":"负责人","顾问":"顾问"},"sending":"正在提交，请不要关闭页面……","talentpool":"把我的资料放进人才库 12 个月，有合适的岗位时联系我","talentpoolhint":"加入人才库需要勾选这一项。人力资源与行政部和建议岗位的部门负责人能看到你的资料。随时可以写信给 recruit@hr.awdpi.org 撤回。","years":"时间"}</script>
-<script src="../../../js/positions.js?v=eca97af1d3" defer></script>
+<script src="../../../js/positions.js?v=7cb83b1bf8" defer></script>
 
 </main>
 <footer class="foot">
