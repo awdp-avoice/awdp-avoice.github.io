@@ -7,8 +7,21 @@
 .jn-roles { width: 100%; margin-top: 40px; text-align: left; } .jn-roles[hidden] { display: none; }
 .jn .ap-role { border-color: transparent; box-shadow: var(--shadow); }
 .jn .ap-role[open] { border-color: var(--orange); }
-.jn .gift + .gift { margin-top: 16px; } .jn .gift--plain { background: var(--surface); }
-@media (max-width: 640px) { .jn .gift .btn { justify-self: start; } }
+/* the opening, as on other charities' volunteer pages: who we look for and the two ways in, beside a photo of our volunteers;
+   under it the areas of work */
+.ph-support.jn { padding-top: clamp(32px, 5vh, 56px); }
+.jn-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 32px clamp(36px, 5vw, 76px); align-items: center; width: 100%; text-align: left; }
+.jn-lead { margin-top: clamp(16px, 2.4vh, 24px); max-width: 30em; font-size: clamp(17px, 1.35vw, 20px); line-height: 1.65; }
+.jn .btn-row { justify-content: flex-start; margin-top: 28px; }
+.jn-hint { margin-top: 18px; max-width: 32em; font-size: 15.5px; line-height: 1.6; color: var(--muted); }
+.jn-photo { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--r); }
+.jn-areas { width: 100%; margin-top: clamp(32px, 5vh, 52px); text-align: left; }
+.jn-areas h2 { margin: 0 0 6px; font-size: clamp(20px, 1.6vw, 24px); letter-spacing: -0.01em; }
+.jn-areas ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); column-gap: 24px; }
+.jn-areas li { padding: 14px 0; border-bottom: 1px solid rgba(38, 24, 14, .14); font-size: 16px; line-height: 1.4; }
+@media (max-width: 1179px) { .jn-areas ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .jn-top { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .jn-areas ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; } .jn-areas li { padding: 11px 0; } }
 .jn-steps { padding-top: 72px; }
 .jn-steps .jn-h2 { text-align: center; margin-bottom: 40px; }
 .jn-line { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
