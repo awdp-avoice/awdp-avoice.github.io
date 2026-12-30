@@ -97,6 +97,11 @@
   const day = (v) => (v ? String(v).slice(0, 10) : "");
   const fmtTime = (v) => (v ? new Date(v).toLocaleString("zh-CN", { timeZone: "Europe/London", dateStyle: "short", timeStyle: "short" }) : "");
   const who = (p) => (p ? p.name || p.email : "—");
+  // 人力跟进人 and 笔试、面试负责人 may be a position (12-30): 「职位（姓名）」, 「职位（待定）」 while nobody holds it.
+  const inPost = (name) => (window.AWDPI_I18N?.lang === "en" ? ` (${name || "to be confirmed"})` : `（${name || "待定"}）`);
+  // In English piece by piece: unit, unit below, position.
+  const postText = (post) => { const I = window.AWDPI_I18N; if (I?.lang !== "en") return post; const head = post.endsWith("负责人"); const t = (head ? post.slice(0, -3) : post).split(" · ").map((x) => I.t(x)).join(" · "); return head ? `Head of ${t}` : t; };
+  const seat = (p) => (p?.post ? el("span", {}, el("span", {}, postText(p.post)), el("span", {}, inPost(p.name))) : who(p));
   // Interview times in the reader's own time zone, with the zone shown.
   const offset = (d) => { const m = -d.getTimezoneOffset(); const a = Math.abs(m); return `GMT${m >= 0 ? "+" : "−"}${Math.floor(a / 60)}${a % 60 ? ":" + String(a % 60).padStart(2, "0") : ""}`; };
   const fmtLocal = (v) => {
@@ -552,6 +557,8 @@
     loading();
     const d = await api(`/v1/applications/${encodeURIComponent(id)}`);
     const a = d.application; const job = d.job; const s = job?.settings; const pool = d.pool;
+    // The job's position, unless the application still has somebody else.
+    const onJob = (p, k) => (s?.[k]?.post && (!p || !p.email || p.email === s[k].email) ? s[k] : p);
     if (pool) setNav("pool");
     const opts = ME.isHR || d.can.choice ? await getOptions() : null;
 
@@ -731,7 +738,7 @@
             a.BirthDate || a.Gender || a.Hometown ? el("details", {}, el("summary", {}, "出生日期、性别和籍贯"), kv([["出生日期", day(a.BirthDate)], ["性别", a.Gender], ["籍贯", a.Hometown]]),
               el("p", { class: "muted small" }, "仅人力资源与行政部可见，不得用于筛选")) : null),
           pool ? null : el("section", { class: "card" }, el("h2", {}, "进度"), kv([
-            ["人力跟进人", who(a.HRLead)], ["笔试、面试负责人", who(a.Assessor)], ["简历筛选截止", day(a.ScreenDue)], ["笔试截止", day(a.TestDue)],
+            ["人力跟进人", seat(onJob(a.HRLead, "hrLead"))], ["笔试、面试负责人", seat(onJob(a.Assessor, "assessor"))], ["简历筛选截止", day(a.ScreenDue)], ["笔试截止", day(a.TestDue)],
             ["面试安排截止", day(a.InterviewDue)], ["状态更新日期", day(a.StatusDate)]])),
           a.NoticeLog ? el("section", { class: "card" }, el("h2", {}, "通知记录"), logList(a.NoticeLog)) : null,
           a.OpLog ? el("section", { class: "card" }, el("h2", {}, "操作记录"), logList(a.OpLog)) : null)),
@@ -889,6 +896,7 @@
       prev.disabled = weekStart <= first;
       next.disabled = (weekStart - first) / 86400000 >= 21;
       const notes = [];
+      if (info.standIn) notes.push(el("p", { class: "note" }, "该职位待定，本轮面试由你安排并主持，会议将建在你的 Outlook 日历中"));
       if (!info.mayPick) notes.push(el("p", { class: "msg bad" }, `待 ${info.picker ? who(info.picker) : "面试安排人"} 选择时间`));
       if (!info.ready) notes.push(el("p", { class: "msg bad" }, ERR[info.error] || info.error));
       if (info.busyError && info.ready) notes.push(el("p", { class: "muted small" }, `无法读取 ${who(info.picker)} 的 Outlook 日历，请自行避开已有安排`));
@@ -1169,8 +1177,8 @@
     legalNameZh: "中文法定姓名", givenNameEn: "英文名", familyNameEn: "英文姓", deptId: "部门", role: "岗位", note: "说明", no_change: "未作修改",
   };
 
-  // 人力跟进人 / 部门笔试/面试负责人 (12-19): type part of a name or address, pick from the UK directory and 人员档案.
-  // An address typed in full is checked as well. The input's value stays the work address, which is what is saved.
+  // 人力跟进人 / 笔试、面试负责人: a position from the list (12-30: every unit's head, every position in HR), held by somebody
+  // or 待定; or a person, by name or work address, from the UK directory and 人员档案 (12-19).
   // interview(): "" when this person holds no interviews for the job, else what they do ("约面试", "一起面试"); then
   // the check also says whether their calendar can take the Teams meeting.
   let PICKER_SEQ = 0;
@@ -1184,84 +1192,92 @@
     ok: "", calendar_not_in_group: "无法读取该成员的日历，请自行确认其空闲时间",
     calendar_no_mailbox: "该账号没有邮箱，无法接收会议邀请", calendar_no_tenant: "", calendar_not_set_up: "", calendar_unavailable: "",
   };
-  function personPicker({ value = "", name = "", prefer = () => "", interview = () => "", local = [] }) {
+  // value: as the backend shows it ({ value, post, name, email }) or null. seats: the positions to choose from. unitId: whose come first.
+  function seatPicker({ value = null, seats = [], unitId = "", interview = () => "", prefer = "" }) {
     const id = `picker${++PICKER_SEQ}`;
-    const input = el("input", { type: "text", value, autocomplete: "off", spellcheck: "false", role: "combobox", "aria-autocomplete": "list",
-      "aria-expanded": "false", "aria-controls": id, placeholder: "输入姓名或邮箱" });
+    const input = el("input", { type: "text", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": id, placeholder: "选择职位，或输入部门、职位、姓名" });
     const list = el("ul", { class: "picker-list", id, role: "listbox", hidden: true });
-    const who = el("small", { class: "picker-who", "aria-live": "polite" });
-    let items = []; let active = -1; let timer = 0; let seq = 0; let checked = "";
+    const note = el("small", { class: "picker-who", "aria-live": "polite" });
+    let cur = null; let items = []; let nodes = []; let active = -1; let timer = 0; let seq = 0; let checked = "";
+    const label = (p) => (p.post ? `${postText(p.post)}${inPost(p.name)}` : [p.name || p.email, p.nameZh ? `（${p.nameZh}）` : ""].join(""));
+    const put = (p) => { cur = p; input.value = p ? label(p) : ""; checked = ""; };
+    const typed = () => input.value.trim();
     const close = () => { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); active = -1; };
-    const label = (p) => [p.name, p.nameZh ? `（${p.nameZh}）` : ""].join("");
-    const mark = (i) => {
-      active = i;
-      [...list.children].forEach((li, k) => li.setAttribute("aria-selected", k === i ? "true" : "false"));
-      if (i >= 0 && list.children[i]) { input.setAttribute("aria-activedescendant", list.children[i].id); list.children[i].scrollIntoView({ block: "nearest" }); }
+    const mark = (i, scroll = true) => {
+      active = i; nodes.forEach((li, k) => li.setAttribute("aria-selected", k === i ? "true" : "false"));
+      if (nodes[i]) { input.setAttribute("aria-activedescendant", nodes[i].id); if (scroll) nodes[i].scrollIntoView({ block: "nearest" }); } else input.removeAttribute("aria-activedescendant");
     };
-    const show = (people, note) => {
-      items = people;
-      fill(list, people.map((p, i) => el("li", { id: `${id}-${i}`, role: "option", "aria-selected": "false",
-        onmousedown: (e) => { e.preventDefault(); pick(p); } },
-        el("span", { class: "picker-name" }, label(p) || p.email, p.guest ? el("em", {}, "访客") : null),
-        el("span", { class: "picker-sub" }, [p.email, p.department].filter(Boolean).join(" · ")))),
-        !people.length && note ? el("li", { class: "picker-none", role: "presentation" }, note) : null);
-      list.hidden = !people.length && !note;
-      input.setAttribute("aria-expanded", list.hidden ? "false" : "true");
-      mark(people.length ? 0 : -1);
+    const hay = new Map(seats.map((x) => [x, [x.post, postText(x.post), x.name, x.email, x.name ? "" : "待定 to be confirmed"].join(" ").toLowerCase()]));
+    const groups = (q) => {
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean); const hit = seats.filter((x) => words.every((w) => hay.get(x).includes(w)));
+      const own = hit.filter((x) => x.unitId === unitId), rest = hit.filter((x) => x.unitId !== unitId);
+      return [["本部门", own], ["人力资源与行政部", rest.filter((x) => x.hr)], ["各部门负责人", rest.filter((x) => !x.hr)]];
     };
-    const localHits = (q) => {
-      const ql = q.toLowerCase();
-      return local.filter((p) => [p.name, p.email].some((x) => String(x || "").toLowerCase().includes(ql))).slice(0, 6);
+    const show = (gs, more = "") => {
+      items = []; nodes = []; const out = [];
+      for (const [title, ps] of gs) {
+        if (!ps.length) continue; out.push(el("li", { class: "picker-group", role: "presentation" }, title));
+        for (const p of ps) {
+          const li = el("li", { id: `${id}-${items.length}`, role: "option", "aria-selected": "false", onmousedown: (e) => { e.preventDefault(); pick(p); } },
+            el("span", { class: "picker-name" }, p.post ? [el("span", {}, postText(p.post)), el("span", { class: p.name ? "" : "vacant" }, inPost(p.name))] : [label(p), p.guest ? el("em", {}, "访客") : null]),
+            p.post ? null : el("span", { class: "picker-sub" }, [p.email, p.department].filter(Boolean).join(" · ")));
+          items.push(p); nodes.push(li); out.push(li);
+        }
+      }
+      if (!items.length || more) out.push(el("li", { class: "picker-none", role: "presentation" }, more || "未找到，请填写完整工作邮箱"));
+      fill(list, out); list.hidden = false; input.setAttribute("aria-expanded", "true");
     };
-    const search = (q) => {
-      clearTimeout(timer);
-      if (q.length < 2 || EMAIL_FULL.test(q) && items.some((p) => p.email === q.toLowerCase())) { close(); return; }
-      const quick = localHits(q); if (quick.length) show(quick);
-      const mine = ++seq;
+    const open = (all) => {
+      if (input.disabled) return; clearTimeout(timer); const q = all ? "" : typed(), mine = ++seq; const gs = groups(q);
+      const wide = q.length >= 2; show(gs, wide ? "正在查找其他成员…" : ""); const at = cur ? items.findIndex((x) => (x.value && x.value === cur.value) || (!cur.post && x.email === cur.email)) : -1;
+      if (all) { mark(at, at >= 0); if (at < 0) list.scrollTop = 0; } else mark(items.length ? 0 : -1);
+      if (!wide) return;
       timer = setTimeout(async () => {
-        try {
-          const r = await api(`/v1/accounts/people?q=${encodeURIComponent(q)}&prefer=${encodeURIComponent(prefer() || "")}`, { nocache: true });
-          if (mine !== seq || document.activeElement !== input) return;
-          show(r.people || [], r.people?.length ? "" : (r.partial ? "暂时无法搜索，请填写完整工作邮箱" : "未找到，请填写完整工作邮箱"));
-        } catch { if (mine === seq) show([], "暂时无法搜索，请填写完整工作邮箱"); }
+        let people = [], failed = false;
+        try { const r = await api(`/v1/accounts/people?q=${encodeURIComponent(q)}&prefer=${encodeURIComponent(prefer || unitId || "")}`, { nocache: true }); people = r.people || []; failed = !!r.partial && !people.length; } catch { failed = true; }
+        if (mine !== seq || list.hidden) return;
+        const has = new Set(gs.flatMap(([, ps]) => ps.map((x) => x.email)).filter(Boolean)); const keep = active;
+        show([...gs, ["其他成员", people.filter((p) => !has.has(p.email))]], failed ? "暂时无法搜索，请填写完整工作邮箱" : ""); mark(keep >= 0 ? keep : items.length ? 0 : -1);
       }, 250);
     };
-    const say = (text, bad) => { fill(who, text); who.className = `picker-who${bad === "warn" ? " warn" : bad ? " bad" : ""}`; };
-    // Who the address in the box is, and (for an interviewer) whether the calendar works.
+    const say = (text, bad) => { fill(note, text); note.className = `picker-who${bad === "warn" ? " warn" : bad ? " bad" : ""}`; };
+    // Who that is, and (for an interviewer) whether the calendar works.
     const check = async (force) => {
-      const v = input.value.trim().toLowerCase(); const role = interview();
-      const key = `${v}|${role}`;
-      if (!force && key === checked) return;
-      checked = key; input.classList.remove("bad-field");
-      if (!v) { say(""); return; }
+      const t = typed(); if (!t) cur = null; const role = interview(); const key = `${cur?.value || cur?.email || t}|${role}`;
+      if (!force && key === checked) return; checked = key; input.classList.remove("bad-field");
+      if (!t) { say(""); return; }
+      if (cur?.post && !cur.email) { say("待定：到位前由人力资源与行政部代为处理，到位后自动转交", "warn"); return; }
+      const v = cur?.email || t.toLowerCase();
       if (!EMAIL_FULL.test(v)) { say("请从列表中选择，或填写完整工作邮箱", true); return; }
       say("检查中…");
       try {
         const r = await api(`/v1/accounts/person?email=${encodeURIComponent(v)}${role ? "&interview=1" : ""}`, { nocache: true });
         if (checked !== key) return;
-        if (!r.found) { say("未找到该账号，请检查工作邮箱或联系 IT", true); input.classList.add("bad-field"); return; }
-        const second = role === "一起面试";
-        const hint = role ? ((second ? CAL_HINT_SECOND : CAL_HINT)[r.calendar] ?? (second ? "" : CAL_HINT.calendar_unavailable)) : "";
-        say([el("span", {}, r.name || v), role && r.calendar === "ok" ? [" · ", el("span", {}, "日历可用")] : null, hint ? [" · ", el("span", {}, hint)] : null],
+        if (!r.found) { say("未找到该账号，请检查工作邮箱或联系 IT", true); if (!cur?.post) input.classList.add("bad-field"); return; }
+        if (!cur) put({ value: v, name: r.name || v, email: v }); checked = `${cur.value || cur.email}|${role}`;
+        const second = role === "一起面试"; const hint = role ? ((second ? CAL_HINT_SECOND : CAL_HINT)[r.calendar] ?? (second ? "" : CAL_HINT.calendar_unavailable)) : "";
+        say([el("span", {}, v), role && r.calendar === "ok" ? [" · ", el("span", {}, "日历可用")] : null, hint ? [" · ", el("span", {}, hint)] : null],
           !hint ? false : r.calendar === "calendar_unavailable" || (second && r.calendar === "calendar_not_in_group") ? "warn" : true);
       } catch { if (checked === key) say(""); }
     };
-    const pick = (p) => { input.value = p.email; close(); checked = ""; check(); };
-    input.addEventListener("input", () => { checked = ""; say(""); search(input.value.trim()); });
+    const pick = (p) => { put(p.post ? p : { ...p, value: p.email }); close(); check(); input.dispatchEvent(new Event("change", { bubbles: true })); };
+    input.addEventListener("input", () => { cur = null; checked = ""; say(""); open(false); });
+    input.addEventListener("focus", () => { input.select(); open(true); });
+    input.addEventListener("mousedown", () => { if (document.activeElement === input && list.hidden) open(true); });
     input.addEventListener("keydown", (e) => {
-      if (list.hidden || !items.length) { if (e.key === "ArrowDown" && input.value.trim().length >= 2) search(input.value.trim()); return; }
-      if (e.key === "ArrowDown") { e.preventDefault(); mark((active + 1) % items.length); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); mark((active - 1 + items.length) % items.length); }
+      if (list.hidden) { if (e.key === "ArrowDown") { e.preventDefault(); open(true); } return; }
+      if (e.key === "ArrowDown" && items.length) { e.preventDefault(); mark((active + 1) % items.length); }
+      else if (e.key === "ArrowUp" && items.length) { e.preventDefault(); mark((active - 1 + items.length) % items.length); }
       else if (e.key === "Enter") { e.preventDefault(); if (items[active]) pick(items[active]); }
       else if (e.key === "Escape") { e.preventDefault(); close(); }
     });
-    input.addEventListener("blur", () => { setTimeout(() => { close(); check(); }, 120); });
-    if (value) say(name || "");
-    if (value && interview()) check();
+    input.addEventListener("blur", () => { setTimeout(() => { seq++; close(); check(); }, 120); });
+    if (value) { put(value); if (value.post && !value.email) check(); else if (interview()) check(); else if (value.post) say(value.email); }
     return {
-      node: el("div", { class: "picker" }, input, list, who), input,
-      set(email, nm) { input.value = email || ""; checked = ""; say(nm || ""); if (email) check(); },
-      recheck() { if (input.value.trim()) check(); },
+      node: el("div", { class: "picker" }, input, list, note), input,
+      // What is saved: 「unit:18|address」, an address, or what was typed and is neither (the backend refuses it).
+      value: () => (cur ? cur.value || cur.email : typed().toLowerCase()),
+      recheck() { if (typed()) check(); },
     };
   }
   const EMAIL_FULL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/;
@@ -1276,7 +1292,7 @@
   window.addEventListener("beforeunload", (e) => { if (UNSAVED?.()) e.preventDefault(); });
 
   async function positionPage(code, roleId) {
-    const [jl, data, opts] = await Promise.all([api("/v1/jobs"), api("/v1/roles"), ME.isHR ? getOptions() : null]);
+    const [jl, data, opts, posts] = await Promise.all([api("/v1/jobs"), api("/v1/roles"), ME.isHR ? getOptions() : null, api("/v1/accounts/seats").then((x) => x.seats || [], () => [])]);
     const j = code ? jl.jobs.find((x) => x.code === code) : null;
     if (code && !j) throw new ApiError(404, "not_found");
     if (j && !j.right) return jobView(j);
@@ -1315,10 +1331,9 @@
 
     // ---- 笔试与面试. Once published it is HR's to change (it changes what applicants go through).
     const locked = !hr && live; const ivMethod = () => (F.hasInterview.checked && F.interviewMethod ? F.interviewMethod.value : s.interviewMethod || "");
-    const dflt = s.assessorDefault || (!j && unit?.head) || null;
+    const dflt = s.assessorDefault || (!j && (posts.find((x) => x.key === `unit:${unit?.id}`) || unit?.head)) || null;
     F.hasTest = box(j ? s.hasTest : false, locked, () => drawTest()); F.hasInterview = box(j ? s.hasInterview : true, locked, () => { drawFlow(); repick(); });
-    const people = opts?.people || [];
-    const assessorPick = picked("assessorEmail", personPicker({ value: s.assessor?.email || "", name: s.assessor?.name || "", prefer: () => unit?.id || "", local: people,
+    const assessorPick = picked("assessorEmail", seatPicker({ value: s.assessor, seats: posts, unitId: unit?.id || "",
       interview: () => (!F.hasInterview.checked ? "" : /负责人面试/.test(ivMethod()) ? "约面试" : /群面/.test(ivMethod()) ? "一起面试" : "") }));
     if (locked) assessorPick.input.disabled = true;
     const testBox = el("div", { class: "wide" });
@@ -1327,7 +1342,7 @@
     const tests = card(el("h2", {}, "笔试与面试", el("small", {}, "申请人不可见")), el("div", { class: "form" },
       el("label", { class: "check" }, F.hasTest, el("span", {}, "需要笔试")), el("label", { class: "check" }, F.hasInterview, el("span", {}, "需要面试")),
       testBox,
-      el("label", {}, "笔试、面试负责人", assessorPick.node, el("small", {}, dflt ? `未填写时为部门负责人：${dflt.name || dflt.email}` : "负责阅卷和面试，可查看进入笔试、面试的申请"), errs.assessorEmail),
+      el("label", {}, "笔试、面试负责人", assessorPick.node, el("small", {}, dflt ? ["未填写时为：", seat(dflt)] : "负责阅卷和面试，可查看进入笔试、面试的申请"), errs.assessorEmail),
       fld("targetCount", "招募人数", el("input", { type: "number", min: 0, max: 999, value: s.targetCount ?? "" }),
         [live && j.counts.signed ? el("span", {}, `已签协议 ${j.counts.signed} 人。`) : null, el("span", {}, "签协议的人数达到后，自动暂停招募；留空则不自动暂停")]),
       fld("persona", "人选要求", area(3, s.persona), null, true)),
@@ -1335,9 +1350,10 @@
     if (locked) { F.hasTest.disabled = true; F.hasInterview.disabled = true; }
 
     // ---- 流程设置
-    let drawFlow = () => {}; let repick = () => assessorPick.recheck(); let flowCard;
+    let drawFlow = () => {}; let repick = () => assessorPick.recheck(); let flowCard; let hrPick;
     if (hr) {
-      const C = opts.choices; const hrPick = picked("hrLeadEmail", personPicker({ value: s.hrLead?.email || (canEdit ? ME.email : ""), name: s.hrLead?.name || (canEdit && !s.hrLead ? ME.name : ""), prefer: () => "hr", local: people,
+      const C = opts.choices; const mePost = posts.find((x) => x.hr && x.email === ME.email);
+      hrPick = picked("hrLeadEmail", seatPicker({ value: s.hrLead || (canEdit ? mePost || { value: ME.email, name: ME.name, email: ME.email } : null), seats: posts.filter((x) => x.hr), prefer: "hr",
         interview: () => (F.hasInterview.checked && /人力面试|群面/.test(ivMethod()) ? "约面试" : "") }));
       repick = () => { hrPick.recheck(); assessorPick.recheck(); };
       F.needLetter = box(s.needLetter); errs.hrLeadEmail = el("small", { class: "err" });
@@ -1354,15 +1370,15 @@
       drawFlow = () => { iv.hidden = !F.hasInterview.checked; };
     } else {
       const none = (v) => v || el("span", { class: "muted" }, "未设置");
-      flowCard = card(el("h2", {}, "流程设置", el("small", {}, "由人力资源与行政部填写")), kv([["人力跟进人", none(s.hrLead ? who(s.hrLead) : "")], ["简历筛选方式", none(s.screenMethod)], ["招募主导方", none(s.leadBy)],
+      flowCard = card(el("h2", {}, "流程设置", el("small", {}, "由人力资源与行政部填写")), kv([["人力跟进人", none(s.hrLead ? seat(s.hrLead) : "")], ["简历筛选方式", none(s.screenMethod)], ["招募主导方", none(s.leadBy)],
         ["面试方式", s.hasInterview ? none(s.interviewMethod) : ""], ["适应期", none(j?.probation)], ["截止日期", j?.deadline || "不限"], ["需要聘书", yes(s.needLetter)]]));
     }
     drawTest(); drawFlow();
 
     // ---- saving. The department's part and HR's part go with a version each, so one never overwrites the other.
     const content = () => ({ weeklyHours: F.weeklyHours.value.trim(), location: F.location.value.trim(), languages: F.languages.value.trim(), description: F.description.value.trim(), requirements: F.requirements.value.trim(),
-      plus: F.plus.value.trim(), persona: F.persona.value.trim(), targetCount: F.targetCount.value, hasTest: F.hasTest.checked, hasInterview: F.hasInterview.checked, assessorEmail: F.assessorEmail.value.trim().toLowerCase() });
-    const flow = () => (hr ? { hrLeadEmail: F.hrLeadEmail.value.trim().toLowerCase(), screenMethod: F.screenMethod.value, leadBy: F.leadBy.value, interviewMethod: F.interviewMethod.value, probation: F.probation.value,
+      plus: F.plus.value.trim(), persona: F.persona.value.trim(), targetCount: F.targetCount.value, hasTest: F.hasTest.checked, hasInterview: F.hasInterview.checked, assessorEmail: assessorPick.value() });
+    const flow = () => (hr ? { hrLeadEmail: hrPick.value(), screenMethod: F.screenMethod.value, leadBy: F.leadBy.value, interviewMethod: F.interviewMethod.value, probation: F.probation.value,
       deadline: F.deadline.value, needLetter: F.needLetter.checked, bookingLink: F.bookingLink.value.trim() } : null);
     const c0 = JSON.stringify(content()), f0 = JSON.stringify(flow());
     // What HR's part looks like as stored: values the page filled in by itself are saved with the next save.
@@ -1484,7 +1500,7 @@
       head(`${j.code} ${j.name}`, tag(j.status), el("a", { class: "btn primary", href: `#/apps?job=${encodeURIComponent(j.code)}` }, `查看申请（${j.counts.total}）`)),
       el("section", { class: "card" }, el("h2", {}, "岗位信息"), kv([["部门", j.department?.name], ["岗位类型", j.roleType], ["适应期", j.probation], ["每周时长", j.weeklyHours],
         ["工作地点", j.location], ["截止日期", j.deadline || "不限"], ["职位描述", pre(j.description)], ["任职要求", pre(j.requirements)], ["加分项", pre(j.plus)]])),
-      el("section", { class: "card" }, el("h2", {}, "招募设置"), kv([["人力跟进人", who(s.hrLead)], ["笔试、面试负责人", who(s.assessor)], ["招募主导方", s.leadBy], ["简历筛选方式", s.screenMethod],
+      el("section", { class: "card" }, el("h2", {}, "招募设置"), kv([["人力跟进人", seat(s.hrLead)], ["笔试、面试负责人", seat(s.assessor)], ["招募主导方", s.leadBy], ["简历筛选方式", s.screenMethod],
         ["需要笔试", yes(s.hasTest)], ["笔试材料", s.hasTest ? s.testMaterialStatus : ""], ["需要面试", yes(s.hasInterview)], ["面试方式", s.interviewMethod],
         ["人选要求", pre(s.persona)]])),
       s.hasTest ? card("笔试材料", materialsBox(j)) : null,

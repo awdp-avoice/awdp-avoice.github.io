@@ -12,6 +12,7 @@ window.AWDPIForm = (() => {
     zh: {
       required: '标 * 的为必填', answer: '你的回答', other: '其他', choose: '选择', clearone: '清除所选内容', upload: '添加文件', uploading: '正在上传 {f}…', remove: '移除',
       filehint: '最多 {n} 个文件，每个不超过 4 MB。支持 PDF、JPG、PNG、Word、Excel、PPT。', play: '播放视频', playfrom: '点击后从 {s} 加载',
+      otherin: '请填写', addrow: '添加一行', rowno: '第 {i} 行', rowdel: '删除第 {i} 行', rowsn: '已填 {n} 行', pasteh: '可以从 Excel 复制多行，粘贴到第一格，列的顺序和这里一样。', pasted: '已粘贴 {n} 行。', pastelost: '最多 {m} 行，多出的 {n} 行没有粘贴。', pastefix: '有 {n} 格和选项对不上，请核对。',
       next: '下一页', back: '返回', submit: '提交', clear: '清除表单', page: '第 {i} 页，共 {n} 页', sending: '正在提交…',
       cleart: '清除表单？', clearp: '所有题目的回答都会清除，无法恢复。', cancel: '取消', done: '你的回复已记录。', again: '另填写一份回复', ref: '回复编号：{n}',
       preview: '预览模式，不会真正提交', previewed: '这是预览，没有真正提交。', due: '截止日期：{d}（伦敦时间）',
@@ -21,13 +22,14 @@ window.AWDPIForm = (() => {
       answeredt: '你已经填过这份表单', answeredp: '每人只能填写一次。', closedt: '不再接受回复', closedp: '这份表单已经截止。', fullt: '名额已满', fullp: '这份表单不再接受填写。',
       errt: '打不开这份表单', loading: '正在打开…', made: '由 AWDPI 创建', secret: '请勿在表单中填写密码、证件号或银行信息。',
       data: '用途：{p}。由 AWDPI 英国机构{u}保管，存放在{w}，表单关闭 {k}后删除。查看、更正或删除，请写信到 ', dataend: '，并注明回复编号。', privacy: '隐私声明', help: '需要帮助？', uk: '英国', ukjp: '英国和日本', unit: '（{u}）', month: '1 个月', months: '{n} 个月',
-      e: { required: '此为必答题', email: '请输入有效的邮箱地址', url: '请输入有效的网址', phone: '请输入有效的电话号码', number: '必须是数字', int: '必须是整数', other: '请填写具体内容', date: '请检查日期', row: '每一行都需要回答', one: '每一列只能选一次', option: '请检查这道题',
+      e: { required: '此为必答题', email: '请输入有效的邮箱地址', url: '请输入有效的网址', phone: '请输入有效的电话号码', number: '必须是数字', int: '必须是整数', other: '请填写具体内容', date: '请检查日期', row: '每一行都需要回答', one: '每一列只能选一次', option: '请检查这道题', rows: '请补全标出的格子', rowmail: '请检查标出的邮箱',
         gt: '必须大于 {a}', ge: '必须大于或等于 {a}', lt: '必须小于 {a}', le: '必须小于或等于 {a}', eq: '必须等于 {a}', ne: '不能等于 {a}', between: '必须介于 {a} 和 {b} 之间', outside: '不能介于 {a} 和 {b} 之间', has: '必须包含「{a}」', not: '不能包含「{a}」', min: '至少 {a} 个字', max: '最多 {a} 个字', cmin: '至少选 {a} 项', cmax: '最多选 {a} 项', ceq: '必须选 {a} 项' },
       x: { link_invalid: '链接不完整，或者表单已经撤下。', closed: '表单刚刚截止，你的内容没有提交。', full: '最后一个名额刚被占用，你的内容没有提交。', answered: '你已经填过这份表单，这次没有提交。', denied: '你不在这份表单的填写范围内。', sign_in: '请重新登录后再提交。', invalid: '请检查标出来的题目。', file_gone: '有文件已经失效，请移除后重新上传。', file_type: '不支持这种文件。', file_too_large: '文件超过 4 MB。', too_many_files: '最多上传 {n} 个文件。', rate_limited: '操作太频繁了，请一小时后再试。', unavailable: '暂时提交不了，请稍后再试。你填的内容还在页面上。', network: '网络连接失败，请检查网络后再试。你填的内容还在页面上。' },
     },
     en: {
       required: '* Indicates required question', answer: 'Your answer', other: 'Other', choose: 'Choose', clearone: 'Clear selection', upload: 'Add file', uploading: 'Uploading {f}…', remove: 'Remove',
       filehint: 'Up to {n} files, 4 MB each. PDF, JPG, PNG, Word, Excel or PowerPoint.', play: 'Play video', playfrom: 'Loads from {s} when you click',
+      otherin: 'Please write it here', addrow: 'Add a row', rowno: 'Row {i}', rowdel: 'Delete row {i}', rowsn: '{n} rows filled in', pasteh: 'You can copy several rows from Excel and paste them into the first cell. Keep the order of the columns.', pasted: '{n} rows pasted.', pastelost: 'Up to {m} rows: {n} more were not pasted.', pastefix: '{n} cells do not match the options. Please check them.',
       next: 'Next', back: 'Back', submit: 'Submit', clear: 'Clear form', page: 'Page {i} of {n}', sending: 'Submitting…',
       cleart: 'Clear form?', clearp: 'This will remove your answers from all questions and cannot be undone.', cancel: 'Cancel', done: 'Your response has been recorded.', again: 'Submit another response', ref: 'Response number: {n}',
       preview: 'Preview. Nothing will be submitted.', previewed: 'This is a preview. Nothing was submitted.', due: 'Closes on {d} (London time)',
@@ -37,7 +39,7 @@ window.AWDPIForm = (() => {
       answeredt: 'You’ve already responded', answeredp: 'You can only fill in this form once.', closedt: 'No longer accepting responses', closedp: 'This form is closed.', fullt: 'This form is full', fullp: 'It is no longer accepting responses.',
       errt: 'This form can’t be opened', loading: 'Opening…', made: 'Created by AWDPI', secret: 'Never enter passwords, ID numbers or bank details in a form.',
       data: 'We use your answers for {p}. AWDPI UK{u} keeps them in {w} and deletes them {k} after the form closes. To see, correct or delete them, write to ', dataend: ' and quote your response number.', privacy: 'Privacy notice', help: 'Need help?', uk: 'the UK', ukjp: 'the UK and Japan', unit: ' ({u})', month: '1 month', months: '{n} months',
-      e: { required: 'This is a required question', email: 'Enter a valid email address', url: 'Enter a valid web address', phone: 'Enter a valid phone number', number: 'Must be a number', int: 'Must be a whole number', other: 'Please say what', date: 'Check the date', row: 'This question requires one response per row', one: 'Please don’t select more than one response per column', option: 'Check this question',
+      e: { required: 'This is a required question', email: 'Enter a valid email address', url: 'Enter a valid web address', phone: 'Enter a valid phone number', number: 'Must be a number', int: 'Must be a whole number', other: 'Please say what', date: 'Check the date', row: 'This question requires one response per row', one: 'Please don’t select more than one response per column', option: 'Check this question', rows: 'Please complete the marked cells', rowmail: 'Please check the marked email addresses',
         gt: 'Must be greater than {a}', ge: 'Must be {a} or more', lt: 'Must be less than {a}', le: 'Must be {a} or less', eq: 'Must be {a}', ne: 'Must not be {a}', between: 'Must be between {a} and {b}', outside: 'Must not be between {a} and {b}', has: 'Must contain “{a}”', not: 'Must not contain “{a}”', min: 'Must be at least {a} characters', max: 'Must be at most {a} characters', cmin: 'Select at least {a}', cmax: 'Select at most {a}', ceq: 'Select exactly {a}' },
       x: { link_invalid: 'The link is incomplete, or the form has been taken down.', closed: 'The form has just closed. Your response was not submitted.', full: 'The last place has just been taken. Your response was not submitted.', answered: 'You have already responded. This one was not submitted.', denied: 'This form is not open to you.', sign_in: 'Please sign in again, then submit.', invalid: 'Please check the marked questions.', file_gone: 'A file has expired. Please remove it and upload it again.', file_type: 'This kind of file is not supported.', file_too_large: 'The file is larger than 4 MB.', too_many_files: 'You can upload up to {n} files.', rate_limited: 'Too many attempts. Please try again in an hour.', unavailable: 'We can’t submit this right now. Please try again shortly. Your answers are still on the page.', network: 'No connection. Please check your network and try again. Your answers are still on the page.' },
     },
@@ -165,6 +167,35 @@ window.AWDPIForm = (() => {
   }
   const dataOf = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, '')); r.onerror = () => no(new Error('file_type')); r.readAsDataURL(blob); });
 
+  // ---- AWDPI's own lists (12-30): units and positions. org: { units: [[id, label, parent, name]], posts: [[unit id, name]] }
+  const units = (org) => org?.units || [];
+  const under = (org, id) => { const kids = new Map(); for (const u of units(org)) kids.set(u[2], [...(kids.get(u[2]) || []), u[0]]); const out = [], go = (x) => { if (out.includes(x)) return; out.push(x); (kids.get(x) || []).forEach(go); }; go(id); return out; };
+  const idOf = (org, label) => units(org).find((u) => u[1] === label)?.[0] || '';
+  const same = (a, b) => String(a).replace(/\s+/g, '').toLowerCase() === String(b).replace(/\s+/g, '').toLowerCase();
+  // One list of either kind, as the browser's own list: light enough for a table with many lines, and easy on a phone.
+  // unit: '' = every position, grouped by unit. The value: a unit's label, { u, p } for a position, { other } for what is written.
+  function orgList(kind, { W, org, other, label, still, unit = '' }) {
+    const node = el('select', { class: 'fv-sel', 'aria-label': label, disabled: still }), own = el('input', { type: 'text', maxlength: 200, placeholder: W.otherin, 'aria-label': `${label} ${W.other}`, hidden: true }); const box = el('span', { class: 'fv-org' }, node, own); let list = [], at = unit; const OTHER = 'other';
+    function fill2(keep) {
+      const was = keep === undefined ? value() : keep; list = []; const add = (into, v, t) => { into.append(el('option', { value: String(list.length) }, t)); list.push(v); }; const out = [el('option', { value: '' }, W.choose)];
+      if (kind === 'unit') { let g = null; for (const u of units(org)) { if (!u[2] || !g) { g = el('optgroup', { label: u[3] }); out.push(g); } add(g, u[1], u[3]); } }
+      else { const ids = at ? under(org, at) : units(org).map((u) => u[0]); const has = ids.some((x) => org?.posts.some((p) => p[0] === x)); for (const x of has ? ids : units(org).map((u) => u[0])) { const u = units(org).find((y) => y[0] === x), ps = (org?.posts || []).filter((p) => p[0] === x); if (!u || !ps.length) continue; const g = el('optgroup', { label: u[1] }); for (const p of ps) add(g, { u: u[1], p: p[1] }, p[1]); out.push(g); } }
+      if (other) out.push(el('option', { value: OTHER }, W.other)); node.replaceChildren(...out); const listed = was && !(typeof was === 'object' && (was.other || was.p?.other)); if (!set(was) && listed) set(''); // a position of another unit does not stay
+    }
+    const value = () => { if (node.value === OTHER) { const t = own.value.trim(); return !t ? '' : kind === 'unit' ? { other: t } : { u: units(org).find((u) => u[0] === at)?.[1] || '', p: { other: t } }; } return node.value === '' ? '' : list[Number(node.value)]; };
+    const show = () => { own.hidden = node.value !== OTHER; };
+    // v: also what an answer holds („其他：…“), or a text somebody pasted. → was it found in the list?
+    function set(v) {
+      const p = v && typeof v === 'object' && 'p' in v ? v.p : v; const free = p && typeof p === 'object' ? p.other : ''; const t = free || (typeof p === 'string' ? p : ''); own.value = ''; node.value = '';
+      if (t && !free) { const i = list.findIndex((x) => (kind === 'unit' ? x === t : x.p === t && (!v.u || x.u === v.u))); const j = i >= 0 ? i : list.findIndex((x) => (kind === 'unit' ? same(x, t) || same(units(org).find((u) => u[1] === x)?.[3], t) : same(x.p, t))); if (j >= 0) { node.value = String(j); show(); return true; } }
+      if (t) { if (still) { node.append(el('option', { value: 'x' }, v?.u ? `${t}（${v.u}）` : t)); node.value = 'x'; node.title = node.selectedOptions[0].textContent; } else if (other) { node.value = OTHER; own.value = t.replace(/^(其他：|Other: )/, ''); } }
+      show(); return !t;
+    }
+    node.addEventListener('change', () => { show(); if (!own.hidden) own.focus(); }); fill2('');
+    return { box, node, own, value, set, open: () => node.value === OTHER && !own.value.trim(), move: (id) => { if (id !== at) { at = id; fill2(); } }, focus: () => (own.hidden ? node : own).focus() };
+  }
+  const cellText = (v) => (v && typeof v === 'object' ? ('p' in v ? cellText(v.p) : v.other || '') : String(v ?? ''));
+
   // ---- one question: { node, value(), set(v), problem(), focus(), clear(), wait() }
   // o: { W, images, lang, still (only shown), send (uploads a file), files (of an answer being read) }
   function control(f, o) {
@@ -215,6 +246,11 @@ window.AWDPIForm = (() => {
       return wrap(el('div', { class: 'fv-grid-w' }, table), 'group', { value: () => { const v = {}; for (const x of rows) { const l = on(x); if (l.length) v[x.r] = radio ? l[0] : l; } return Object.keys(v).length ? v : ''; }, set: (v) => rows.forEach((x) => x.inputs.forEach((n, i) => { n.checked = [v?.[x.r]].flat().includes(f.cols[i]); })), clear: () => rows.forEach((x) => x.inputs.forEach((n) => { n.checked = false; })), focus: () => (rows.find((x) => !on(x).length) || rows[0]).inputs[0].focus(),
         problem: () => { const full = rows.filter((x) => on(x).length).length; const all = rows.flatMap(on); return f.required && full < rows.length ? E.row : f.one && new Set(all).size < all.length ? E.one : ''; } });
     }
+    if (f.type === 'unit' || f.type === 'post') {
+      const c = orgList(f.type, { W, org: o.org, other: f.other, label: f.label, still: o.still, unit: '' }); for (const [k, v] of Object.entries(by)) c.node.setAttribute(k, v); c.node.removeAttribute('aria-label');
+      return wrap(line(c.box, 'half'), '', { value: c.value, set: (v) => c.set(v), clear: () => c.set(''), focus: c.focus, moveUnit: f.type === 'post' ? c.move : null, problem: () => (c.open() ? E.other : need(!c.value())) });
+    }
+    if (f.type === 'rows') return rowsOf(f, o, { W, E, wrap, need });
     if (f.type === 'file') {
       let list = [], busy = Promise.resolve(); const ul = el('ul', { class: 'fv-files' }), note = el('p', { class: 'fv-hint', role: 'status' }); const n = f.max || 1;
       const input = el('input', { type: 'file', multiple: n > 1, accept: '.pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.xlsx,.pptx', class: 'fv-file-in', tabindex: '-1', 'aria-hidden': 'true' }); const add = el('button', { type: 'button', class: 'fv-b line', onclick: () => input.click(), ...by }, icon('up'), W.upload);
@@ -225,6 +261,38 @@ window.AWDPIForm = (() => {
     }
     return wrap([]);
   }
+  // A table filled in line by line. On a wide screen a table, on a phone one block per line. Several lines can be pasted from Excel.
+  function rowsOf(f, o, { W, E, wrap, need }) {
+    let rows = [], unit = ''; const body = el('div', { class: 'fv-rows-b' }), note = el('p', { class: 'fv-hint', role: 'status' }), max = f.max || 60; const text = (c) => ['text', 'mail'].includes(c.kind); const ownUnit = f.cols.findIndex((c) => c.kind === 'unit');
+    const head = el('div', { class: 'fv-row-l head', 'aria-hidden': 'true' }, el('span'), f.cols.map((c) => el('span', null, c.t, c.r ? el('b', { class: 'fv-req' }, '*') : null)), el('span'));
+    function cell(c) {
+      if (text(c)) { const n = el('input', { type: 'text', maxlength: 200, inputmode: c.kind === 'mail' ? 'email' : null, autocomplete: 'off', 'aria-label': c.t }); return { c, el: n, value: () => n.value.trim(), set: (v) => { n.value = cellText(v); return true; }, focus: () => n.focus(), bad: () => !!n.value.trim() && c.kind === 'mail' && !!ruleError({ t: 'text', op: 'email' }, n.value.trim(), W) }; }
+      if (c.kind === 'pick') { const n = el('select', { class: 'fv-sel', 'aria-label': c.t }, el('option', { value: '' }, W.choose), c.o.map((t) => el('option', { value: t }, t))); return { c, el: n, value: () => n.value, set: (v) => { const t = c.o.find((x) => same(x, cellText(v))); if (!t && v && o.still) n.append(el('option', { value: String(v) }, String(v))); n.value = t || (o.still ? v || '' : ''); return !v || !!t; }, focus: () => n.focus(), bad: () => false }; }
+      const l = orgList(c.kind, { W, org: o.org, other: f.other, label: c.t, still: o.still, unit: c.kind === 'post' ? unit : '' }); return { c, el: l.box, value: l.value, set: l.set, focus: l.focus, move: l.move, bad: l.open };
+    }
+    function addRow() {
+      const r = { cells: f.cols.map(cell) }; r.no = el('span', { class: 'fv-row-n' }); r.del = el('button', { type: 'button', class: 'fv-ib', onclick: () => { const i = rows.indexOf(r); rows.splice(i, 1); r.node.remove(); if (!rows.length) addRow(); tidy(); body.dispatchEvent(new Event('input', { bubbles: true })); rows[Math.min(i, rows.length - 1)].cells[0].focus(); } }, icon('x'));
+      r.node = el('div', { class: 'fv-row-l', role: 'group' }, r.no, r.cells.map((x) => el('label', { class: `fv-cell k-${x.c.kind}` }, el('b', null, x.c.t, x.c.r ? el('i', { class: 'fv-req' }, '*') : null), x.el)), o.still ? null : r.del);
+      if (ownUnit >= 0) r.cells[ownUnit].el.addEventListener('input', () => { const u = idOf(o.org, r.cells[ownUnit].value()); r.cells.forEach((x) => { if (x.c.kind === 'post') x.move(u); }); });
+      rows.push(r); body.append(r.node); return r;
+    }
+    const filled = (r) => r.cells.some((x) => x.value() !== ''); const add = el('button', { type: 'button', class: 'fv-b line', onclick: () => { const r = addRow(); tidy(); r.cells[0].focus(); } }, W.addrow); const sum = el('span', { class: 'fv-rows-n' });
+    function tidy() { rows.forEach((r, i) => { r.no.textContent = String(i + 1); r.node.setAttribute('aria-label', fill(W.rowno, { i: i + 1 })); r.del.setAttribute('aria-label', fill(W.rowdel, { i: i + 1 })); }); add.hidden = rows.length >= max; sum.textContent = fill(W.rowsn, { n: rows.filter(filled).length }); }
+    const value = () => rows.filter(filled).map((r) => Object.fromEntries(r.cells.map((x) => [x.c.k, x.value()]).filter(([, v]) => v !== '')));
+    const reset = (n) => { rows = []; body.replaceChildren(); for (let i = 0; i < n; i++) addRow(); tidy(); };
+    body.addEventListener('input', tidy);
+    // From Excel: tabs between the cells. A first line that is the heading of this table is left out.
+    body.addEventListener('paste', (e) => {
+      const raw = e.clipboardData?.getData('text') || ''; if (!/[\t\n]/.test(raw.trim())) return; const r0 = rows.findIndex((r) => r.node.contains(e.target)); if (r0 < 0) return; const c0 = rows[r0].cells.findIndex((x) => x.el.contains(e.target)); if (c0 < 0 || !text(rows[r0].cells[c0].c)) return; e.preventDefault();
+      const lines = raw.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map((l) => l.split('\t').map((t) => t.trim().replace(/^"(.*)"$/, '$1'))).filter((l) => l.some(Boolean)); if (same(lines[0]?.[0], f.cols[c0].t)) lines.shift(); const lost = Math.max(0, r0 + lines.length - max); let off = 0; const use = lines.slice(0, max - r0);
+      use.forEach((l, i) => { const r = rows[r0 + i] || addRow(); l.slice(0, f.cols.length - c0).forEach((t, j) => { const x = r.cells[c0 + j]; const ok = x.set(t); if (x.c.kind === 'unit') r.cells.forEach((y) => { if (y.c.kind === 'post') y.move(idOf(o.org, x.value())); }); if (t && (!ok || x.bad())) off++; }); });
+      tidy(); note.textContent = [fill(W.pasted, { n: use.length }), off ? fill(W.pastefix, { n: off }) : '', lost ? fill(W.pastelost, { m: max, n: lost }) : ''].join(W.pasted.endsWith('。') ? '' : ' '); body.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    note.textContent = W.pasteh; const grid = el('div', { class: 'fv-rows' }, head, body); grid.style.setProperty('--cols', f.cols.map((c) => ({ text: 'minmax(84px, 1fr)', mail: 'minmax(130px, 1.500fr)', pick: 'minmax(92px, .900fr)', unit: 'minmax(120px, 1.400fr)', post: 'minmax(130px, 1.600fr)' }[c.kind])).join(' ')); reset(o.still ? 1 : Math.min(3, max));
+    return wrap([el('div', { class: 'fv-rows-w' }, grid), o.still ? null : el('div', { class: 'fv-rows-f' }, add, sum), o.still ? null : note], 'group', { value, focus: () => (body.querySelector('.miss input:not([hidden]), .miss select') || rows[0].cells[0]).focus(), clear: () => reset(Math.min(3, max)),
+      set: (v) => { const l = Array.isArray(v) ? v : []; reset(Math.max(1, l.length)); l.forEach((x, i) => rows[i].cells.forEach((c) => c.set(x[c.c.k] ?? ''))); tidy(); }, moveUnit: ownUnit >= 0 ? null : (id) => { unit = id; rows.forEach((r) => r.cells.forEach((x) => { if (x.c.kind === 'post') x.move(id); })); },
+      problem: () => { let miss = 0, mail = 0; const all = rows.filter(filled); rows.forEach((r) => r.cells.forEach((x) => { const gap = all.includes(r) && x.c.r && x.value() === '', bad = x.bad(); r.node.children[r.cells.indexOf(x) + 1].classList.toggle('miss', gap || bad); if (gap || (bad && x.c.kind !== 'mail')) miss++; else if (bad) mail++; })); return need(!all.length) || (miss ? E.rows : mail ? E.rowmail : ''); } });
+  }
   // The card around it. x: a question or another block.
   function card(f, o) {
     const pic = (cls) => (f.img ? el('img', { class: cls, src: o.images + f.img, alt: f.type === 'image' ? f.label : '', loading: 'lazy' }) : null);
@@ -232,8 +300,8 @@ window.AWDPIForm = (() => {
     if (f.type === 'image') return { f, node: el('section', { class: 'fv-card' }, f.label ? el('h3', { class: 'fv-nt' }, f.label) : null, pic('fv-pic')) };
     if (f.type === 'video') return { f, node: el('section', { class: 'fv-card' }, f.label ? el('h3', { class: 'fv-nt' }, f.label) : null, video(f, o)) };
     const c = control(f, o); const q = el('div', { class: 'fv-t', id: `${c.id}t` }, el('span', null, f.label || (f.img ? '' : o.lang === 'en' ? 'Untitled question' : '未命名的题目')), f.required ? el('span', { class: 'fv-req', 'aria-label': W0(o).e.required }, '*') : null);
-    const node = el('section', { class: 'fv-card fv-q' }, q, f.help ? el('p', { class: 'fv-help', id: `${c.id}h` }, linked(f.help)) : null, pic('fv-qpic'), c.body, c.err);
-    if (o.still) node.querySelectorAll('input,textarea,button').forEach((n) => { n.disabled = true; });
+    const node = el('section', { class: `fv-card fv-q${f.type === 'rows' ? ' fv-wide' : ''}` }, q, f.help ? el('p', { class: 'fv-help', id: `${c.id}h` }, linked(f.help)) : null, pic('fv-qpic'), c.body, c.err);
+    if (o.still) node.querySelectorAll('input,textarea,button,select').forEach((n) => { n.disabled = true; });
     return { f, node, ...c, mark(t) { c.err.replaceChildren(...(t ? [icon('warn'), el('span', null, t)] : [])); c.err.hidden = !t; node.classList.toggle('bad', !!t); node.querySelectorAll('input,textarea,.fv-drop-b').forEach((n) => (t ? n.setAttribute('aria-invalid', 'true') : n.removeAttribute('aria-invalid'))); } };
   }
   const W0 = (o) => o.W;
@@ -258,11 +326,14 @@ window.AWDPIForm = (() => {
       const go = form.state === 'signin' ? el('a', { class: 'fv-b fill', href: `/desk/#/fill/${code}${preview ? '/preview' : ''}` }, W.signin) : null;
       return put(cover(), notice(form.name || W[`${form.state}t`], form.name ? el('b', null, W[`${form.state}t`]) : W[`${form.state}p`], form.name ? el('p', { class: 'fv-help' }, W[`${form.state}p`]) : null, go ? el('p', { class: 'fv-go' }, go) : null), foot(W, lang === 'en'));
     }
-    const o = { W, lang, images: form.images, send: async (key, up) => { if (preview) return { token: 'preview', name: up.name }; const r = await post('file', { key, ...up }); if (r.error) throw new Error(r.error); return r; } };
+    const o = { W, lang, images: form.images, org: form.org, send: async (key, up) => { if (preview) return { token: 'preview', name: up.name }; const r = await post('file', { key, ...up }); if (r.error) throw new Error(r.error); return r; } };
     let rid = newId(), pages, cards, trail, at, touched = false;
     const status = el('p', { class: 'fv-status', role: 'status', 'aria-live': 'polite' }); const say = (t, bad) => { status.textContent = t || ''; status.classList.toggle('bad', !!bad); };
+    // The first question for a unit decides which positions the others offer.
+    const lead = form.items.find((x) => x.type === 'unit'); const follow = () => { const id = lead ? idOf(form.org, cards.get(lead.key).value()) : ''; for (const c of cards.values()) c.moveUnit?.(id); };
     const start = () => { pages = pagesOf(form.items, form.after); if (form.set?.shuffle) for (const p of pages) { const qs = mixed(p.items.filter((x) => !['note', 'image', 'video'].includes(x.type))); p.items = p.items.map((x) => (['note', 'image', 'video'].includes(x.type) ? x : qs.shift())); }
-      cards = new Map(form.items.filter((x) => x.type !== 'section').map((x) => [x.key, card(x, o)])); trail = []; at = 0; touched = false; for (const c of cards.values()) c.node.addEventListener('input', () => { touched = true; if (c.err && !c.err.hidden) c.mark(c.problem()); if (c.f.branch) buttons(); }); };
+      cards = new Map(form.items.filter((x) => x.type !== 'section').map((x) => [x.key, card(x, o)])); trail = []; at = 0; touched = false; for (const c of cards.values()) c.node.addEventListener('input', () => { touched = true; if (c.err && !c.err.hidden) c.mark(c.problem()); if (c.f.branch) buttons(); if (c.f === lead) follow(); });
+      follow(); };
     const valueOf = (k) => cards.get(k)?.value?.(); const list = () => pages[at].items.map((x) => cards.get(x.key));
     const bar = el('div', { class: 'fv-nav' }); const next = el('button', { type: 'button', class: 'fv-b fill', onclick: () => forward() });
     function buttons() { const last = nextPage(pages, at, valueOf) === -1; next.textContent = last ? W.submit : W.next; next.dataset.last = last ? '1' : ''; const many = pages.length > 1;

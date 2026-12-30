@@ -116,3 +116,6 @@
   .fe-pie-w { grid-template-columns: 1fr; justify-items: center; } .fe-pie-w ul { width: 100%; } .fe-bars > div { grid-template-columns: 1fr auto; gap: 4px 10px; } .fe-bars span:first-child { text-align: left; } .fe-bars .t { grid-column: 1 / -1; grid-row: 2; height: 18px; } .fe-colms { gap: 4px; } .fe-colms b { font-size: 11px; } .fe-set-r { flex-wrap: wrap; gap: 8px 16px; } .fe-set-r .fv-drop { width: 100%; } .fe-pub-r { flex-wrap: wrap; } .fe-pub-r > input { width: 100%; } .fe-gal-g { grid-template-columns: 1fr; } .fh-tpls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .fh-new { padding: 16px; } .fh-head input { width: 100%; margin: 0; } .fe-card.pager { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) { .fe *, .fe *::before, .fe *::after, .fe-menu, .fe-snack { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+/* Columns of a 名单表格 (12-30) */
+.fe-cols { display: grid; gap: 4px; margin: 6px 0 4px; } .fe-colr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .fe-colr > .fe-box, .fe-colr > :nth-child(2) { flex: 1 1 150px; min-width: 120px; } .fe-colo { flex: 1 0 100%; padding-left: 28px; }
+.fe-card .fv-rows-w { overflow-x: auto; } .fe-lines div { white-space: pre-line; }

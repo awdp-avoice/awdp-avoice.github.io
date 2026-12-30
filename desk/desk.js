@@ -3006,7 +3006,7 @@
   const own = (v, cls) => el("span", { translate: "no", class: cls || null }, v); // people's words, never translated
   let FORMS = null;
   const asset = (n) => new Promise((ok, no) => { n.addEventListener("load", ok); n.addEventListener("error", () => { n.remove(); no(new Error("页面文件没有加载成功，请检查网络后重试。")); }); document.head.append(n); });
-  const forms = () => (FORMS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/css/form.css?v=1" })), asset(el("link", { rel: "stylesheet", href: "/desk/forms.css?v=2" })), asset(el("script", { src: "/js/form.js?v=1" }))]).then(() => asset(el("script", { src: "/desk/forms.js?v=2" }))).then(() => window.AWDPIForms({
+  const forms = () => (FORMS ??= Promise.all([asset(el("link", { rel: "stylesheet", href: "/css/form.css?v=2" })), asset(el("link", { rel: "stylesheet", href: "/desk/forms.css?v=3" })), asset(el("script", { src: "/js/form.js?v=2" }))]).then(() => asset(el("script", { src: "/desk/forms.js?v=3" }))).then(() => window.AWDPIForms({
     el, api, call, forget, refreshHome, show, act, msgLine, fileBtn, own, tag, dots, shown, fmtTime, addDays, top, EN: I18N_EN, route: () => route(), seq: () => SEQ, STALE, narrow: () => { WIDE = false; },
   })).catch((e) => { FORMS = null; throw e; }));
   async function pageSurveys(id, a, b) { const seq = SEQ; const f = await forms(); if (seq !== SEQ) throw STALE; return f.page(id, a, b); }

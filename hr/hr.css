@@ -456,6 +456,10 @@ main:not(.sheet) { margin: 0 auto; padding: 28px; }
 .picker-list .picker-name { font-size: 14px; color: var(--ink); }
 .picker-list .picker-name em { margin-left: 8px; font-style: normal; font-size: 12px; color: var(--muted); }
 .picker-list .picker-sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.picker-list li.picker-group { padding: 8px 10px 3px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: default; }
+.picker-list li.picker-group:hover { background: none; }
+.picker-list li.picker-group:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--line, #eee); border-radius: 0; }
+.picker-list .picker-name .vacant { color: var(--muted); }
 .picker-list li.picker-none { cursor: default; color: var(--muted); font-size: 13px; }
 .picker-list li.picker-none:hover { background: none; }
 .form label .picker-who { font-size: 13px; font-weight: 400; color: var(--ok-text); line-height: 1.5; }
