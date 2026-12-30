@@ -146,8 +146,9 @@
 .fv-rows input { display: block; width: 100%; height: auto; min-height: 0; margin: 0; padding: 5px 0 6px; border: 0; border-bottom: 1px solid rgba(0, 0, 0, .14); border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; }
 .fv-cell.miss input:not([hidden]), .fv-cell.miss .fv-sel { padding-bottom: 5px; border-bottom: 2px solid var(--fe); box-shadow: none; }
 .fv-rows-f { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 14px; } .fv-rows-n { color: #5f6368; font-size: 13px; }
-@media (min-width: 900px) { .fv-page > .fv-wide { width: min(1040px, 100vw - 48px); margin-left: calc((640px - min(1040px, 100vw - 48px)) / 2); } }
-@media (max-width: 760px) {
+/* A form with a table of people is wider as a whole (class set in form.js), so that all its cards have the same width. */
+@media (min-width: 861px) { .fv-col.wide { width: min(960px, 100% - 48px); } .fv-col.wide .fv-cover { height: calc(min(960px, 100vw - 48px) / 4); } }
+@media (max-width: 860px) {
   .fv-rows-w { margin: 0; padding: 0; } .fv-row-l.head { display: none; } .fv-row-l { position: relative; display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 12px; padding: 12px 14px 16px; border: 1px solid var(--fl); border-radius: 8px; }
   .fv-row-n { padding: 0; font-weight: 700; } .fv-cell > b { display: block; margin-bottom: 2px; color: #5f6368; font-size: 13px; font-style: normal; } .fv-cell > b .fv-req { margin-left: 2px; font-style: normal; } .fv-row-l > .fv-ib { position: absolute; top: 6px; right: 6px; }
 }

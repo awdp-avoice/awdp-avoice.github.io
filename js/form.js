@@ -300,7 +300,7 @@ window.AWDPIForm = (() => {
     if (f.type === 'image') return { f, node: el('section', { class: 'fv-card' }, f.label ? el('h3', { class: 'fv-nt' }, f.label) : null, pic('fv-pic')) };
     if (f.type === 'video') return { f, node: el('section', { class: 'fv-card' }, f.label ? el('h3', { class: 'fv-nt' }, f.label) : null, video(f, o)) };
     const c = control(f, o); const q = el('div', { class: 'fv-t', id: `${c.id}t` }, el('span', null, f.label || (f.img ? '' : o.lang === 'en' ? 'Untitled question' : '未命名的题目')), f.required ? el('span', { class: 'fv-req', 'aria-label': W0(o).e.required }, '*') : null);
-    const node = el('section', { class: `fv-card fv-q${f.type === 'rows' ? ' fv-wide' : ''}` }, q, f.help ? el('p', { class: 'fv-help', id: `${c.id}h` }, linked(f.help)) : null, pic('fv-qpic'), c.body, c.err);
+    const node = el('section', { class: 'fv-card fv-q' }, q, f.help ? el('p', { class: 'fv-help', id: `${c.id}h` }, linked(f.help)) : null, pic('fv-qpic'), c.body, c.err);
     if (o.still) node.querySelectorAll('input,textarea,button,select').forEach((n) => { n.disabled = true; });
     return { f, node, ...c, mark(t) { c.err.replaceChildren(...(t ? [icon('warn'), el('span', null, t)] : [])); c.err.hidden = !t; node.classList.toggle('bad', !!t); node.querySelectorAll('input,textarea,.fv-drop-b').forEach((n) => (t ? n.setAttribute('aria-invalid', 'true') : n.removeAttribute('aria-invalid'))); } };
   }
@@ -321,7 +321,7 @@ window.AWDPIForm = (() => {
   // root: an empty element. form: what `open` answered. post(op, body) → the answer, or { error, fields }. preview: nothing is sent.
   function mount(root, { form, post, preview = false, code = '' }) {
     const lang = form.lang === 'en' ? 'en' : 'zh', W = WORDS[lang]; root.replaceChildren(); root.className = 'fv'; root.lang = lang === 'en' ? 'en' : 'zh-CN'; root.setAttribute('translate', 'no'); paint(root, form.theme || { c: '#c4401c', bg: 0 }); document.title = `${form.name || (lang === 'en' ? 'Form' : '表单')} | AWDPI`;
-    const col = el('div', { class: 'fv-col' }); root.append(col); const src = coverSrc(form.theme, form.images); const cover = () => (src ? el('div', { class: 'fv-cover' }, el('img', { src, alt: '' })) : null); const put = (...n) => col.replaceChildren(...n.flat().filter(Boolean));
+    const col = el('div', { class: `fv-col${(form.items || []).some((f) => f.type === 'rows') ? ' wide' : ''}` }); root.append(col); const src = coverSrc(form.theme, form.images); const cover = () => (src ? el('div', { class: 'fv-cover' }, el('img', { src, alt: '' })) : null); const put = (...n) => col.replaceChildren(...n.flat().filter(Boolean));
     if (['signin', 'denied', 'answered', 'closed', 'full'].includes(form.state)) {
       const go = form.state === 'signin' ? el('a', { class: 'fv-b fill', href: `/desk/#/fill/${code}${preview ? '/preview' : ''}` }, W.signin) : null;
       return put(cover(), notice(form.name || W[`${form.state}t`], form.name ? el('b', null, W[`${form.state}t`]) : W[`${form.state}p`], form.name ? el('p', { class: 'fv-help' }, W[`${form.state}p`]) : null, go ? el('p', { class: 'fv-go' }, go) : null), foot(W, lang === 'en'));
